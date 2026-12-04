@@ -20,12 +20,14 @@ const toneOf = (t: Tone = 'blue') =>
       : { bg: group[t].card, bd: group[t].strong, ic: group[t].strong, text: group[t].text };
 
 // ---------- Shortcut tiles ----------
-export function ShortcutTile({ icon, num, word, tone, onPress, pct, big }: {
+export function ShortcutTile({ icon, num, word, tone, onPress, pct, big, sub }: {
   icon: string; num: string; word: string; tone?: Tone; onPress?: () => void; pct?: string; big?: boolean;
+  /** spec trend-meetings-places A7: a second line under the word (e.g. "24 voters"). */
+  sub?: string;
 }) {
   const c = toneOf(tone);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${word} ${num}`} onPress={onPress}
+    <Pressable accessibilityRole="button" accessibilityLabel={`${word} ${num}${sub ? `, ${sub}` : ''}${pct ? `, ${pct}` : ''}`} onPress={onPress}
       style={({ pressed }) => [s.tile, { backgroundColor: c.bg, borderColor: c.bd, minHeight: big ? 108 : 100 }, pressed && s.pressed]}>
       <View style={s.tileTop}>
         <View style={[s.tileIcon, big && s.tileIconBig, { backgroundColor: c.ic }]}><Icon name={icon} size={big ? 22 : 20} color={colors.textOnAccent} /></View>
@@ -33,6 +35,7 @@ export function ShortcutTile({ icon, num, word, tone, onPress, pct, big }: {
       </View>
       <AppText style={[s.tileNum, { fontSize: big ? 30 : 22, lineHeight: big ? 34 : 26 }]} tabular>{num}</AppText>
       <AppText variant="callout" weight="bold" color={c.text} numberOfLines={2}>{word}</AppText>
+      {sub ? <AppText variant="footnote" color={colors.textSecondary}>{sub}</AppText> : null}
     </Pressable>
   );
 }

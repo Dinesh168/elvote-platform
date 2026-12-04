@@ -3,6 +3,7 @@
  * current app (voted of total, ours voted, not voted by group, needs help, by zone, booths with most of ours not
  * voted) and a button to Booth attendance (spec polling-day A2).
  */
+import { useBoothText } from '@/features/data';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -22,6 +23,7 @@ import { useBoothStats, type Scope } from './scope';
 const fmt = (n: number) => Math.round(n).toLocaleString('en-IN');
 
 export function AdminPollDay() {
+  const { boothText } = useBoothText();
   const { t } = useTranslation();
   const m = useActiveMembership();
   const mid = m?.id ?? '';
@@ -71,7 +73,7 @@ export function AdminPollDay() {
                 <Pressable key={b.no} accessibilityRole="button" onPress={() => router.push({ pathname: '/admin/place' as never, params: { view: 'zone', booth: String(b.no), from: t('easy.pollDay') } })} style={({ pressed }) => [s.row, pressed && { opacity: 0.8 }]}>
                   <View style={s.no}><AppText variant="headline" color={easy.bandText}>{b.no}</AppText></View>
                   <View style={{ flex: 1 }}>
-                    <AppText variant="headline" numberOfLines={1}>{b.name}</AppText>
+                    <AppText variant="headline" numberOfLines={1}>{boothText(b.no, b.name)}</AppText>
                     <AppText variant="footnote" color={colors.textSecondary}>{t('easy.boothPollLine', { pct: Math.round(b.pct), help: b.helpPending })}</AppText>
                   </View>
                   <AppText variant="title2" color={group.our.text} tabular>{b.ourNotVoted}</AppText>

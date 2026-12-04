@@ -38,7 +38,7 @@ export default function AdminLayout() {
   useSyncEngine(); // sync mode set by the super-admin (spec sync-modes S3)
   const pd = useAdminPolling(); // polling day: alerts badge (spec polling-day A1)
   useEffect(() => { if (m?.role === 'admin') void registerPush(); }, [m?.id, m?.role]);
-  const f = { map: m?.features?.map !== false, tasks: m?.features?.tasks !== false, poll: m?.features?.poll !== false, zones: m?.features?.zones !== false, reports: m?.features?.reports !== false, trend: m?.features?.trend !== false };
+  const f = { map: m?.features?.map !== false, tasks: m?.features?.tasks !== false, poll: m?.features?.poll !== false, zones: m?.features?.zones !== false, reports: m?.features?.reports !== false, trend: m?.features?.trend !== false, issues: m?.features?.issues !== false };
   // spec easy-redesign A5/A6: Poll day takes Trend's place in the tab bar when the super-admin turned it on.
   const pollTab = f.poll && !!m?.pollingDay;
   const me = useSession((s) => s.me);
@@ -51,13 +51,14 @@ export default function AdminLayout() {
     { path: '/admin/map', label: t('admin.tabs.map'), icon: ICONS.map },
     { path: '/admin/team', label: t('admin.tabs.team'), icon: ICONS.team },
     { path: '/admin/tasks', label: t('admin.tabs.tasks'), icon: ICONS.tasks },
+    { path: '/admin/issues', label: t('side.issues'), icon: ['alert-circle', 'alert-circle-outline'] },
     { path: '/admin/poll', label: t('admin.poll'), icon: ['checkbox', 'checkbox-outline'] },
     { path: '/admin/zones', label: t('admin.zones'), icon: ['grid', 'grid-outline'] },
     { path: '/admin/trace', label: t('trace.title'), icon: ['git-commit', 'git-commit-outline'] },
     { path: '/admin/more', label: t('admin.tabs.more'), icon: ICONS.more, also: ['/admin/banner', '/admin/team-qr', '/admin/trace'] },
   ].filter((it) => !(
     (it.path === '/admin/map' && !f.map) || (it.path === '/admin/tasks' && !f.tasks) ||
-    (it.path === '/admin/poll' && !f.poll) || (it.path === '/admin/zones' && !f.zones))) as NavItem[];
+    (it.path === '/admin/poll' && !f.poll) || (it.path === '/admin/issues' && !f.issues) || (it.path === '/admin/zones' && !f.zones))) as NavItem[];
   const tabs = (
     <Tabs
       key={m?.id ?? 'none'}
@@ -77,8 +78,9 @@ export default function AdminLayout() {
       <Tabs.Screen name="(dashboard)" options={{ title: t('admin.tabs.dashboard') }} />
       <Tabs.Screen name="(reports)" options={{ title: t('easy.reports'), href: f.reports ? undefined : null }} />
       <Tabs.Screen name="map" options={{ title: t('admin.tabs.map'), href: f.map ? undefined : null }} />
+      {/* spec nav-places P1: Trend right after Map, also on polling day. */}
+      <Tabs.Screen name="(trend)" options={{ title: t('trend.title'), href: f.trend ? undefined : null }} />
       <Tabs.Screen name="(pollday)" options={{ title: t('easy.pollDay'), href: pollTab ? undefined : null }} />
-      <Tabs.Screen name="(trend)" options={{ title: t('trend.title'), href: !pollTab && f.trend ? undefined : null }} />
       <Tabs.Screen name="team" options={{ title: t('admin.tabs.team') }} />
       {/* spec admin-fixes-r1 A2/A4: no button in the tab bar, but the pages stay reachable from the ☰ menu. `href: null`
           made every page of these stacks unreachable (Win plan, Zone setup, Trend, Settings… did nothing). */}

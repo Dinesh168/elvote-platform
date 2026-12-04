@@ -4,44 +4,62 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { adminApi, type BoothGroup, type Trend, type TrendChild, type TrendLevel, type TrendYear } from '@/api/adminApi';
-import { AppText, Button, Group, IconSquare, LargeTitle, PartyShare, ProgressBar, Row, Screen, SegmentedControl, ShareTrend } from '@/design/components';
+import { AppText, Button, Group, IconSquare, LargeTitle, PartyShare, ProgressBar, Row, Screen, Select, ShareTrend } from '@/design/components';
 import { themed } from '@/design/theme';
 import { chart, colors, radius, spacing } from '@/design/tokens';
 import { QueryState } from '@/features/common/QueryState';
+import { useRegionalData } from '@/features/data';
+import { isLight, partyColour } from '@/features/trend/partyColours';
+import { nextLevel, placeKinds, placeOptions, type PlaceKind } from '@/features/trend/places';
 import { useActiveMembership } from '@/stores/session';
 
-const UUID = /^[0-9a-f-]{36}$/i;
 const fmt = (n: number) => n.toLocaleString('en-IN');
 const groupColor = (g: BoothGroup | null | undefined) => (g === 'safe' ? colors.success : g === 'tough' ? colors.danger : colors.warning);
-
-/** Where a child row opens (spec map-trend T3): assembly → zone (or booth), zone / village → booth. */
-function nextOf(level: TrendLevel, child: TrendChild): { level: TrendLevel; key: string } {
-  if (level === 'assembly') return { level: UUID.test(child.key) || child.key === 'none' ? 'zone' : 'booth', key: child.key };
-  if (level === 'village' && !/^\d+$/.test(child.key)) return { level: 'village', key: child.key };
-  return { level: 'booth', key: child.key };
-}
+const LEVELS: TrendLevel[] = ['assembly', 'zone', 'block', 'area', 'booth', 'village'];
 
 /**
- * Admin → Map & Trend (spec map-trend T3/T5): past results of the admin's own assembly. The admin only picks the party
- * and the level; tapping a zone, village or booth goes one level down, Back goes up. Results are loaded by the super-admin.
+ * Admin → Trend (spec map-trend T3/T5; spec trend-meetings-places A5/A6): past results of the admin's own assembly.
+ * On the Trend tab two drop-downs pick the place (Whole assembly / Zone / Block / Area / Booth, then which one) and the
+ * page updates in place; tapping a row goes one level down, Back goes up. Results are loaded by the super-admin.
  */
 export default function TrendScreen() {
   const { t } = useTranslation();
   const m = useActiveMembership();
   const mid = m?.id ?? '';
   const p = useLocalSearchParams<{ level?: TrendLevel; key?: string; party?: string; back?: string }>();
-  const [byVillage, setByVillage] = useState(p.level === 'village');
-  const level: TrendLevel = p.level === 'zone' || p.level === 'booth' ? p.level : byVillage ? 'village' : 'assembly';
+  const regional = useRegionalData();
+  const root = !p.level || !LEVELS.includes(p.level); // the Trend tab itself: drop-downs; a pushed page: one fixed place
+  const [kind, setKind] = useState<PlaceKind>('assembly');
+  const [pick, setPick] = useState<string | null>(null);
   const [party, setParty] = useState<string | undefined>(p.party);
-  const q = useQuery({ queryKey: ['trend', mid, level, p.key ?? '', party ?? ''], queryFn: () => adminApi.trend(mid, { level, key: p.key, party }), enabled: !!mid });
+  const chosen = root && kind !== 'assembly' && !!pick;
+  const level: TrendLevel = root ? (chosen ? kind : 'assembly') : p.level!;
+  const key = root ? (chosen ? pick! : undefined) : p.key;
+  // The whole-assembly answer carries the drop-down lists; it stays loaded while a place is shown.
+  const baseQ = useQuery({ queryKey: ['trend', mid, 'assembly', '', party ?? ''], queryFn: () => adminApi.trend(mid, { level: 'assembly', party }), enabled: !!mid && root });
+  const placeQ = useQuery({ queryKey: ['trend', mid, level, key ?? '', party ?? ''], queryFn: () => adminApi.trend(mid, { level, key, party }), enabled: !!mid && (!root || chosen) });
+  const q = root && !chosen ? baseQ : placeQ;
   const d = q.data;
-  const open = (c: TrendChild) => router.push({ pathname: '/admin/trend', params: { ...nextOf(level, c), party: d?.party ?? '', back: d?.name ?? '' } });
-  const top = level === 'assembly' || (level === 'village' && !p.key);
+  const places = baseQ.data?.places;
+  const kinds = placeKinds(places);
+  const open = (c: TrendChild) => router.push({ pathname: '/admin/trend', params: { level: nextLevel(level, c.key), key: c.key, party: d?.party ?? '', back: d?.name ?? '' } });
+  const top = level === 'assembly';
+  const waiting = root && kind !== 'assembly' && !pick;
 
   return (
     <Screen back={p.back || t('admin.tabs.more')}>
-      <LargeTitle title={top ? t('trend.title') : d?.name ?? ''} subtitle={m ? t('admin.acTitle', { no: m.acNo, name: m.acName }) : undefined} />
-      {!d ? (
+      <LargeTitle title={root ? t('trend.title') : d?.name ?? ''} subtitle={m ? t('admin.acTitle', { no: m.acNo, name: m.acName }) : undefined} />
+      {root && kinds.length > 1 ? (
+        <View style={[s.pad, s.picks]}>
+          <Select<PlaceKind> label={t('trend.show')} value={kind} onChange={(v) => { setKind(v); setPick(null); }}
+            options={kinds.map((k) => ({ value: k, label: t(`trend.kind.${k}`) }))} />
+          {kind !== 'assembly' ? (
+            <Select<string> label={t(`trend.pick.${kind}`)} placeholder={t(`trend.pick.${kind}`)} searchable value={pick} onChange={setPick} options={placeOptions(places, kind, regional)} />
+          ) : null}
+          {chosen && d ? <AppText variant="headline">{d.name}</AppText> : null}
+        </View>
+      ) : null}
+      {waiting ? null : !d ? (
         <QueryState loading={q.isLoading} error={q.isError} err={q.error} onRetry={() => void q.refetch()} />
       ) : !d.years.length ? (
         <AppText variant="callout" color={colors.textSecondary} align="center" style={s.empty}>{t('trend.none')}</AppText>
@@ -52,36 +70,32 @@ export default function TrendScreen() {
               {d.parties.map((code) => {
                 const on = code === d.party;
                 return (
-                  <Pressable key={code} accessibilityRole="radio" accessibilityState={{ selected: on, checked: on }} aria-checked={on} onPress={() => setParty(code)} style={[s.chip, on && s.chipOn]}>
+                  <Pressable key={code} accessibilityRole="radio" accessibilityState={{ selected: on, checked: on }} aria-checked={on} onPress={() => setParty(code)} style={[s.chip, s.chipRow, on && s.chipOn]}>
+                    {/* spec booth-issues-events-colours A8: each party's own colour */}
+                    <View style={[s.dot, { backgroundColor: partyColour(d.colours, code) }, isLight(partyColour(d.colours, code)) && s.dotLine]} />
                     <AppText variant="callout" weight="semibold" color={on ? colors.textOnAccent : colors.text}>{code}</AppText>
                   </Pressable>
                 );
               })}
             </ScrollView>
           ) : null}
-          {top ? (
-            <View style={s.pad}>
-              <SegmentedControl label={t('trend.levelLabel')} options={[{ value: 'zone', label: t('trend.byZone') }, { value: 'village', label: t('trend.byVillage') }]}
-                value={byVillage ? 'village' : 'zone'} onChange={(v) => setByVillage(v === 'village')} />
-            </View>
-          ) : null}
           <Hero d={d} />
           {d.toWin ? <ToWin d={d} /> : null}
           {/* spec flow-fixes O3: vote share as charts; the year rows below stay as the table view. */}
           <Group header={t('trend.shareChart', { year: d.years.at(-1)!.year })}>
-            <PartyShare shares={d.years.at(-1)!.shares} ours={d.party ?? ''} a11yLabel={t('trend.shareChart', { year: d.years.at(-1)!.year })} />
+            <PartyShare shares={d.years.at(-1)!.shares} ours={d.party ?? ''} colours={d.colours} a11yLabel={t('trend.shareChart', { year: d.years.at(-1)!.year })} />
           </Group>
           {d.years.length > 1 ? (() => {
             const rival = Object.entries(d.years.at(-1)!.shares).filter(([k]) => k !== d.party).sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
             return (
               <Group header={t('trend.overYears')}>
-                <ShareTrend ours={d.party ?? ''} rival={rival} a11yLabel={t('trend.overYears')}
+                <ShareTrend ours={d.party ?? ''} rival={rival} colours={d.colours} a11yLabel={t('trend.overYears')}
                   years={d.years.map((y) => ({ year: y.year, ours: y.ours, rival: y.shares[rival] ?? 0 }))} />
               </Group>
             );
           })() : null}
           <Group header={t('trend.byYear')} footer={d.sample ? t('trend.sample') : t('trend.source')}>
-            {[...d.years].reverse().map((y, i, arr) => <YearBar key={y.year} y={y} party={d.party ?? ''} last={i === arr.length - 1} />)}
+            {[...d.years].reverse().map((y, i, arr) => <YearBar key={y.year} y={y} party={d.party ?? ''} colours={d.colours} last={i === arr.length - 1} />)}
           </Group>
           {d.closeLosses.length ? (
             <Group>
@@ -91,7 +105,7 @@ export default function TrendScreen() {
             </Group>
           ) : null}
           {d.children.length ? (
-            <Group header={t(level === 'assembly' ? 'trend.children.assembly' : level === 'village' && !p.key ? 'trend.children.villages' : 'trend.children.booths')}>
+            <Group header={t(top && d.children.some((c) => !/^\d+$/.test(c.key)) ? 'trend.children.assembly' : 'trend.children.booths')}>
               {d.children.map((c, i) => (
                 <Row key={c.key} title={c.name} chevron onPress={() => open(c)} last={i === d.children.length - 1}
                   subtitle={c.margin === null ? undefined : `${t(`win.${c.group ?? 'swing'}`)} · ${t(c.margin > 0 ? 'trend.wonBy' : 'trend.lostBy', { n: fmt(Math.abs(c.margin)) })}`}
@@ -101,9 +115,9 @@ export default function TrendScreen() {
               ))}
             </Group>
           ) : null}
-          {level === 'booth' && p.key ? (
+          {level === 'booth' && key ? (
             <View style={[s.pad, s.actions]}>
-              <Button kind="tinted" label={t('trend.boothDetails')} onPress={() => router.push({ pathname: '/admin/booth', params: { no: p.key! } })} style={s.flex} />
+              <Button kind="tinted" label={t('trend.boothDetails')} onPress={() => router.push({ pathname: '/admin/booth', params: { no: key } })} style={s.flex} />
               <Button label={t('trend.startTask')} onPress={() => router.push('/admin/tasks')} style={s.flex} />
             </View>
           ) : null}
@@ -135,7 +149,7 @@ function Hero({ d }: { d: Trend }) {
   );
 }
 
-function YearBar({ y, party, last }: { y: TrendYear; party: string; last: boolean }) {
+function YearBar({ y, party, last, colours }: { y: TrendYear; party: string; last: boolean; colours?: Record<string, string> }) {
   const { t } = useTranslation();
   const rival = Object.entries(y.shares).filter(([k]) => k !== party).sort((a, b) => b[1] - a[1])[0];
   const others = Math.max(0, 100 - y.ours - (rival?.[1] ?? 0));
@@ -146,8 +160,8 @@ function YearBar({ y, party, last }: { y: TrendYear; party: string; last: boolea
         <AppText variant="footnote" color={colors.textSecondary}>{`${party} ${y.ours}% · ${rival?.[0] ?? ''} ${rival?.[1] ?? 0}%${y.estimated ? ` · ${t('trend.estimated', { count: y.estimated })}` : ''}`}</AppText>
       </View>
       <View style={s.bar}>
-        <View style={{ width: `${y.ours}%`, backgroundColor: chart.our }} />
-        <View style={{ width: `${rival?.[1] ?? 0}%`, backgroundColor: colors.textSecondary }} />
+        <View style={{ width: `${y.ours}%`, backgroundColor: colours ? partyColour(colours, party) : chart.our }} />
+        <View style={{ width: `${rival?.[1] ?? 0}%`, backgroundColor: colours && rival ? partyColour(colours, rival[0]) : colors.textSecondary }} />
         <View style={{ width: `${others}%`, backgroundColor: chart.none }} />
       </View>
     </View>
@@ -179,7 +193,10 @@ const s = themed(() => StyleSheet.create({
   chips: { gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
   chip: { minHeight: 36, paddingHorizontal: spacing.md, borderRadius: radius.full, backgroundColor: colors.surface, justifyContent: 'center' },
   chipOn: { backgroundColor: colors.accent },
+  chipRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  dotLine: { borderWidth: 1, borderColor: colors.separator },
   pad: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
+  picks: { gap: spacing.sm },
   hero: { flexDirection: 'row', alignItems: 'flex-end', marginHorizontal: spacing.lg, marginTop: spacing.md, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.success },
   swing: { alignItems: 'flex-end' },
   flex: { flex: 1 },

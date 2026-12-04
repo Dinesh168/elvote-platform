@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { BarChart, LineChart, PieChart } from 'react-native-gifted-charts';
 import { themed } from '../theme';
-import { chart, colors, spacing } from '../tokens';
+import { chart, colors, partyPalette, spacing } from '../tokens';
 import { AppText } from './AppText';
 
 const fmt = (n: number) => n.toLocaleString('en-IN');
@@ -21,6 +21,9 @@ function useWidth(initial = 300): [number, (e: LayoutChangeEvent) => void] {
 
 const axisText = () => ({ color: colors.textSecondary, fontSize: 11 });
 
+
+/** Party with no colour set (spec booth-issues-events-colours A8). */
+const NO_PARTY = partyPalette.none;
 export interface Part {
   key: string;
   label: string;
@@ -151,7 +154,9 @@ export function Columns({ items, a11yLabel }: { items: { key: string; label: str
 }
 
 /** Vote share by party for one year: a column per party, our party in the "our" colour, others neutral; % on top. */
-export function PartyShare({ shares, ours, a11yLabel }: { shares: Record<string, number>; ours: string; a11yLabel: string }) {
+/** colours: each party's own colour (spec booth-issues-events-colours A8); without it, ours green and the rest blue. */
+export function PartyShare({ shares, ours, a11yLabel, colours }: { shares: Record<string, number>; ours: string; a11yLabel: string; colours?: Record<string, string> }) {
+  const col = (k: string) => (colours ? colours[k] ?? NO_PARTY : k === ours ? chart.our : chart.series);
   const [w, onLayout] = useWidth();
   const rows = Object.entries(shares).sort((a, b) => b[1] - a[1]);
   const n = Math.max(1, rows.length);
@@ -166,7 +171,7 @@ export function PartyShare({ shares, ours, a11yLabel }: { shares: Record<string,
           data={rows.map(([k, v]) => ({
             value: v,
             label: k,
-            frontColor: k === ours ? chart.our : chart.series,
+            frontColor: col(k),
             topLabelComponent: () => <AppText variant="caption" weight={k === ours ? 'semibold' : undefined} tabular>{`${v}%`}</AppText>,
           }))}
           width={plot}
@@ -191,15 +196,23 @@ export function PartyShare({ shares, ours, a11yLabel }: { shares: Record<string,
         />
       </View>
       <View style={s.legendInline}>
-        <View style={s.legendRow}><View style={[s.swatch, { backgroundColor: chart.our }]} /><AppText variant="footnote" color={colors.textSecondary}>{ours}</AppText></View>
-        <View style={s.legendRow}><View style={[s.swatch, { backgroundColor: chart.series }]} /><AppText variant="footnote" color={colors.textSecondary}>{rows.filter(([k]) => k !== ours).map(([k]) => k).join(', ')}</AppText></View>
+        {colours ? rows.map(([k, v]) => (
+          <View key={k} style={s.legendRow}><View style={[s.swatch, { backgroundColor: col(k) }]} /><AppText variant="footnote" weight={k === ours ? 'semibold' : undefined} color={colors.textSecondary}>{`${k} ${v}%`}</AppText></View>
+        )) : (
+          <>
+            <View style={s.legendRow}><View style={[s.swatch, { backgroundColor: chart.our }]} /><AppText variant="footnote" color={colors.textSecondary}>{ours}</AppText></View>
+            <View style={s.legendRow}><View style={[s.swatch, { backgroundColor: chart.series }]} /><AppText variant="footnote" color={colors.textSecondary}>{rows.filter(([k]) => k !== ours).map(([k]) => k).join(', ')}</AppText></View>
+          </>
+        )}
       </View>
     </View>
   );
 }
 
 /** Our share vs the main rival across years (needs 2+ years): two lines, end labels, legend. */
-export function ShareTrend({ years, ours, rival, a11yLabel }: { years: { year: number; ours: number; rival: number }[]; ours: string; rival: string; a11yLabel: string }) {
+export function ShareTrend({ years, ours, rival, a11yLabel, colours }: { years: { year: number; ours: number; rival: number }[]; ours: string; rival: string; a11yLabel: string; colours?: Record<string, string> }) {
+  const c1 = colours ? colours[ours] ?? NO_PARTY : chart.our;
+  const c2 = colours ? colours[rival] ?? NO_PARTY : chart.opp;
   const [w, onLayout] = useWidth();
   const yAxis = 32;
   const n = Math.max(2, years.length);
@@ -212,10 +225,10 @@ export function ShareTrend({ years, ours, rival, a11yLabel }: { years: { year: n
         <LineChart
           data={years.map((y) => ({ value: y.ours, label: String(y.year) }))}
           data2={years.map((y) => ({ value: y.rival }))}
-          color1={chart.our}
-          color2={chart.opp}
-          dataPointsColor1={chart.our}
-          dataPointsColor2={chart.opp}
+          color1={c1}
+          color2={c2}
+          dataPointsColor1={c1}
+          dataPointsColor2={c2}
           dataPointsRadius={4}
           thickness={2}
           width={plot}
@@ -238,8 +251,8 @@ export function ShareTrend({ years, ours, rival, a11yLabel }: { years: { year: n
       </View>
       <View style={s.legendInline}>
         {/* Latest values in the legend (labels drawn inside the chart do not render on the web). */}
-        <View style={s.legendRow}><View style={[s.swatch, { backgroundColor: chart.our }]} /><AppText variant="footnote" color={colors.textSecondary}>{`${ours} ${last?.ours ?? 0}%`}</AppText></View>
-        <View style={s.legendRow}><View style={[s.swatch, { backgroundColor: chart.opp }]} /><AppText variant="footnote" color={colors.textSecondary}>{`${rival} ${last?.rival ?? 0}%`}</AppText></View>
+        <View style={s.legendRow}><View style={[s.swatch, { backgroundColor: c1 }]} /><AppText variant="footnote" color={colors.textSecondary}>{`${ours} ${last?.ours ?? 0}%`}</AppText></View>
+        <View style={s.legendRow}><View style={[s.swatch, { backgroundColor: c2 }]} /><AppText variant="footnote" color={colors.textSecondary}>{`${rival} ${last?.rival ?? 0}%`}</AppText></View>
       </View>
     </View>
   );

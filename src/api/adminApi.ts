@@ -29,14 +29,14 @@ export interface Dashboard {
   topWorkers: { userId: string; name: string; contacted: number; today: number }[];
 }
 
-export interface BoothRow { no: number; name: string; zone: string | null; area?: string | null; village?: string | null; strength: 'S' | 'M' | 'W'; strengthSource?: 'admin' | 'auto'; workers: number; total: number; met: number; houses: number; housesVisited: number; withMobile: number; our: number; target: number; opp: number }
+export interface BoothRow { no: number; name: string; zone: string | null; area?: string | null; block?: string | null; village?: string | null; strength: 'S' | 'M' | 'W'; strengthSource?: 'admin' | 'auto'; workers: number; total: number; met: number; houses: number; housesVisited: number; withMobile: number; our: number; target: number; opp: number }
 export interface Surnames { voters: number; surnames: { surname: string; total: number; met: number; our: number; target: number; opp: number }[] }
 export interface Zones {
   maxZones: number; zoneCount: number; zones: { id: string; number: number; name: string; booths: number[]; total: number; met: number }[]; unassigned: number[];
   /** spec zones-easy Z3: every booth for the tick list. */
   allBooths: { no: number; name: string; village: string | null; zoneId: string | null }[];
 }
-export interface TeamMember { membershipId: string; userId: string; name: string; mobile: string; epic: string | null; role: 'admin' | 'volunteer'; status: string; requestedAt: string; rejectReason: string | null; booths: number[]; contactedToday: number; contactedTotal: number; lastSyncAt?: string | null; unsent?: number }
+export interface TeamMember { membershipId: string; userId: string; name: string; mobile: string; epic: string | null; role: 'admin' | 'volunteer'; status: string; requestedAt: string; rejectReason: string | null; booths: number[]; contactedToday: number; contactedTotal: number; lastSyncAt?: string | null; unsent?: number; paused?: boolean; pausedBy?: 'admin' | 'super_admin' | null }
 export interface Drive { id: string; kind: string; name: string; startsOn: string; endsOn: string; scope: string; status: 'not_started' | 'ongoing' | 'completed'; daysLeft: number; targeted: number; completed: number; pct: number; byZone: { zone: string; targeted: number; completed: number; pct: number }[] }
 export interface Poll { total: number; voted: number; pct: number; notVoted: { our: number; target: number; opp: number }; helpPending: number; zones: { name: string; total: number; voted: number; pct: number }[]; booths: { no: number; name: string; total: number; voted: number; pct: number; ourNotVoted: number; helpPending: number }[] }
 export interface MapBooth {
@@ -45,6 +45,10 @@ export interface MapBooth {
   strengthSource?: 'admin' | 'auto'; workers: number; contact: { name: string; mobile: string | null } | null; result: 'S' | 'M' | 'W' | null;
   /** spec map-results M3: last election for this team's party. */
   last: { year: number; party: string; ours: number; oursVotes: number; rival: string | null; rivalPct: number; rivalVotes: number; margin: number } | null;
+  /** spec trend-meetings-places B5: completed meetings set for this booth. */
+  meetingsDone?: number;
+  /** spec phones-meetings-search A2: upcoming booth meetings (absent from an older server). */
+  meetingsNext?: number;
 }
 
 const m = (mid: string) => `/v1/m/${mid}`;
@@ -60,8 +64,8 @@ export interface TeamAccess { paused: boolean; deny: ('mark' | 'phones' | 'addPh
 export const adminApi = {
   /** spec admin-fixes-r1 B1: any voter of the assembly by EPIC, or name + address (house / locality) + age ±2. */
   searchVoters: (mid: string, f: { epic?: string; name?: string; address?: string; age?: number }) =>
-    http.get<{ items: import('./types').Voter[]; more: boolean }>(`${m(mid)}/search${qs(f)}`),
-  boothStats: (mid: string, f: { zone?: string; area?: string; booth?: number } = {}) => http.get<BoothStats>(`${m(mid)}/booth-stats${qs(f)}`),
+    http.get<{ items: (import('./types').Voter & { close?: boolean })[]; more: boolean }>(`${m(mid)}/search${qs(f)}`), // close: A8 spelling match
+  boothStats: (mid: string, f: { zone?: string; area?: string; block?: string; booth?: number } = {}) => http.get<BoothStats>(`${m(mid)}/booth-stats${qs(f)}`),
 
   /** spec onboarding-branding OB8: the team's Home banner (admin). */
   uploadBanner: (mid: string, form: FormData) => http.form<{ url: string }>(`/v1/m/${mid}/banner`, form),
@@ -81,9 +85,17 @@ export const adminApi = {
   splitZones: (mid: string, count: number) => http.post<{ zoneCount: number }>(`${m(mid)}/zones/split`, { count }),
   deleteZone: (mid: string, id: string) => http.del<{ zoneCount: number }>(`${m(mid)}/zones/${id}`),
   team: (mid: string, status: 'pending' | 'approved' | 'rejected', q?: string) => http.get<TeamMember[]>(`${m(mid)}/team${qs({ status, q })}`),
+  /** spec assembly-boundary B2: the team's own assembly outline (404 no_boundary when none is loaded). */
+  boundary: (mid: string) => http.get<{ acNo: number; name: string | null; geometry: { type: 'Polygon' | 'MultiPolygon'; coordinates: unknown } }>(`${m(mid)}/boundary`),
   approve: (mid: string, membershipId: string, booths: number[]) => http.post(`${m(mid)}/team/${membershipId}/approve`, { booths }),
+  /** spec disable-volunteer D1: disable / enable a volunteer of this team. */
+  setPaused: (mid: string, membershipId: string, paused: boolean) =>
+    http.patch<{ paused: boolean; pausedBy: 'admin' | 'super_admin' | null }>(`${m(mid)}/team/${membershipId}/access`, { paused }),
   reject: (mid: string, membershipId: string, reason: string) => http.post(`${m(mid)}/team/${membershipId}/reject`, { reason }),
   newJoinCode: (mid: string) => http.post<{ code: string }>(`${m(mid)}/join-code`),
+  /** spec booth-issues-events-colours A4/B1: the team's fixed code (null = none kept yet). */
+  joinCode: (mid: string) => http.get<{ code: string | null; exists: boolean }>(`${m(mid)}/join-code`),
+  adoptJoinCode: (mid: string, code: string) => http.put<{ code: string }>(`${m(mid)}/join-code`, { code }),
   drives: (mid: string) => http.get<Drive[]>(`${m(mid)}/drives`),
   createDrive: (mid: string, d: { kind: string; customName?: string; startsOn: string; endsOn: string; scope: 'all' | 'zones' | 'booths'; zoneIds?: string[]; booths?: number[] }) =>
     http.post<{ id: string }>(`${m(mid)}/drives`, d),
@@ -109,7 +121,10 @@ export const adminApi = {
   remind: (mid: string, userIds: string[], template: RemindTemplate) => http.post<{ sent: number; skipped: number }>(`${m(mid)}/remind`, { userIds, template }),
 };
 
-export type TrendLevel = 'assembly' | 'zone' | 'booth' | 'village';
+export type TrendLevel = 'assembly' | 'zone' | 'block' | 'area' | 'booth' | 'village';
+/** spec trend-meetings-places B3: what the Trend place drop-downs offer (assembly level only). */
+export interface TrendPlace { key: string; name: string; local?: string | null }
+export type TrendPlaces = Record<'zones' | 'blocks' | 'areas' | 'booths', TrendPlace[]>;
 export type BoothGroup = 'safe' | 'swing' | 'tough';
 export type RemindTemplate = 'booth_needs_you' | 'days_left' | 'call_me';
 /** A voter found on polling day (spec flow-fixes P1). Other booths carry no group, phone or notes. */
@@ -120,11 +135,14 @@ export interface TrendYear { year: number; total: number; votes: Record<string, 
 export interface TrendChild { key: string; name: string; ours: number | null; swing: number | null; winner: string | null; margin: number | null; group: BoothGroup | null }
 export interface Trend {
   acNo: number; acName: string; level: TrendLevel; key: string | null; name: string; parties: string[]; party: string | null; sample: boolean;
+  /** spec booth-issues-events-colours A8: each party's own colour. */
+  colours?: Record<string, string>;
   years: TrendYear[]; swing: number | null; margin: number | null; children: TrendChild[]; closeLosses: number[];
+  places?: TrendPlaces;
   group?: BoothGroup; toWin?: { needed: number; oursFound: number; toGo: number }; metPct?: number;
 }
 export interface ResultsMapBooth { partNo: number; name: string; lat: number | null; lng: number | null; winner: string | null; ours: number; margin: number; prevOurs: number | null; metPct: number }
-export interface ResultsMap { year: number | null; years: number[]; party: string | null; parties: string[]; booths: ResultsMapBooth[]; legend: { won: number; lost: number; lostUnder50: number } }
+export interface ResultsMap { year: number | null; years: number[]; party: string | null; parties: string[]; colours?: Record<string, string>; booths: ResultsMapBooth[]; legend: { won: number; lost: number; lostUnder50: number } }
 export interface WinPlan {
   year: number | null; party: string | null; winnerVotes?: number; rivalVotes: number | null; needed: number | null; oursFound: number; toGo: number | null;
   groups: Record<BoothGroup, { booths: number[]; count: number }>; uncoveredSwing: number[];
@@ -156,7 +174,7 @@ export interface AdminBooth { no: number; name: string; locality: string | null;
 export interface TraceEvent { at: string; by: string; party: string; change: Record<string, unknown>; source: string }
 export interface Trace { voter: { id: string; name: string; epic: string; booth: number; sno: number; house: string | null; age: number | null; relative: string | null }; events: TraceEvent[] }
 
-export type FeatureKey = 'map' | 'poll' | 'zones' | 'tasks' | 'slip' | 'surnames' | 'help' | 'boothGps' | 'voice' | 'reports' | 'trend' | 'addPhone' | 'residence' | 'tips';
+export type FeatureKey = 'map' | 'poll' | 'zones' | 'tasks' | 'slip' | 'surnames' | 'help' | 'boothGps' | 'voice' | 'reports' | 'trend' | 'addPhone' | 'residence' | 'tips' | 'issues';
 export interface Customer {
   id: string; partyName: string; stateCode: string; acNo: number; acName: string;
   appName: string | null; logoUrl: string | null; bannerUrl?: string | null; colour: string | null; candidateName: string | null; candidatePhotoUrl: string | null;
@@ -197,16 +215,20 @@ export const platformApi = {
   /** spec easy-redesign B4: pause a person in a team or switch off single abilities. */
   setAccess: (membershipId: string, b: Partial<TeamAccess>) => http.patch<TeamAccess>(`/v1/admin/memberships/${membershipId}/access`, b),
   /** spec map-trend T2: past election results (super-admin only). */
+  /** spec assembly-boundary B1 */
+  boundaries: (state: string) => http.get<{ items: { acNo: number; name: string | null; points: number; loadedAt: string }[] }>(`/v1/admin/boundaries?state=${state}`),
+  uploadBoundaries: (stateCode: string, geojson: string) => http.post<{ acs: number[] }>('/v1/admin/boundaries', { stateCode, geojson }),
   pastResults: (state: string) => http.get<{ items: { acNo: number; year: number; booths: number; sample: boolean; loadedAt: string }[] }>(`/v1/admin/past-results?state=${state}`),
   uploadPastResults: (stateCode: string, csv: string, sample: boolean) => http.post<{ rows: number; acs: number[]; years: number[]; parties: string[] }>('/v1/admin/past-results', { stateCode, csv, sample }),
   deletePastResults: (state: string, ac: number, year: number) => http.del<{ deleted: number }>(`/v1/admin/past-results?state=${state}&ac=${ac}&year=${year}`),
   overview: () => http.get<Overview>('/v1/admin/overview'),
   acs: (state: string) => http.get<{ acNo: number; name: string; nameLocal: string | null; regionalLang: 'hi' | 'pa'; booths: number; voters: number }[]>(`/v1/admin/acs?state=${state}`),
   setAc: (state: string, ac: number, p: { regionalLang?: 'hi' | 'pa'; nameLocal?: string }) => http.patch(`/v1/admin/acs/${state}/${ac}`, p),
-  parties: () => http.get<{ id: string; name: string; shortName: string | null; acs: number; states: string[] }[]>('/v1/admin/parties'),
+  parties: () => http.get<{ id: string; name: string; shortName: string | null; colour: string | null; acs: number; states: string[] }[]>('/v1/admin/parties'),
   /** spec party-states A3: [] = national (every state). */
   setPartyStates: (id: string, states: string[]) => http.put<{ ok: true; states: string[] }>(`/v1/admin/parties/${id}/states`, { states }),
-  addParty: (name: string, shortName?: string) => http.post<{ id: string }>('/v1/admin/parties', { name, shortName: shortName || undefined }),
+  addParty: (name: string, shortName: string | undefined, colour: string) => http.post<{ id: string }>('/v1/admin/parties', { name, shortName: shortName || undefined, colour }),
+  setPartyColour: (id: string, colour: string) => http.patch<{ ok: boolean; colour: string }>(`/v1/admin/parties/${id}`, { colour }),
   addPartyAc: (partyId: string, stateCode: string, acNo: number, maxZones: number) => http.post<{ id: string }>('/v1/admin/party-acs', { partyId, stateCode, acNo, maxZones }),
   updatePartyAc: (id: string, p: { maxZones?: number; status?: string }) => http.patch(`/v1/admin/party-acs/${id}`, p),
   clearPartyAc: (id: string, passKey: string, confirmAcNo: number) => http.post<{ contacts: number; events: number; pollMarks: number }>(`/v1/admin/party-acs/${id}/clear`, { passKey, confirmAcNo }),

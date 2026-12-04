@@ -4,7 +4,7 @@
  */
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import { applyPatch } from '@/api/mock/mockApi';
@@ -51,7 +51,7 @@ export const keys = {
 
 export const useMe = () => useQuery({ queryKey: keys.me, queryFn: api.getMe });
 /** spec bilingual-roll L3: show regional names when the app language is this assembly's data language. */
-function useRegionalData() {
+export function useRegionalData() {
   const { i18n } = useTranslation();
   return showRegional(i18n.language, useActiveMembership()?.dataLang);
 }
@@ -61,6 +61,21 @@ export const useBooths = () => {
   const select = useCallback((list: Booth[]) => list.map((b) => localizeBooth(b, regional)), [regional]);
   return useQuery({ queryKey: keys.booths, queryFn: api.getBooths, select });
 };
+/** How a booth is named: its polling station name (address only when there is no name). Owner 2026-12-01 reverted the
+ * 2026-11-27 "address everywhere" change (spec booth-address-first-voter B1). */
+export const boothDisplayText = (b: Pick<Booth, 'name' | 'address'>) => b.name || b.address || '';
+/**
+ * Booth text in the person's language, inside a team. `boothText(no, fallback)` / `boothLabel(no, fallback)` = "12 · name".
+ */
+export function useBoothText() {
+  const regional = useRegionalData();
+  const inTeam = !!useActiveMembership()?.id;
+  const q = useQuery({ queryKey: keys.booths, queryFn: api.getBooths, enabled: inTeam, select: useCallback((list: Booth[]) => list.map((b) => localizeBooth(b, regional)), [regional]) });
+  const byNo = useMemo(() => new Map((q.data ?? []).map((b) => [b.no, boothDisplayText(b)])), [q.data]);
+  const boothText = useCallback((no: number, fallback = '') => byNo.get(no) || fallback, [byNo]);
+  const boothLabel = useCallback((no: number, fallback = '') => { const x = boothText(no, fallback); return x ? `${no} · ${x}` : String(no); }, [boothText]);
+  return { boothText, boothLabel };
+}
 export const useTasks = () => useQuery({ queryKey: keys.tasks, queryFn: api.getTasks });
 export const useBranding = () => useQuery({ queryKey: keys.branding, queryFn: api.getBranding, staleTime: 10 * 60_000 });
 /** Changes still waiting to be sent stay visible after a refresh from the server (spec sync-modes S2). */

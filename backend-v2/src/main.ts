@@ -4,6 +4,7 @@ import { closeAll } from './db/pools.js';
 import { eraseDueAccounts } from './lib/account.js';
 import { setNotifyLog } from './lib/notify.js';
 import { runPresenceJobs } from './lib/presence.js';
+import { sweepEventReminders } from './lib/teamEvents.js';
 import { processDirty } from './lib/stats.js';
 
 const app = await buildApp();
@@ -42,7 +43,19 @@ const presence = setInterval(() => {
     .finally(() => { presenceBusy = false; });
 }, 60_000);
 
+// Team calendar reminders (spec booth-issues-events-colours O1): every minute; each reminder is claimed once in SQL.
+let remindBusy = false;
+const reminders = setInterval(() => {
+  if (remindBusy) return;
+  remindBusy = true;
+  sweepEventReminders()
+    .then((n) => n && app.log.info({ n }, 'event reminders sent'))
+    .catch((e) => app.log.error({ err: (e as Error).message }, 'event reminders failed'))
+    .finally(() => { remindBusy = false; });
+}, 60_000);
+
 const stop = async () => {
+  clearInterval(reminders);
   clearInterval(timer);
   clearInterval(presence);
   clearInterval(eraser);

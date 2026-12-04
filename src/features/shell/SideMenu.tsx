@@ -3,6 +3,7 @@
  * page. Every page of the role in one list, each with an icon and a word, grouped by what the person wants to do.
  * Admin and volunteer see only their own pages.
  */
+import { useQuery } from '@tanstack/react-query';
 import { router, type Href } from 'expo-router';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,8 +14,9 @@ import { themed } from '@/design/theme';
 import { colors, radius, spacing } from '@/design/tokens';
 import { useActiveMembership, useSession } from '@/stores/session';
 import { useSignOut } from '@/features/session/useSignOut';
+import { adminApi } from '@/api/adminApi';
 
-type Item = { href: Href; label: string; icon: string; color: string; feature?: 'poll' | 'tasks' | 'surnames' | 'zones' | 'map' };
+type Item = { href: Href; label: string; icon: string; color: string; feature?: 'poll' | 'tasks' | 'surnames' | 'zones' | 'map' | 'issues'; needs?: 'block' | 'area' };
 type Section = { title: string; items: Item[] };
 
 function sections(role: 'admin' | 'volunteer', t: TFunction): Section[] {
@@ -25,9 +27,15 @@ function sections(role: 'admin' | 'volunteer', t: TFunction): Section[] {
       { title: t('side.today'), items: [
         { href: '/admin/dashboard', label: t('admin.tabs.dashboard'), icon: 'speedometer', color: colors.accent },
         { href: '/admin/search', label: t('side.search'), icon: 'search', color: colors.accent },
-        { href: '/admin/booths-all', label: t('side.places'), icon: 'list', color: colors.success },
+        // spec nav-places P2: one item per place kind, all open the same page with that kind selected.
+        { href: '/admin/booths-all?by=zone', label: t('places.zones'), icon: 'location', color: colors.success },
+        { href: '/admin/booths-all?by=block', label: t('places.blocks'), icon: 'grid', color: colors.success, needs: 'block' },
+        { href: '/admin/booths-all?by=area', label: t('places.areas'), icon: 'layers', color: colors.success, needs: 'area' },
+        { href: '/admin/booths-all?by=booth', label: t('places.booths'), icon: 'business', color: colors.success },
         { href: '/admin/team', label: t('admin.tabs.team'), icon: 'people', color: colors.success },
         { href: '/admin/tasks', label: t('admin.tabs.tasks'), icon: 'flag', color: colors.iconTask, feature: 'tasks' },
+        { href: '/admin/issues', label: t('side.issues'), icon: 'alert-circle', color: colors.warning, feature: 'issues' },
+        { href: '/admin/calendar', label: t('events.title'), icon: 'calendar', color: colors.iconTask },
       ] },
       { title: t('side.win'), items: [
         { href: '/admin/win-plan', label: t('win.title'), icon: 'trophy', color: colors.success },
@@ -52,6 +60,8 @@ function sections(role: 'admin' | 'volunteer', t: TFunction): Section[] {
       { href: '/home', label: t('tabs.home'), icon: 'home', color: colors.accent },
       { href: '/voters', label: t('tabs.voters'), icon: 'people', color: colors.success },
       { href: '/tasks', label: t('tasks.title'), icon: 'flag', color: colors.iconTask, feature: 'tasks' },
+      { href: '/issues', label: t('side.issues'), icon: 'alert-circle', color: colors.warning, feature: 'issues' },
+      // spec phones-meetings-search A5: no Calendar for volunteers (meetings are for admins only)
       { href: '/surnames', label: t('surnames.title'), icon: 'people-circle', color: colors.iconGender, feature: 'surnames' },
     ] },
     { title: t('side.polling'), items: [
@@ -71,8 +81,12 @@ export function SideMenu({ open, onClose }: { open: boolean; onClose: () => void
   const m = useActiveMembership();
   const name = useSession((s) => s.me?.user.name) ?? '';
   const signOut = useSignOut();
+  // spec nav-places P2: Blocks / Areas only when the team's booth data has them (same cache as the Dashboard).
+  const mid = m?.id ?? '';
+  const bq = useQuery({ queryKey: ['bstats', mid, '', '', ''], queryFn: () => adminApi.boothStats(mid, {}), enabled: open && m?.role === 'admin' && !!mid, staleTime: 5 * 60_000 });
+  const has = { block: !!bq.data?.booths.some((b) => b.block), area: !!bq.data?.booths.some((b) => b.area) };
   if (!m) return null;
-  const on = (f?: Item['feature']) => !f || m.features?.[f] !== false;
+  const on = (f?: Item['feature'], needs?: Item['needs']) => (!f || m.features?.[f] !== false) && (!needs || has[needs]);
   const go = (href: Href) => { onClose(); router.push(href); };
   return (
     <>
@@ -95,7 +109,7 @@ export function SideMenu({ open, onClose }: { open: boolean; onClose: () => void
           </View>
           <ScrollView contentContainerStyle={s.list}>
             {sections(m.role, t).map((sec) => {
-              const items = sec.items.filter((i) => on(i.feature));
+              const items = sec.items.filter((i) => on(i.feature, i.needs));
               if (!items.length) return null;
               return (
                 <View key={sec.title} style={s.section}>

@@ -8,18 +8,25 @@ import { AppText, Button, Field, Group, Icon, LargeTitle, Row, Screen, Select, S
 import { colors, radius, spacing } from '@/design/tokens';
 import { QueryState } from '@/features/common/QueryState';
 import { useStateChoice } from '@/features/common/useStateChoice';
+import { PartyColourPicker, validHex } from '@/features/trend/PartyColourPicker';
+import { NO_PARTY_COLOUR } from '@/features/trend/partyColours';
 
-/** Parties: list (with the states each works in, spec party-states A3), add a party, give an AC to a party (with max zones). */
+/**
+ * Parties: list (with the states each works in, spec party-states A3, and each party's colour, spec booth-issues-events-colours A7),
+ * add a party (colour required), give an AC to a party (with max zones).
+ */
 export default function Parties() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['parties'], queryFn: platformApi.parties });
   const [name, setName] = useState('');
   const [short, setShort] = useState('');
+  const [colour, setColour] = useState('');
   const [party, setParty] = useState<string | null>(null);
   const states = useQuery({ queryKey: ['overview'], queryFn: platformApi.overview }).data?.states ?? [];
   const [state, setState] = useStateChoice(states.map((x) => x.code));
-  const [editing, setEditing] = useState<{ id: string; name: string; states: string[] } | null>(null);
+  const [editing, setEditing] = useState<{ id: string; name: string; states: string[]; colour: string | null } | null>(null);
+  const taken = (q.data ?? []).map((p) => p.colour).filter((c): c is string => !!c);
   const stateName = (c: string) => states.find((x) => x.code === c)?.name ?? c;
   const [ac, setAc] = useState<number | null>(null);
   const [maxZones, setMaxZones] = useState('10');
@@ -41,9 +48,10 @@ export default function Parties() {
         <Group>
           {q.data.map((p, i) => (
             <Row key={p.id} title={p.shortName ? `${p.name} (${p.shortName})` : p.name}
+              leading={<View accessibilityLabel={p.colour ? t('pcol.a11y', { c: p.colour }) : t('pcol.none')} style={[s.dot, { backgroundColor: p.colour ?? NO_PARTY_COLOUR }]} />}
               subtitle={p.states.length ? p.states.map(stateName).join(', ') : t('platform.national')}
               value={`${p.acs} ${t('platform.ac')}`} chevron last={i === q.data.length - 1}
-              onPress={() => setEditing({ id: p.id, name: p.name, states: p.states })} />
+              onPress={() => setEditing({ id: p.id, name: p.name, states: p.states, colour: p.colour })} />
           ))}
         </Group>
       )}
@@ -52,7 +60,9 @@ export default function Parties() {
         <View style={s.form}>
           <Field label={t('platform.partyName')} value={name} onChangeText={setName} />
           <Field label={t('platform.shortName')} value={short} onChangeText={setShort} />
-          <Button label={t('platform.addParty')} disabled={name.trim().length < 2} onPress={() => void platformApi.addParty(name.trim(), short.trim()).then(() => { setName(''); setShort(''); done(t('admin.saved')); }, fail)} />
+          <PartyColourPicker value={colour} onChange={setColour} taken={taken} />
+          <Button label={t('platform.addParty')} disabled={name.trim().length < 2 || !validHex(colour)}
+            onPress={() => void platformApi.addParty(name.trim(), short.trim(), colour.toUpperCase()).then(() => { setName(''); setShort(''); setColour(''); done(t('admin.saved')); }, fail)} />
         </View>
       </Group>
 
@@ -77,7 +87,7 @@ export default function Parties() {
         </View>
       </Group>
       {editing ? (
-        <PartyStates party={editing} states={states} onClose={() => setEditing(null)}
+        <PartyStates party={editing} states={states} taken={taken} onClose={() => setEditing(null)}
           onSaved={() => { setEditing(null); done(t('admin.saved')); }} />
       ) : null}
     </Screen>
@@ -85,9 +95,10 @@ export default function Parties() {
 }
 
 /** spec party-states A3: National (all states) or the states the party works in. */
-function PartyStates({ party, states, onClose, onSaved }: {
-  party: { id: string; name: string; states: string[] }; states: { code: string; name: string }[]; onClose: () => void; onSaved: () => void;
+function PartyStates({ party, states, taken, onClose, onSaved }: {
+  party: { id: string; name: string; states: string[]; colour: string | null }; states: { code: string; name: string }[]; taken: string[]; onClose: () => void; onSaved: () => void;
 }) {
+  const [colour, setColour] = useState(party.colour ?? '');
   const { t } = useTranslation();
   const [picked, setPicked] = useState<string[]>(party.states);
   const [busy, setBusy] = useState(false);
@@ -95,7 +106,9 @@ function PartyStates({ party, states, onClose, onSaved }: {
   const toggle = (c: string) => setPicked((p) => (p.includes(c) ? p.filter((x) => x !== c) : [...p, c]));
   const save = () => {
     setBusy(true);
-    platformApi.setPartyStates(party.id, picked).then(onSaved, (e: Error) => { setErr(e.message); setBusy(false); });
+    const c = colour.toUpperCase();
+    const colourJob = validHex(c) && c !== party.colour ? platformApi.setPartyColour(party.id, c) : Promise.resolve();
+    colourJob.then(() => platformApi.setPartyStates(party.id, picked)).then(onSaved, (e: Error) => { setErr(e.message); setBusy(false); });
   };
   const tick = <Icon name="checkmark" size={22} color={colors.accent} />;
   return (
@@ -107,8 +120,9 @@ function PartyStates({ party, states, onClose, onSaved }: {
           a11yLabel={`${x.name}${picked.includes(x.code) ? ', ✓' : ''}`} onPress={() => toggle(x.code)} />
       ))}
       <View style={s.form}>
+        <PartyColourPicker value={colour} onChange={setColour} taken={taken.filter((x) => x !== party.colour)} />
         {err ? <AppText variant="callout" color={colors.danger}>{err}</AppText> : null}
-        <Button block label={t('admin.save')} disabled={busy} onPress={save} />
+        <Button block label={t('admin.save')} disabled={busy || (!!colour && !validHex(colour))} onPress={save} />
       </View>
     </Sheet>
   );
@@ -127,4 +141,5 @@ const s = themed(() => StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: { height: 40, paddingHorizontal: spacing.md, borderRadius: radius.full, justifyContent: 'center', backgroundColor: colors.fill },
   chipOn: { backgroundColor: colors.accent },
+  dot: { width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: colors.separator },
 }));

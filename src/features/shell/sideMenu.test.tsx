@@ -2,13 +2,16 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const METRICS = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
-const wrap = (ui: ReactElement) => <SafeAreaProvider initialMetrics={METRICS}>{ui}</SafeAreaProvider>;
+const wrap = (ui: ReactElement) => <SafeAreaProvider initialMetrics={METRICS}><QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider></SafeAreaProvider>;
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ router: { push: (p: string) => mockPush(p) } }));
-let mockMembership: { role: 'admin' | 'volunteer'; partyName: string; features: Record<string, boolean>; look?: { appName?: string } } | null = null;
+let mockBooths: { block?: string | null; area?: string | null }[] = [];
+jest.mock('@/api/adminApi', () => ({ adminApi: { boothStats: jest.fn(async () => ({ booths: mockBooths, days: [] })) } }));
+let mockMembership: { id?: string; role: 'admin' | 'volunteer'; partyName: string; features: Record<string, boolean>; look?: { appName?: string } } | null = null;
 jest.mock('@/stores/session', () => {
   const state = { me: { user: { name: 'Suresh Kumar' } } };
   const useSession = Object.assign((sel: (s: typeof state) => unknown) => sel(state), { getState: () => state });
@@ -29,7 +32,8 @@ describe('side menu', () => {
     await render(wrap(<SideMenu open onClose={onClose} />));
     expect(screen.getByLabelText('Voters')).toBeTruthy();
     expect(screen.queryByLabelText('Win plan')).toBeNull();
-    expect(screen.queryByLabelText('Map & Trend')).toBeNull();
+    expect(screen.queryByLabelText('Trend')).toBeNull();
+    expect(screen.queryByLabelText('Meetings & Events')).toBeNull(); // TC-VM-2: no meetings for volunteers
     await fireEvent.press(screen.getByLabelText('Voters'));
     expect(onClose).toHaveBeenCalled();
     expect(mockPush).toHaveBeenCalledWith('/voters');
@@ -39,7 +43,7 @@ describe('side menu', () => {
     mockMembership = { role: 'admin', partyName: 'JVP', features: { tasks: false } };
     await render(wrap(<SideMenu open onClose={jest.fn()} />));
     expect(screen.getByLabelText('Win plan')).toBeTruthy();
-    expect(screen.getByLabelText('Map & Trend')).toBeTruthy();
+    expect(screen.getByLabelText('Trend')).toBeTruthy();
     expect(screen.queryByLabelText('Voters')).toBeNull();
     expect(screen.queryByLabelText('Tasks')).toBeNull();
   });
@@ -50,13 +54,30 @@ describe('side menu', () => {
     expect(screen.queryByLabelText('Quiet volunteers')).toBeNull();
     expect(screen.queryByLabelText('Map')).toBeNull();
     expect(screen.getByLabelText('Search voter')).toBeTruthy();
-    expect(screen.getByLabelText('Zones · areas · booths')).toBeTruthy();
+    expect(screen.getByLabelText('Zones')).toBeTruthy();
+    expect(screen.getByLabelText('Booths')).toBeTruthy();
+    expect(screen.queryByLabelText('Blocks')).toBeNull(); // TC-NP-2: no block data → no Blocks item
     expect(screen.getByLabelText('Zone setup')).toBeTruthy();
     expect(screen.getByLabelText('Sign out')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Search voter'));
     expect(mockPush).toHaveBeenCalledWith('/admin/search');
     await fireEvent.press(screen.getByLabelText(/My profile/));
     expect(mockPush).toHaveBeenCalledWith('/admin/profile');
+  });
+});
+
+describe('places items (spec nav-places P2)', () => {
+  it('TC-NP-1 Blocks / Areas appear with data; each opens the same page with its kind', async () => {
+    mockMembership = { id: 'm1', role: 'admin', partyName: 'JVP', features: {} };
+    mockBooths = [{ block: 'Ghanoli', area: 'Nuhon' }];
+    await render(wrap(<SideMenu open onClose={jest.fn()} />));
+    await fireEvent.press(await screen.findByLabelText('Blocks'));
+    expect(mockPush).toHaveBeenCalledWith('/admin/booths-all?by=block');
+    await fireEvent.press(screen.getByLabelText('Areas'));
+    expect(mockPush).toHaveBeenCalledWith('/admin/booths-all?by=area');
+    await fireEvent.press(screen.getByLabelText('Zones'));
+    expect(mockPush).toHaveBeenCalledWith('/admin/booths-all?by=zone');
+    mockBooths = [];
   });
 });
 

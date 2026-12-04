@@ -11,7 +11,7 @@ import { useWide } from '@/design/layout';
 import { colors, group, hairline, radius, spacing } from '@/design/tokens';
 import { BoothSheet } from '@/features/common/BoothSheet';
 import { QueryState } from '@/features/common/QueryState';
-import { saveVoter, useBooths, useVoters, type SaveHandle } from '@/features/data';
+import { saveVoter, useBooths, useVoters, type SaveHandle, useBoothText } from '@/features/data';
 import { evaluateEntry, pressKey, type Key } from '@/features/poll/keypad';
 import { notVotedByGroup } from '@/features/stats/selectors';
 import { usePrefs } from '@/stores/prefs';
@@ -25,6 +25,7 @@ const CIRC = 2 * Math.PI * R;
 const time = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 
 export default function PollScreen() {
+  const { boothText } = useBoothText();
   const { t } = useTranslation();
   const booth = usePrefs((s) => s.booth);
   const boothInfo = useBooths().data?.find((b) => b.no === booth);
@@ -126,7 +127,7 @@ export default function PollScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <AppText variant="headline" tabular>{t('poll.votedOf', { voted: voted.toLocaleString('en-IN'), total: total.toLocaleString('en-IN') })}</AppText>
-                <AppText variant="callout" color={colors.textSecondary} numberOfLines={1}>{`${t('common.booth', { no: booth })} · ${boothInfo?.name ?? ''}`}</AppText>
+                <AppText variant="callout" color={colors.textSecondary} numberOfLines={1}>{`${t('common.booth', { no: booth })} · ${boothText(booth, boothInfo?.name ?? '')}`}</AppText>
               </View>
               <AppText variant="callout" color={colors.accent}>{t('common.change')}</AppText>
             </Pressable>

@@ -28,7 +28,10 @@ export function authMessage(e: unknown, t: (k: string) => string): string {
       return t('auth.otherMethod');
     case 'auth/popup-blocked':
       return t('auth.popupBlocked');
-    default:
-      return t('auth.signInFailed');
+    default: {
+      // Show the underlying code so a failed sign-in can be diagnosed from a screenshot (production-release debugging).
+      const detail = code(e) || String((e as { message?: string } | null)?.message ?? '').slice(0, 80);
+      return detail ? `${t('auth.signInFailed')} (${detail})` : t('auth.signInFailed');
+    }
   }
 }

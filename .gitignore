@@ -57,3 +57,10 @@ GoogleService-Info.plist
 # demo data prep outputs (spec flow-fixes O4): never commit
 backend-v2/scripts/real-demo.json
 backend-v2/scripts/xlit-*.json
+google-services.prod.json
+GoogleService-Info.prod.plist
+.env.prod
+dist-prod/
+
+# EAS signing credentials (secret)
+credentials.json

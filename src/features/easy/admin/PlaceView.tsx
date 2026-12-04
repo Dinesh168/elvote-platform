@@ -16,27 +16,34 @@ import {
 import { themed } from '@/design/theme';
 import { chart, colors, easy, group, spacing } from '@/design/tokens';
 import { QueryState } from '@/features/common/QueryState';
-import { useVoters } from '@/features/data';
+import { useVoters, useBoothText, useRegionalData } from '@/features/data';
 import { useActiveMembership } from '@/stores/session';
+import { BoothIssuesCard } from '@/features/issues/BoothIssuesCard';
+import { MeetingsCard } from '@/features/events/MeetingsCard';
 import { sectionKey, sectionLabel } from '../labels';
 import {
-  DASH_GROUPS, last14Days, leadOf, METRICS, shortcutCounts, sumStats, type BoothStatRow, type Metric, type MetricGroup, type StatTotals,
+  BAND_OF_METRIC, BAND_VOTERS, bandVoterPct, DASH_GROUPS, houseBandCounts, houseBandVoters, houseList, last14Days, leadOf, METRICS, shortcutCounts, sumStats, type BoothStatRow, type Metric, type MetricGroup, type StatTotals,
 } from '../logic';
 import { scopeName, scopeParams, useAdminRoutes, useAllBoothStats, useBoothStats, type Scope } from './scope';
+import { searchAll } from '@/lib/search';
 
 const fmt = (n: number) => Math.round(n).toLocaleString('en-IN');
-export const GROUP_ICON: Record<MetricGroup, string> = { poll: 'checkbox', voters: 'people', houses: 'home', phones: 'call', age: 'calendar', gender: 'male-female', living: 'walk', team: 'people-circle', last: 'trending-up' };
+export const GROUP_ICON: Record<MetricGroup, string> = { poll: 'checkbox', voters: 'people', houses: 'home', houseSize: 'business', phones: 'call', age: 'calendar', gender: 'male-female', living: 'walk', team: 'people-circle', last: 'trending-up' };
 
 /** Totals for a booth or a section worked out from its voter list (same rules as the volunteer's numbers). */
 function totalsFromVoters(vs: Voter[], row?: BoothStatRow): StatTotals {
   const c = shortcutCounts(vs);
+  const hl = houseList(vs);
+  const hb = houseBandCounts(hl); // spec house-size A2
+  const hv = houseBandVoters(hl); // spec trend-meetings-places A7
   const met = vs.filter((v) => v.group).length;
   const voted = vs.filter((v) => v.votedAt);
   const g = (x: string) => voted.filter((v) => v.group === x).length;
   return {
     booths: 1, total: vs.length, met, our: c.our, target: c.target, opp: c.opp, moved: c.moved, withMobile: c.withPhone, ourMobile: c.ourWithPhone,
     targetMobile: 0, oppMobile: 0, houses: c.houses, housesVisited: c.houses - c.leftHouses, housesWithMobile: 0, ourHouses: c.ourHouses, targetHouses: c.targetHouses,
-    oppHouses: c.oppHouses, firstTime: c.a1, young: c.a2, mid: c.a3, senior: c.a4, male: c.men, female: c.women, third: vs.filter((v) => v.gender === 'T').length,
+    oppHouses: c.oppHouses, housesXl: hb.xl, housesL: hb.l, housesM: hb.m, housesS: hb.s,
+    houseVotersXl: hv.xl, houseVotersL: hv.l, houseVotersM: hv.m, houseVotersS: hv.s, firstTime: c.a1, young: c.a2, mid: c.a3, senior: c.a4, male: c.men, female: c.women, third: vs.filter((v) => v.gender === 'T').length,
     helpNeeded: c.help, voted: voted.length, ourVoted: g('our'), targetVoted: g('target'), oppVoted: g('opp'), helpVoted: voted.filter((v) => v.needsHelp).length,
     died: c.died, notFound: c.notFound, volunteers: row?.volunteers ?? 0, metToday: row?.metToday ?? 0, lastMargin: row?.lastMargin ?? 0,
   };
@@ -46,13 +53,15 @@ export function useMetricGo(scope: Scope) {
   const r = useAdminRoutes();
   const { t } = useTranslation();
   const all = useAllBoothStats().data?.booths ?? [];
-  const from = scopeName(t, scope, all);
+  const regional = useRegionalData(); // spec block-ac50-meta K2
+  const from = scopeName(t, scope, all, regional);
   return (mt: Metric, booth?: number) => {
     const sc = booth ? { ...scope, booth, sec: undefined } : scope;
     if (mt.kind === 'team') { router.push({ pathname: '/admin/team', params: { booth: sc.booth ? String(sc.booth) : '' } }); return; }
     if (sc.booth && mt.kind === 'house') {
       const hc = mt.key === 'ourHouses' ? 'our' : mt.key === 'targetHouses' ? 'target' : mt.key === 'oppHouses' ? 'opp' : mt.key === 'leftHouses' ? 'left' : 'all';
-      router.push({ pathname: r.voters as never, params: { ...scopeParams(sc), mode: 'houses', hc, from } });
+      const hs = BAND_OF_METRIC[mt.key]; // spec house-size A1/A2: houses of this size
+      router.push({ pathname: r.voters as never, params: { ...scopeParams(sc), mode: 'houses', hc, ...(hs ? { hs } : {}), from } });
       return;
     }
     if (sc.booth && mt.filter) { router.push({ pathname: r.voters as never, params: { ...scopeParams(sc), f: JSON.stringify(mt.filter), from } }); return; }
@@ -62,6 +71,7 @@ export function useMetricGo(scope: Scope) {
 }
 
 export function PlaceView({ scope, root }: { scope: Scope; root?: boolean }) {
+  const { boothText } = useBoothText();
   const { t } = useTranslation();
   const routes = useAdminRoutes();
   const m = useActiveMembership();
@@ -69,6 +79,7 @@ export function PlaceView({ scope, root }: { scope: Scope; root?: boolean }) {
   const allQ = useAllBoothStats();
   const groupQ = useBoothStats(scope);
   const votersQ = useVoters(scope.booth ?? 0);
+  const issuesOn = useActiveMembership()?.features?.issues !== false;
   const go = useMetricGo(scope);
   const [bq, setBq] = useState('');
   const [bsort, setBsort] = useState<'lead' | 'notMet' | 'no'>('lead');
@@ -76,6 +87,7 @@ export function PlaceView({ scope, root }: { scope: Scope; root?: boolean }) {
   const dashQ = useQuery({ queryKey: ['dash', mid, '', 0], queryFn: () => adminApi.dashboard(mid, {}), enabled: !!mid && !!root && !scope.booth });
 
   const all = allQ.data?.booths ?? [];
+  const regional = useRegionalData(); // spec block-ac50-meta K2
   const rows = useMemo(() => (groupQ.data?.booths ?? []).filter((b) => !scope.booth || b.no === scope.booth), [groupQ.data, scope.booth]);
   const boothRow = scope.booth ? all.find((b) => b.no === scope.booth) : undefined;
   const boothVoters = useMemo(() => (scope.booth ? (votersQ.data ?? []).filter((v) => v.booth === scope.booth && (!scope.sec || sectionKey(v) === scope.sec)) : []), [votersQ.data, scope.booth, scope.sec]);
@@ -93,11 +105,11 @@ export function PlaceView({ scope, root }: { scope: Scope; root?: boolean }) {
 
   if (!tot) return <QueryState loading={groupQ.isLoading || votersQ.isLoading} error={groupQ.isError} err={groupQ.error} onRetry={() => void groupQ.refetch()} />;
   const lead = boothRow ? leadOf(boothRow) : null;
-  const name = scopeName(t, scope, all);
+  const name = scopeName(t, scope, all, regional);
   const pct = (n: number) => (tot.total ? `${Math.round((n / tot.total) * 100)}%` : '');
   const groups = DASH_GROUPS; // spec admin-fixes-r1 A8: no Polling day group here
   const toneOf = (mt: Metric): Tone | undefined => (mt.tone === 'grey' ? 'grey' : mt.tone);
-  const booths = rows.filter((b) => !bq.trim() || String(b.no).startsWith(bq.trim()) || b.name.toLowerCase().includes(bq.trim().toLowerCase()))
+  const booths = searchAll(rows, bq, (b) => [b.name, b.area], (b) => [b.no])
     .sort((a, b) => bsort === 'no' ? a.no - b.no : bsort === 'notMet' ? (b.total - b.met) - (a.total - a.met) : (b.our - b.opp) / Math.max(1, b.total) - (a.our - a.opp) / Math.max(1, a.total));
   const secs = scope.booth && !scope.sec ? [...new Map(boothVoters.map((v) => [sectionKey(v), v])).values()].sort((a, b) => (parseInt(sectionKey(a), 10) || 0) - (parseInt(sectionKey(b), 10) || 0)) : [];
   const quiet = dashQ.data?.quiet?.length ?? 0;
@@ -108,10 +120,10 @@ export function PlaceView({ scope, root }: { scope: Scope; root?: boolean }) {
       {!root ? (
         <Card border={lead ? group[lead].strong : easy.active}>
           <View style={s.headRow}>
-            <View style={[s.headIcon, { backgroundColor: lead ? group[lead].strong : easy.active }]}><Icon name={scope.booth ? 'business' : scope.view === 'area' ? 'layers' : 'location'} size={30} color={colors.textOnAccent} /></View>
+            <View style={[s.headIcon, { backgroundColor: lead ? group[lead].strong : easy.active }]}><Icon name={scope.booth ? 'business' : scope.view === 'area' ? 'layers' : scope.view === 'block' ? 'grid' : 'location'} size={30} color={colors.textOnAccent} /></View>
             <View style={{ flex: 1, gap: 2 }}>
               <AppText variant="title2">{name}</AppText>
-              {boothRow ? <AppText variant="callout" color={colors.textSecondary}>{[boothRow.name, boothRow.zone, boothRow.area].filter(Boolean).join(' · ')}</AppText> : <AppText variant="callout" color={colors.textSecondary}>{t('easy.nBooths', { n: rows.length })}</AppText>}
+              {boothRow ? <AppText variant="callout" color={colors.textSecondary}>{[boothRow.name, boothRow.zone, (regional && boothRow.blockLocal) || boothRow.block, (regional && boothRow.areaLocal) || boothRow.area].filter(Boolean).join(' · ')}</AppText> : <AppText variant="callout" color={colors.textSecondary}>{t('easy.nBooths', { n: rows.length })}</AppText>}
               {lead ? <AppText variant="callout" weight="bold" color={group[lead].text}>{[t(`easy.lead.${lead}`), boothRow?.lastMargin != null ? t(boothRow.lastMargin >= 0 ? 'easy.wonBy' : 'easy.lostBy', { n: Math.abs(boothRow.lastMargin) }) : null].filter(Boolean).join(' · ')}</AppText> : null}
             </View>
           </View>
@@ -150,13 +162,17 @@ export function PlaceView({ scope, root }: { scope: Scope; root?: boolean }) {
         </Pressable>
       </View>
 
+      {/* spec trend-meetings-places A1: meetings of this place */}
+      {!scope.sec ? <MeetingsCard scope={scope} placeName={name} /> : null}
+
       {groups.map((g) => {
         const ms = METRICS.filter((x) => x.group === g && x.kind !== 'pct');
         return (
-          <TileGroup key={g} title={t(`easy.g.${g}`)} icon={GROUP_ICON[g]} cols={g === 'voters' ? 2 : 3}>
+          <TileGroup key={g} title={t(`easy.g.${g}`)} icon={GROUP_ICON[g]} cols={g === 'voters' || g === 'houseSize' ? 2 : 3}>
             {ms.map((mt) => (
               <ShortcutTile key={mt.key} icon={mt.icon} num={fmt(mt.value(tot))} word={t(`em.m.${mt.key}`)} tone={toneOf(mt)} big={g === 'voters'}
-                pct={mt.kind === 'voter' && mt.key !== 'total' ? pct(mt.value(tot)) : undefined} onPress={() => go(mt)} />
+                pct={BAND_VOTERS[mt.key] ? bandVoterPct(BAND_VOTERS[mt.key](tot), tot.total) : mt.kind === 'voter' && mt.key !== 'total' ? pct(mt.value(tot)) : undefined}
+                sub={BAND_VOTERS[mt.key] ? t('easy.bandVoters', { count: BAND_VOTERS[mt.key](tot), n: fmt(BAND_VOTERS[mt.key](tot)) }) : undefined} onPress={() => go(mt)} />
             ))}
           </TileGroup>
         );
@@ -172,12 +188,12 @@ export function PlaceView({ scope, root }: { scope: Scope; root?: boolean }) {
             const l = leadOf(b);
             const p = (n: number) => (b.total ? (n / b.total) * 100 : 0);
             return (
-              <Pressable key={b.no} accessibilityRole="button" accessibilityLabel={`${t('easy.boothNo', { no: b.no })} ${b.name}`} onPress={() => router.push({ pathname: routes.place as never, params: { ...scopeParams({ ...scope, booth: b.no, sec: undefined }), from: name } })}
+              <Pressable key={b.no} accessibilityRole="button" accessibilityLabel={`${t('easy.boothNo', { no: b.no })} ${boothText(b.no, b.name)}`} onPress={() => router.push({ pathname: routes.place as never, params: { ...scopeParams({ ...scope, booth: b.no, sec: undefined }), from: name } })}
                 style={({ pressed }) => [s.booth, { borderColor: group[l].strong }, pressed && { opacity: 0.8 }]}>
                 <View style={s.boothTop}>
                   <View style={[s.boothNo, { backgroundColor: group[l].strong }]}><AppText variant="headline" color={colors.textOnAccent}>{b.no}</AppText></View>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <AppText variant="headline" numberOfLines={1}>{b.name}</AppText>
+                    <AppText variant="headline" numberOfLines={1}>{boothText(b.no, b.name)}</AppText>
                     <AppText variant="footnote" color={colors.textSecondary}>{`${Math.round(p(b.met))}% ${t('easy.metWord')} · ${t(`easy.lead.${l}`)} · ${t('easy.todayN', { n: b.metToday })}`}</AppText>
                   </View>
                   <Icon name="chevron-forward" size={20} color={colors.textSecondary} />
@@ -206,6 +222,8 @@ export function PlaceView({ scope, root }: { scope: Scope; root?: boolean }) {
           })}
         </View>
       ) : null}
+      {/* spec booth-issues-events-colours A1–A3 (replaces booth-page-issue I1): view, add and update this booth's issues here. */}
+      {scope.booth && issuesOn ? <BoothIssuesCard booth={scope.booth} who="admin" /> : null}
       {scope.booth ? <BoothTeam booth={scope.booth} /> : null}
 
       <Sheet visible={sortSheet} title={t('easy.sort')} onClose={() => setSortSheet(false)}>

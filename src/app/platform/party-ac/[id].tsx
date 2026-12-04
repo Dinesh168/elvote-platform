@@ -64,11 +64,12 @@ export default function PartyAc() {
 
       {/* spec admin-views G2: what the admin may view the assembly by. */}
       <Group header={t('steam.views')} footer={t('steam.viewsHint')}>
-        {(['zone', 'area', 'village'] as const).map((v, i) => {
-          const cur = cust.data?.views ?? ['zone'];
+        {/* spec trend-meetings-places P1: no Village choice; a saved 'village' counts as Area. */}
+        {(['zone', 'area'] as const).map((v, i) => {
+          const cur = [...new Set((cust.data?.views ?? ['zone']).map((x) => (x === 'village' ? 'area' : x)))] as ('zone' | 'area')[];
           const on = cur.includes(v);
           return (
-            <Row key={v} title={t(`allb.${v}`)} last={i === 2} a11yLabel={`${t(`allb.${v}`)}${on ? ', ✓' : ''}`}
+            <Row key={v} title={t(`allb.${v}`)} last={i === 1} a11yLabel={`${t(`allb.${v}`)}${on ? ', ✓' : ''}`}
               trailing={on ? <Icon name="checkmark" size={22} color={colors.accent} /> : null}
               onPress={() => {
                 const next = on ? cur.filter((x) => x !== v) : [...cur, v];

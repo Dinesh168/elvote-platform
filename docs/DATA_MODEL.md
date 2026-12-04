@@ -295,3 +295,40 @@ PK (party_id, state_code). A party with no rows is national (shown in every stat
 ## Easy redesign (2026-11-25)
 - core `party_constituencies.feature_who jsonb` (who gets each feature), `memberships.paused boolean`, `memberships.deny text[]` ⊆ {mark, phones, addPhone, poll} (migration core/012).
 - state `stats_booth.died`, `stats_booth.not_found` (migration state/008; recount of every booth queued).
+
+## Booth issues (spec issues, 2026-11-29)
+- state `issues` (migration state/012): id, party_id (RLS party_only), party_ac_id (team), ac_no, part_no, category ∈ road, water, electricity, sanitation, health, welfare, other; title, details, status ∈ open, in_progress, resolved (no photos, no location), created_by, created_role ∈ volunteer, admin, super_admin; client_at, created_at, updated_at, updated_by, resolved_at, deleted_at. No voter link.
+- Every query filters `party_ac_id` as well as RLS: one party can hold several assemblies in a state.
+- state `ac_boundaries` (migration state/013, spec assembly-boundary): ac_no PK, name, geometry jsonb (GeoJSON Polygon/MultiPolygon), points, loaded_by, loaded_at. Public map data, no RLS.
+- core `memberships.paused_by` ∈ admin, super_admin (migration core/013, spec disable-volunteer).
+
+## Team code, party colours, team calendar (spec booth-issues-events-colours, 2026-12-03)
+- `core.join_codes.code_enc text` (migration core/014): the code, AES-256-GCM (key = HKDF-SHA256 of `JWT_SECRET`, label
+  `elvote-join-code`), stored as `iv.tag.data` base64url. `code_hash` stays the join lookup. Rotating `JWT_SECRET` makes
+  stored codes unreadable → the super-admin replaces them.
+- `core.parties.colour char(7)` (migration core/015): `#RRGGBB`, unique among live parties; real colours set for BJP, INC,
+  AAP, SAD, SP, BSP by short name.
+- `issues.updated_role` (state migration 015): role of whoever last changed the issue (volunteers may change status).
+- `team_events` (state migration 014, each state DB, RLS `party_only`, scoped by `party_ac_id`): kind
+  (`personal, outreach, rally, door_to_door, other`), title, `starts_at` / `ends_at` (≤ 24 h), place
+  (`place_level` assembly / zone `zone_id` / booth `part_no` / village `village`), `contact_name`, `contact_phone`,
+  `remind_min` (0, 15, 60, 1440), `remind_at`, `reminded_at`, notes, created/updated by, soft delete `deleted_at`.
+  Indexes: `(party_ac_id, starts_at)`, partial `(remind_at) WHERE reminded_at IS NULL AND deleted_at IS NULL`.
+
+## stats_booth house size (state migration 016, spec house-size)
+`houses_xl`, `houses_l`, `houses_m`, `houses_s` int NOT NULL DEFAULT 0: houses of 10+, 5–9, 3–4, 1–2 voters. A missing house
+number (no digit, or only zeros) is replaced by a per-booth family group `NA-01…` (same father/husband name, or father/husband =
+another voter, inside one section) before counting. Migration 016 marks every booth dirty so the worker recomputes them.
+
+## booths block / regional area (state migration 017, spec block-ac50-meta)
+`booths.block`, `booths.block_local`, `booths.area_local` text. Filled from the owner's sheet by
+`backend-v2/scripts/booth-meta.ts` (dry run by default; `--apply --backup` writes, one transaction, refuses any mismatch).
+Block Punjabi names: `backend-v2/scripts/data/pb-blocks.json`.
+
+### trend-meetings-places (2026-12-04)
+- state migration 018: `team_events.block` text, `team_events.area` text; `place_level` also `block` / `area` (checks `team_events_block_place`, `team_events_area_place`); index `team_events_team_all (party_ac_id, ends_at)`. Cancelled = `deleted_at` set (row kept and counted).
+- state migration 019: `stats_booth.house_voters_xl/l/m/s` int NOT NULL DEFAULT 0 = voters living in houses of 10+, 5–9, 3–4, 1–2; all booths marked dirty for recount.
+- One "Area": the app reads `booths.area` (+ `area_local`) when the assembly has 2+ different areas, else `booths.locality` (+ `locality_local`, the village). `past_booth_results.village`, `booths.locality` and old `team_events.village` rows are kept unchanged.
+
+## 2026-12-04: team_events.removed_at / removed_by (state/020, spec phones-meetings-search A3)
+- `removed_at timestamptz`, `removed_by uuid`: set when an admin deletes a meeting. Such rows are hidden from the calendar, summary counts/lists, map and reminders, but kept (audit / undo). `deleted_at` still means Cancelled.

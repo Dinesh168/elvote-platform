@@ -39,8 +39,8 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "ElVote uses your location to put your booth on the map and, on polling day, to show your team that you are at your booth.",
-          "locationAlwaysAndWhenInUsePermission": "On polling day, during voting hours only, ElVote checks that you are at your booth so your team knows, even when the app is in the background.",
+          "locationWhenInUsePermission": "ELVOTE uses your location only to verify your presence at your assigned polling station on polling day, and to show an admin where they are on the map when they tap My location. Your location is not used for routine field activities or advertising purposes.",
+          "locationAlwaysAndWhenInUsePermission": "ELVOTE uses your location only to verify your presence at your assigned polling station on polling day, and to show an admin where they are on the map when they tap My location. Your location is not used for routine field activities or advertising purposes.",
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true,
           "isIosBackgroundLocationEnabled": true

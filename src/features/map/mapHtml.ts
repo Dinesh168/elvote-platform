@@ -8,6 +8,9 @@ export type MapMsgIn =
   | { type: 'set'; pins: MapPin[]; fit: boolean; cluster?: ClusterRule | null }
   | { type: 'focus'; no: number }
   | { type: 'fit' }
+  /** spec assembly-boundary M1: the team's assembly outline (GeoJSON Polygon / MultiPolygon, lng-lat). */
+  | { type: 'boundary'; geometry: { type: 'Polygon' | 'MultiPolygon'; coordinates: unknown } }
+  /** spec whatsapp-mylocation M1: the admin's own position (blue dot), map centred on it. */
   | { type: 'me'; lat: number; lng: number }
   | { type: 'pick'; on: boolean }
   | { type: 'layer'; satellite: boolean };
@@ -54,7 +57,8 @@ var group=L.markerClusterGroup({showCoverageOnHover:false,spiderfyOnMaxZoom:true
     return L.divIcon({html:'<div class="cl"'+(bg?' style="background:'+bg+';color:'+fg+'"':'')+'>'+c.getChildCount()+'</div>',className:'',iconSize:[38,38]})}});
 var rule=null;
 map.addLayer(group);
-var byNo={},sel=null,me=null,picking=false,bounds=null;
+var byNo={},sel=null,me=null,picking=false,bounds=null,outline=null;
+function allBounds(){var b=bounds?L.latLngBounds(bounds.getSouthWest(),bounds.getNorthEast()):null;if(outline){var o=outline.getBounds();b=b?b.extend(o):o}return b}
 function icon(p,s){return L.divIcon({className:'',iconSize:null,iconAnchor:[13,13],html:'<div class="pin'+(s?' sel':'')+'" style="background:'+p.color+';color:'+(p.dark?'${C.pinTextDark}':'${C.pinTextLight}')+'">'+p.no+'</div>'})}
 function setPins(pins,fit){group.clearLayers();byNo={};var ms=[];
   pins.forEach(function(p){var mk=L.marker([p.lat,p.lng],{icon:icon(p,false),keyboard:false});mk.__p=p;mk.on('click',function(){select(p.no);send({type:'tap',no:p.no})});byNo[p.no]=mk;ms.push(mk)});
@@ -63,8 +67,9 @@ function select(no){if(sel&&byNo[sel])byNo[sel].setIcon(icon(byNo[sel].__p,false
 function onMsg(raw){var m;try{m=typeof raw==='string'?JSON.parse(raw):raw}catch(e){return}if(!m||!m.type)return;
   if(m.type==='set'){rule=m.cluster||null;setPins(m.pins,m.fit)}
   else if(m.type==='focus'&&byNo[m.no]){group.zoomToShowLayer(byNo[m.no],function(){map.setView(byNo[m.no].getLatLng(),Math.max(map.getZoom(),16));select(m.no)})}
-  else if(m.type==='fit'&&bounds)map.fitBounds(bounds,{padding:[30,30],maxZoom:15});
-  else if(m.type==='me'){var ll=[m.lat,m.lng];if(me)me.setLatLng(ll);else me=L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[14,14]}),interactive:false}).addTo(map);map.setView(ll,Math.max(map.getZoom(),15))}
+  else if(m.type==='fit'){var fb=allBounds();if(fb)map.fitBounds(fb,{padding:[30,30],maxZoom:15})}
+  else if(m.type==='boundary'){if(outline)map.removeLayer(outline);outline=L.geoJSON({type:'Feature',properties:{},geometry:m.geometry},{interactive:false,style:{color:'${o.accent}',weight:3,opacity:.9,fillColor:'${o.accent}',fillOpacity:.05}}).addTo(map);outline.bringToBack();if(!bounds)map.fitBounds(outline.getBounds(),{padding:[20,20]})}
+  else if(m.type==='me'){var ll=[m.lat,m.lng];if(me)me.setLatLng(ll);else me=L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[14,14]}),interactive:false,keyboard:false}).addTo(map);map.setView(ll,Math.max(map.getZoom(),15))}
   else if(m.type==='pick'){picking=m.on;document.body.classList.toggle('pick',m.on)}
   else if(m.type==='layer'){if(m.satellite){map.removeLayer(street);sat.addTo(map)}else{map.removeLayer(sat);street.addTo(map)}}}
 map.on('click',function(e){if(picking)send({type:'picked',lat:e.latlng.lat,lng:e.latlng.lng})});

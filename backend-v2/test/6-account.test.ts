@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { superUrl } from '../src/config.js';
 import { closeAll } from '../src/db/pools.js';
 import { eraseDueAccounts } from '../src/lib/account.js';
-import { app, call, login, membership, start } from './helpers.js';
+import { app, call, login, membership, start, teamCode } from './helpers.js';
 
 let core: pg.Client;
 let pb: pg.Client;
@@ -32,7 +32,7 @@ afterAll(async () => {
 
 /** A fresh volunteer in AC 66 booth 101, approved, with one saved voter change. */
 async function newVolunteer(mobile: string) {
-  const { code } = (await adm.post(`/v1/m/${amid}/join-code`)).json();
+  const code = await teamCode(adm, amid);
   let s = await login(mobile);
   let api = call(s.token);
   expect((await api.post('/v1/join', { code, name: 'Delete Me', booths: [101] })).statusCode).toBe(200);

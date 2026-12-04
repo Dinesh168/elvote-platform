@@ -10,7 +10,20 @@ pg.types.setTypeParser(20, (v) => v); // bigint → string (voter ids exceed 2^5
 const prefix = process.env.DB_PREFIX ?? '';
 const POOL_MAX = 10;
 
-export const core = new pg.Pool({ connectionString: pgUrl(prefix + env.CORE_DB), max: POOL_MAX, idleTimeoutMillis: 30_000 });
+/**
+ * spec db-reconnect R1: a pool must survive the database restarting (e.g. an OS update). pg emits 'error' on the pool when
+ * an idle connection is dropped; with no listener Node treats it as uncaught and the API process dies. Log it (code only,
+ * never query data) and let the pool open a fresh connection on the next query.
+ */
+export function makePool(connectionString: string): pg.Pool {
+  const pool = new pg.Pool({ connectionString, max: POOL_MAX, idleTimeoutMillis: 30_000 });
+  pool.on('error', (e: Error & { code?: string }) => {
+    console.warn(`[db] idle connection dropped (${e.code ?? 'no code'}): ${e.message}`);
+  });
+  return pool;
+}
+
+export const core = makePool(pgUrl(prefix + env.CORE_DB));
 
 const statePools = new Map<string, pg.Pool>();
 let shardCache: Map<string, string> | null = null;
@@ -28,7 +41,7 @@ export async function statePool(stateCode: string): Promise<pg.Pool> {
   if (!shardCache) await loadShards();
   const url = shardCache!.get(stateCode);
   if (!url) throw new Error(`Unknown state ${stateCode}`);
-  const pool = new pg.Pool({ connectionString: url, max: POOL_MAX, idleTimeoutMillis: 30_000 });
+  const pool = makePool(url);
   statePools.set(stateCode, pool);
   return pool;
 }

@@ -63,3 +63,24 @@ ${photo ? `<img class="photo" src="${esc(photo)}" alt="">` : ''}<h1>${esc(b.cand
 <table>${rows}</table>
 <div class="foot">${esc(l.pollDay)}</div></div></body></html>`;
 }
+
+/**
+ * spec whatsapp-slip W1: link that opens this number's WhatsApp chat with the text filled in, or null when the
+ * number is missing, masked or not a 10-digit Indian mobile (then the share sheet asks whom to send to, W2).
+ */
+export function waLink(mobile: string | null | undefined, text: string): string | null {
+  const digits = (mobile ?? '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+  if (!/^[6-9]\d{9}$/.test(digits)) return null;
+  return `https://wa.me/91${digits}?text=${encodeURIComponent(text)}`;
+}
+
+/** W1: the message — the customer's WhatsApp template when set, else the slip lines. */
+export function slipText(template: string | null | undefined, v: Voter, date: string | null, lines: string[]): string {
+  return shareTextFrom(template, v, date) ?? lines.filter(Boolean).join('\n');
+}
+
+/** spec whatsapp-mylocation W1: the voter's WhatsApp chat (no message), or null without a real 10-digit mobile. */
+export function waChat(mobile: string | null | undefined): string | null {
+  const link = waLink(mobile, '');
+  return link ? link.replace(/\?text=$/, '') : null;
+}

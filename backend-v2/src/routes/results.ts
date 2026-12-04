@@ -10,6 +10,7 @@ import { allStateCodes, core, inParty, statePool } from '../db/pools.js';
 import { actorRole, audit, requireBooth, requireMembership, type Membership } from '../lib/access.js';
 import { invalid, notFound, tooMany } from '../lib/errors.js';
 import { parse, PartNo, Uuid } from '../lib/http.js';
+import { areaCols } from '../lib/places.js';
 import { areaOf, notify, type NoticeType } from '../lib/notify.js';
 import {
   areaYear, groupOf, loadAc, neededNow, parseResultsCsv, partiesOf, pickParty, saveResults, type AcResults, type BoothYear,
@@ -62,6 +63,23 @@ export async function pastResultsAdminRoutes(app: FastifyInstance) {
 export async function teamParty(m: Membership) {
   const r = await core.query<{ short_name: string | null; name: string }>('SELECT short_name, name FROM parties WHERE id = $1', [m.partyId]);
   return { short: r.rows[0]?.short_name ?? null, name: r.rows[0]?.name ?? m.partyName };
+}
+
+/** spec booth-issues-events-colours A8: each party code's own colour (short name, then full name); unknown = grey. */
+export const NO_PARTY_COLOUR = '#8E8E93';
+export async function partyColours(codes: string[]): Promise<Record<string, string>> {
+  const out: Record<string, string> = Object.fromEntries(codes.map((c) => [c, NO_PARTY_COLOUR]));
+  if (!codes.length) return out;
+  const up = codes.map((c) => c.toUpperCase());
+  const r = await core.query<{ short_name: string | null; name: string; colour: string }>(
+    `SELECT short_name, name, colour FROM parties
+      WHERE deleted_at IS NULL AND colour IS NOT NULL AND (upper(trim(short_name)) = ANY($1) OR upper(trim(name)) = ANY($1))`, [up]);
+  for (const c of codes) {
+    const k = c.toUpperCase();
+    const hit = r.rows.find((x) => x.short_name?.trim().toUpperCase() === k) ?? r.rows.find((x) => x.name.trim().toUpperCase() === k);
+    if (hit) out[c] = hit.colour;
+  }
+  return out;
 }
 
 async function context(req: { userId: string; params: unknown }, role?: 'admin') {
@@ -117,27 +135,44 @@ function child(res: AcResults, party: string, key: string, name: string, parts?:
   return { key, name, ours: s.last?.ours ?? null, swing: s.swing, winner: s.last?.winner ?? null, margin: s.last?.margin ?? null, group: s.last ? groupOf(s.last.margin, t) : null };
 }
 
-const boothChildren = (res: AcResults, party: string, parts: Iterable<number>, t = 100) => {
+/** spec trend-meetings-places A6: "23 · <polling station name>" from the booths table (results-file name as fallback). */
+const boothLabel = (part: number, db: Map<number, string>, res?: AcResults) =>
+  `${part} · ${db.get(part) ?? (res ? [...res.values()].map((y) => y.get(part)?.name).find(Boolean) : undefined) ?? `Booth ${part}`}`;
+
+const boothChildren = (res: AcResults, party: string, parts: Iterable<number>, t = 100, db = new Map<number, string>()) => {
   const lastYear = years(res).at(-1);
-  const names = new Map<number, string>();
-  for (const y of years(res)) for (const b of res.get(y)!.values()) names.set(b.part, b.name ?? `Booth ${b.part}`);
-  return [...parts].filter((p) => names.has(p)).sort((a, b) => a - b)
-    .map((p) => child(res, party, String(p), names.get(p)!, new Set([p]), t))
+  const has = new Set<number>();
+  for (const y of years(res)) for (const b of res.get(y)!.values()) has.add(b.part);
+  return [...parts].filter((p) => has.has(p)).sort((a, b) => a - b)
+    .map((p) => child(res, party, String(p), boothLabel(p, db, res), new Set([p]), t))
     .filter(() => lastYear !== undefined);
 };
+
+type BoothPlace = { part_no: number; name: string; block: string | null; block_local: string | null; area: string | null; area_local: string | null };
+async function boothPlaces(pool: Awaited<ReturnType<typeof statePool>>, acNo: number): Promise<BoothPlace[]> {
+  const ac = await areaCols(pool, acNo);
+  return (await pool.query<BoothPlace>(
+    `SELECT part_no, name, nullif(trim(block), '') AS block, block_local, nullif(trim(${ac.en}), '') AS area, ${ac.local} AS area_local
+       FROM booths WHERE ac_no = $1 AND deleted_at IS NULL ORDER BY part_no`, [acNo])).rows;
+}
+const same = (a: string | null, b: string) => (a ?? '').toLowerCase() === b.toLowerCase();
 
 export async function resultsRoutes(app: FastifyInstance) {
   app.get('/v1/m/:mid/trend', async (req) => {
     const { m, pool, res } = await context(req, 'admin');
-    const q = parse(z.object({ level: z.enum(['assembly', 'zone', 'booth', 'village']).default('assembly'), key: z.string().trim().max(80).optional(), party: Party.optional() }).passthrough(), req.query);
+    // spec trend-meetings-places B3: + block, area. 'village' stays for app versions before this change.
+    const q = parse(z.object({ level: z.enum(['assembly', 'zone', 'block', 'area', 'booth', 'village']).default('assembly'), key: z.string().trim().max(120).optional(), party: Party.optional() }).passthrough(), req.query);
     const party = pickParty(res, q.party, await teamParty(m));
-    const base = { acNo: m.acNo, acName: m.acName, level: q.level, key: q.key ?? null, parties: partiesOf(res), party, sample: [...res.values()].some((y) => [...y.values()].some((b) => b.sample)) };
+    const base = { acNo: m.acNo, acName: m.acName, level: q.level, key: q.key ?? null, parties: partiesOf(res), colours: await partyColours(partiesOf(res)), party, sample: [...res.values()].some((y) => [...y.values()].some((b) => b.sample)) };
     if (!party) return { ...base, name: m.acName, years: [], swing: null, margin: null, children: [], closeLosses: [] };
 
     const allParts = new Set([...res.values()].flatMap((y) => [...y.keys()]));
+    const bp = await boothPlaces(pool, m.acNo);
+    const db = new Map(bp.map((b) => [b.part_no, b.name]));
     let parts: Set<number> | undefined;
     let name = m.acName;
     let children: ReturnType<typeof child>[] = [];
+    let places: Record<'zones' | 'blocks' | 'areas' | 'booths', { key: string; name: string; local?: string | null }[]> | undefined;
     if (q.level === 'assembly') {
       const zones = await zonesOf(pool, m);
       const zoned = new Set([...zones.values()].flatMap((z) => [...z.parts]));
@@ -145,7 +180,28 @@ export async function resultsRoutes(app: FastifyInstance) {
         children = [...zones.entries()].filter(([, z]) => z.parts.size).map(([id, z]) => child(res, party, id, z.name, z.parts, m.resultMargin));
         const none = new Set([...allParts].filter((p) => !zoned.has(p)));
         if (none.size) children.push(child(res, party, 'none', 'No zone', none, m.resultMargin));
-      } else children = boothChildren(res, party, allParts, m.resultMargin);
+      } else children = boothChildren(res, party, allParts, m.resultMargin, db);
+      // B3: what the place drop-downs offer (only places with results).
+      const withRes = bp.filter((b) => allParts.has(b.part_no));
+      const uniq = (k: 'block' | 'area', l: 'block_local' | 'area_local') => {
+        const seen = new Map<string, { key: string; name: string; local: string | null }>();
+        for (const b of withRes) { const v = b[k]; if (v && !seen.has(v.toLowerCase())) seen.set(v.toLowerCase(), { key: v, name: v, local: b[l] }); }
+        return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
+      };
+      places = {
+        zones: [...zones.entries()].filter(([, z]) => [...z.parts].some((p) => allParts.has(p))).map(([id, z]) => ({ key: id, name: z.name })),
+        blocks: uniq('block', 'block_local'),
+        areas: uniq('area', 'area_local'),
+        booths: [...allParts].sort((a, b) => a - b).map((p) => ({ key: String(p), name: boothLabel(p, db, res) })),
+      };
+    } else if (q.level === 'block' || q.level === 'area') {
+      if (!q.key) throw invalid('key_required', q.level === 'block' ? 'Pick a block.' : 'Pick an area.');
+      const key = q.key;
+      const inside = bp.filter((b) => same(q.level === 'block' ? b.block : b.area, key));
+      if (!inside.length) throw notFound();
+      parts = new Set(inside.map((b) => b.part_no).filter((p) => allParts.has(p)));
+      name = (q.level === 'block' ? inside[0].block : inside[0].area) ?? key;
+      children = boothChildren(res, party, parts, m.resultMargin, db);
     } else if (q.level === 'zone') {
       if (!q.key) throw invalid('key_required', 'Pick a zone.');
       const zones = await zonesOf(pool, m);
@@ -159,7 +215,7 @@ export async function resultsRoutes(app: FastifyInstance) {
         parts = z.parts;
         name = z.name;
       }
-      children = boothChildren(res, party, parts, m.resultMargin);
+      children = boothChildren(res, party, parts, m.resultMargin, db);
     } else if (q.level === 'village') {
       if (!q.key) {
         const villages = new Map<string, Set<number>>();
@@ -174,14 +230,14 @@ export async function resultsRoutes(app: FastifyInstance) {
       const part = PartNo.parse(q.key);
       parts = new Set([part]);
       if (![...res.values()].some((y) => y.has(part))) throw notFound();
-      name = [...res.values()].map((y) => y.get(part)?.name).find(Boolean) ?? `Booth ${part}`;
+      name = boothLabel(part, db, res);
     }
 
     const s = series(res, party, parts);
     const lastYear = years(res).at(-1)!;
     const closeLosses = boothsIn(res, lastYear, parts).map((b) => ({ part: b.part, ...areaYear([b], party) }))
       .filter((b) => b.margin < 0 && b.margin > -50).map((b) => b.part).sort((a, b) => a - b);
-    const out = { ...base, name, years: s.years, swing: s.swing, margin: s.last?.margin ?? null, children, closeLosses };
+    const out = { ...base, name, years: s.years, swing: s.swing, margin: s.last?.margin ?? null, children, closeLosses, ...(places ? { places } : {}) };
     if (q.level !== 'booth' || !s.last) return out;
     const part = [...parts!][0];
     const t = await today(pool, m);
@@ -196,7 +252,7 @@ export async function resultsRoutes(app: FastifyInstance) {
     const party = pickParty(res, q.party, await teamParty(m));
     const ys = years(res);
     const year = q.year && ys.includes(q.year) ? q.year : ys.at(-1);
-    if (!party || !year) return { year: null, years: ys, party, parties: [], booths: [], legend: { won: 0, lost: 0, lostUnder50: 0 } };
+    if (!party || !year) return { year: null, years: ys, party, parties: [], colours: {}, booths: [], legend: { won: 0, lost: 0, lostUnder50: 0 } };
     const geo = await pool.query<{ part_no: number; name: string; lat: string | null; lng: string | null }>(
       'SELECT part_no, name, lat, lng FROM booths WHERE ac_no = $1 AND deleted_at IS NULL', [m.acNo]);
     const g = new Map(geo.rows.map((x) => [x.part_no, x]));
@@ -213,7 +269,7 @@ export async function resultsRoutes(app: FastifyInstance) {
     });
     const won = booths.filter((b) => b.margin > 0).length;
     return {
-      year, years: ys, party, parties: partiesOf(res), booths,
+      year, years: ys, party, parties: partiesOf(res), colours: await partyColours(partiesOf(res)), booths,
       legend: { won, lost: booths.length - won, lostUnder50: booths.filter((b) => b.margin <= 0 && b.margin > -50).length },
     };
   });

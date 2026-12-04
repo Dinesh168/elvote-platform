@@ -3,8 +3,9 @@
  * (Areas only when the booth data has areas), search, and per row: booths, voters, % met and a Our/Swing/Opp bar.
  * Tapping a row opens that place's page (the same page the Dashboard opens).
  */
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useBoothText, useRegionalData } from '@/features/data';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { AppText, BarLine, Icon, LargeTitle, Screen, SearchBox, SegmentedControl } from '@/design/components';
@@ -13,30 +14,39 @@ import { chart, colors, easy, group, spacing } from '@/design/tokens';
 import { QueryState } from '@/features/common/QueryState';
 import { leadOf, sumStats, type BoothStatRow } from '@/features/easy/logic';
 import { Legend } from '@/features/easy/admin/PlaceView';
-import { scopeParams, useAllBoothStats, type Scope } from '@/features/easy/admin/scope';
+import { groupKey, scopeParams, useAllBoothStats, type Scope } from '@/features/easy/admin/scope';
 import { useActiveMembership } from '@/stores/session';
+import { searchList } from '@/lib/search';
 
-type By = 'zone' | 'area' | 'booth';
+type By = 'zone' | 'block' | 'area' | 'booth';
 interface Line { id: string; name: string; sub: string; rows: BoothStatRow[]; scope: Scope; no?: number }
 
 export default function Places() {
+  const { boothLabel } = useBoothText();
   const { t } = useTranslation();
   const m = useActiveMembership();
   const q = useAllBoothStats();
   const all = useMemo(() => q.data?.booths ?? [], [q.data]);
   const hasAreas = all.some((b) => b.area) || !!m?.views?.includes('area');
-  const opts: By[] = hasAreas ? ['zone', 'area', 'booth'] : ['zone', 'booth'];
-  const [by, setBy] = useState<By>('zone');
+  const hasBlocks = all.some((b) => b.block); // spec block-ac50-meta K2
+  const regional = useRegionalData();
+  const opts: By[] = ['zone', ...(hasBlocks ? ['block' as const] : []), ...(hasAreas ? ['area' as const] : []), 'booth'];
+  // spec nav-places P2: the side menu opens this page with ?by=zone|block|area|booth already selected.
+  const { by: byParam } = useLocalSearchParams<{ by?: string }>();
+  const fromParam = (x?: string): By => (x === 'block' || x === 'area' || x === 'booth' ? x : 'zone');
+  const [by, setBy] = useState<By>(() => fromParam(byParam));
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- a new menu choice (new param) selects that kind
+  useEffect(() => { setBy(fromParam(byParam)); }, [byParam]);
   const [text, setText] = useState('');
 
   const lines = useMemo<Line[]>(() => {
     if (by === 'booth') {
-      return all.map((b) => ({ id: String(b.no), no: b.no, name: `${b.no} · ${b.name}`, sub: [b.zone, b.area].filter(Boolean).join(' · '), rows: [b], scope: { view: 'zone', booth: b.no } }));
+      return all.map((b) => ({ id: String(b.no), no: b.no, name: boothLabel(b.no, b.name), sub: [b.zone, b.area].filter(Boolean).join(' · '), rows: [b], scope: { view: 'zone', booth: b.no } }));
     }
     const map = new Map<string, { name: string; rows: BoothStatRow[] }>();
     for (const b of all) {
-      const key = (by === 'zone' ? b.zoneId : b.area) ?? '';
-      const name = (by === 'zone' ? b.zone : b.area) ?? '';
+      const key = groupKey(b, by) ?? '';
+      const name = (by === 'zone' ? b.zone : by === 'block' ? (regional && b.blockLocal) || b.block : (regional && b.areaLocal) || b.area) ?? '';
       const cur = map.get(key);
       if (cur) cur.rows.push(b);
       else map.set(key, { name, rows: [b] });
@@ -44,15 +54,16 @@ export default function Places() {
     return [...map.entries()]
       .sort((a, b) => (a[0] === '' ? 1 : b[0] === '' ? -1 : a[1].name.localeCompare(b[1].name, undefined, { numeric: true })))
       .map(([key, x]) => ({
-        id: key || '_none', name: key ? x.name : by === 'zone' ? t('places.noZone') : t('allb.noArea'), sub: '', rows: x.rows,
+        id: key || '_none', name: key ? x.name : by === 'zone' ? t('places.noZone') : by === 'block' ? t('places.noBlock') : t('allb.noArea'), sub: '', rows: x.rows,
         // Booths without a zone / area cannot be opened as one place: open the first booth list instead.
         scope: key ? { view: by, key } : { view: 'zone' },
       }));
-  }, [all, by, t]);
+  }, [all, by, t, boothLabel, regional]);
 
-  const s_ = text.trim().toLowerCase();
-  const shown = s_ ? lines.filter((l) => l.name.toLowerCase().includes(s_) || l.rows.some((b) => String(b.no) === s_)) : lines;
-  const label: Record<By, string> = { zone: t('places.zones'), area: t('places.areas'), booth: t('places.booths') };
+  // spec phones-meetings-search A8
+  const found = searchList(lines, text, (l) => [l.name, ...l.rows.map((b) => b.name)], (l) => l.rows.map((b) => b.no));
+  const shown = [...found.items, ...found.close];
+  const label: Record<By, string> = { zone: t('places.zones'), block: t('places.blocks'), area: t('places.areas'), booth: t('places.booths') };
   const open = (l: Line) => router.push({ pathname: '/admin/place', params: { ...scopeParams(l.scope), from: t('side.places') } });
 
   return (
@@ -80,7 +91,7 @@ export default function Places() {
             style={({ pressed }) => [s.card, { borderColor: group[lead].strong }, pressed && { opacity: 0.8 }]}>
             <View style={s.top}>
               <View style={[s.badge, { backgroundColor: group[lead].strong }]}>
-                <Icon name={by === 'booth' ? 'business' : by === 'area' ? 'layers' : 'location'} size={22} color={colors.textOnAccent} />
+                <Icon name={by === 'booth' ? 'business' : by === 'area' ? 'layers' : by === 'block' ? 'grid' : 'location'} size={22} color={colors.textOnAccent} />
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <AppText variant="headline" numberOfLines={1}>{l.name}</AppText>

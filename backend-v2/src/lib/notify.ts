@@ -5,9 +5,16 @@
 import { core } from '../db/pools.js';
 import { sendPush, type PushMessage } from './push.js';
 
-export type NoticeType = 'volunteer_request' | 'admin_request' | 'approved' | 'rejected' | 'removed' | 'remind_booth' | 'remind_days' | 'remind_call';
+export type NoticeType = 'volunteer_request' | 'admin_request' | 'approved' | 'rejected' | 'removed' | 'remind_booth' | 'remind_days' | 'remind_call' | 'event_reminder';
 type Lang = 'en' | 'hi' | 'pa';
 type P = Record<string, string>;
+
+const WHEN: Record<Lang, Record<string, string>> = {
+  en: { '15': 'In 15 minutes', '60': 'In 1 hour', '1440': 'Tomorrow' },
+  hi: { '15': '15 मिनट में', '60': '1 घंटे में', '1440': 'कल' },
+  pa: { '15': '15 ਮਿੰਟ ਵਿੱਚ', '60': '1 ਘੰਟੇ ਵਿੱਚ', '1440': 'ਕੱਲ੍ਹ' },
+};
+const when = (l: Lang, m: string) => WHEN[l][m] ?? WHEN[l]['60'];
 
 const T: Record<NoticeType, Record<Lang, { title: string; body: (p: P) => string }>> = {
   volunteer_request: {
@@ -45,6 +52,12 @@ const T: Record<NoticeType, Record<Lang, { title: string; body: (p: P) => string
     hi: { title: 'मदद चाहिए तो मुझे कॉल करें', body: (p) => `${p.name} · ${p.party} · ${p.area}` },
     pa: { title: 'ਮਦਦ ਚਾਹੀਦੀ ਹੋਵੇ ਤਾਂ ਮੈਨੂੰ ਕਾਲ ਕਰੋ', body: (p) => `${p.name} · ${p.party} · ${p.area}` },
   },
+  // spec booth-issues-events-colours O1
+  event_reminder: {
+    en: { title: '📅 Team event', body: (p) => `${when('en', p.remind)}: ${p.title} · ${p.time} · Contact ${p.contact}` },
+    hi: { title: '📅 टीम कार्यक्रम', body: (p) => `${when('hi', p.remind)}: ${p.title} · ${p.time} · संपर्क ${p.contact}` },
+    pa: { title: '📅 ਟੀਮ ਪ੍ਰੋਗਰਾਮ', body: (p) => `${when('pa', p.remind)}: ${p.title} · ${p.time} · ਸੰਪਰਕ ${p.contact}` },
+  },
   removed: {
     en: { title: 'Access removed', body: (p) => `Your access to ${p.party} · ${p.area} was removed.` },
     hi: { title: 'पहुँच हटा दी गई', body: (p) => `${p.party} · ${p.area} की आपकी पहुँच हटा दी गई।` },
@@ -62,6 +75,7 @@ const URL: Record<NoticeType, string> = {
   remind_booth: '/',
   remind_days: '/',
   remind_call: '/',
+  event_reminder: '/calendar',
 };
 
 let log: (e: Error) => void = () => undefined;

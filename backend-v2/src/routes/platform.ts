@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { env } from '../config.js';
 import { allStateCodes, core, inParty, statePool } from '../db/pools.js';
 import { audit, checkLimit, requireSuperAdmin } from '../lib/access.js';
-import { invalid, notFound } from '../lib/errors.js';
+import { conflict, invalid, notFound } from '../lib/errors.js';
 import { DateStr, Mobile, parse, Uuid } from '../lib/http.js';
 import { heldRows, mergeImport, stageImport } from '../lib/imports.js';
 import { stateLang } from '../lib/lang.js';
@@ -39,6 +39,12 @@ async function personFor(b: { email?: string; mobile?: string; name: string }): 
   return (await core.query<{ id: string }>(
     `INSERT INTO users (mobile, name) VALUES ($1,$2) ON CONFLICT (mobile) DO UPDATE SET name = CASE WHEN users.name = '' THEN EXCLUDED.name ELSE users.name END RETURNING id`,
     [b.mobile, b.name])).rows[0].id;
+}
+
+const Colour = z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, 'Pick a colour like #FF9933.').transform((x) => x.toUpperCase());
+async function colourFree(colour: string, except?: string) {
+  const r = await core.query('SELECT 1 FROM parties WHERE colour = $1 AND deleted_at IS NULL AND ($2::uuid IS NULL OR id <> $2)', [colour, except ?? null]);
+  if (r.rowCount) throw conflict('colour_taken', 'Another party already has this colour.');
 }
 
 export async function platformRoutes(app: FastifyInstance) {
@@ -108,13 +114,13 @@ export async function platformRoutes(app: FastifyInstance) {
 
   // ---------- Parties ----------
   app.get('/v1/admin/parties', async () => {
-    const r = await core.query<{ id: string; name: string; short_name: string | null; acs: number; states: string[] }>(
-      `SELECT p.id, p.name, p.short_name, count(pc.id)::int AS acs,
+    const r = await core.query<{ id: string; name: string; short_name: string | null; colour: string | null; acs: number; states: string[] }>(
+      `SELECT p.id, p.name, p.short_name, p.colour, count(pc.id)::int AS acs,
               COALESCE((SELECT array_agg(trim(s.state_code) ORDER BY s.state_code) FROM party_states s WHERE s.party_id = p.id), '{}') AS states
          FROM parties p
          LEFT JOIN party_constituencies pc ON pc.party_id = p.id AND pc.deleted_at IS NULL
         WHERE p.deleted_at IS NULL GROUP BY p.id ORDER BY p.name`);
-    return r.rows.map((p) => ({ id: p.id, name: p.name, shortName: p.short_name, acs: p.acs, states: p.states }));
+    return r.rows.map((p) => ({ id: p.id, name: p.name, shortName: p.short_name, colour: p.colour, acs: p.acs, states: p.states }));
   });
 
   // spec party-states A3: the states a party works in; [] = national (every state).
@@ -142,11 +148,23 @@ export async function platformRoutes(app: FastifyInstance) {
     return { ok: true, states: want };
   });
 
+  // spec booth-issues-events-colours A7: a new party needs its own colour; no two parties share one.
   app.post('/v1/admin/parties', async (req) => {
-    const b = parse(z.object({ name: z.string().trim().min(2).max(80), shortName: z.string().trim().min(1).max(12).optional() }), req.body);
-    const r = await core.query<{ id: string }>('INSERT INTO parties (name, short_name, created_by) VALUES ($1,$2,$3) RETURNING id', [b.name, b.shortName ?? null, req.userId]);
+    const b = parse(z.object({ name: z.string().trim().min(2).max(80), shortName: z.string().trim().min(1).max(12).optional(), colour: Colour }), req.body);
+    await colourFree(b.colour);
+    const r = await core.query<{ id: string }>('INSERT INTO parties (name, short_name, colour, created_by) VALUES ($1,$2,$3,$4) RETURNING id', [b.name, b.shortName ?? null, b.colour, req.userId]);
     await audit({ actor: req.userId, role: 'super_admin', action: 'party.create', partyId: r.rows[0].id, entity: 'party', entityId: r.rows[0].id });
     return { id: r.rows[0].id };
+  });
+
+  app.patch('/v1/admin/parties/:id', async (req) => {
+    const { id } = parse(z.object({ id: Uuid }), req.params);
+    const b = parse(z.object({ colour: Colour }).strict(), req.body);
+    await colourFree(b.colour, id);
+    const r = await core.query('UPDATE parties SET colour = $2, updated_at = now() WHERE id = $1 AND deleted_at IS NULL', [id, b.colour]);
+    if (!r.rowCount) throw notFound();
+    await audit({ actor: req.userId, role: 'super_admin', action: 'party.colour', partyId: id, entity: 'party', entityId: id, details: { colour: b.colour } });
+    return { ok: true, colour: b.colour };
   });
 
   // ---------- Party × AC ----------

@@ -153,7 +153,7 @@ The server enforces super-admin with `validatePrivateUser(userId)` in `private.j
 | Method | Path | Who | Notes |
 |---|---|---|---|
 | GET | `/v1/m/:mid/surnames?zone&booth` | admin | `{ voters, surnames: [{ surname, total, met, our, target, opp }] }` (last word of the name; aggregates only) |
-| GET | `/v1/m/:mid/trend?level=assembly\|zone\|booth\|village&key&party` | admin | Past results for the caller's AC (spec map-trend T3/T5): `{ acNo, level, name, parties, party, sample, years: [{ year, total, votes, shares, ours, winner, margin }], swing, margin, children: [{ key, name, ours, swing, winner, margin, group }], closeLosses }`; booth level adds `group`, `toWin: { needed, oursFound, toGo }`, `metPct` |
+| GET | `/v1/m/:mid/trend?level=assembly\|zone\|booth\|village&key&party` | admin | Past results for the caller's AC (spec map-trend T3/T5): `{ acNo, level, name, parties, party, sample, years: [{ year, total, votes, shares, ours, winner, margin }], swing, margin, children: [{ key, name, ours, swing, winner, margin, group }], closeLosses }`; booth level adds `group`, `toWin: { needed, oursFound, toGo }`, `metPct`. spec trend-meetings-places B3: also `level=block` / `area` (booths of that block / area, from `booths`); booth names `"N · <booths.name>"`; assembly level adds `places: { zones, blocks, areas, booths: [{ key, name, local? }] }`; `village` kept for older apps |
 | GET | `/v1/m/:mid/results-map?year&party` | admin | `{ year, years, party, parties, booths: [{ partNo, name, lat, lng, winner, ours, margin, prevOurs, metPct }], legend: { won, lost, lostUnder50 } }` |
 | GET | `/v1/m/:mid/win-plan?party` | admin | `{ year, party, winnerVotes, rivalVotes, needed, oursFound, toGo, groups: { safe, swing, tough: { booths, count } }, uncoveredSwing }` (safe = won by ≥ 100, tough = lost by > 100) |
 | DELETE | `/v1/m/:mid/booths/:no/strength` | admin | Back to the worked-out strength (spec real-demo-data B3). `booth-table` and `map` rows carry `strength` + `strengthSource: admin\|auto`; trend years carry `estimated` (booths with estimated votes) |
@@ -192,3 +192,58 @@ The server enforces super-admin with `validatePrivateUser(userId)` in `private.j
 - `/v1/me` memberships: `features` are effective for the person's role; plus `paused`, `deny`. Team routes answer 403 `paused` for a paused membership; denied writes 403 `not_allowed`; voter lists mask mobiles when `phones` is denied.
 - `PUT /v1/m/:mid/booths/:no/location`: volunteers 403 `admin_only` (admins only).
 - New feature keys: voice, reports, trend, addPhone, residence, tips.
+
+## Booth issues (spec issues, 2026-11-29)
+All under `/v1/m/:mid/`, feature `issues` required. Scope = the team (party + assembly); volunteers only their booths.
+- `GET issues?booth=&status=open|in_progress|resolved&category=&before=<iso>&limit=1..50` → `{ issues: Issue[], counts: { open, in_progress, resolved }, next: <iso>|null }`.
+  `Issue = { id, booth, category, title, details, status, createdBy: { id, name, role }, mine, createdAt, updatedAt, resolvedAt }`.
+- `POST issues` `{ id: uuid, booth, category, title (3–120), details? (≤1000), clientAt? }` → `Issue`. Same id resent → same issue (200). Id of another team → 409 `id_taken`.
+- `PATCH issues/:id` `{ title?, details?, category?, status? }` → `Issue`. Volunteer: own issue, only while open, no status (403 `not_yours`, 409 `not_open`, 403 `admin_only`).
+- `DELETE issues/:id` (admin) → `{ ok: true }` (soft delete).
+- Errors: 403 `booth_forbidden`, 403 `no_booth`, 404 `booth_not_found`, 404 `not_found`, 403 `feature_off`, 429 `too_many` (200 per person per day).
+
+## Assembly boundaries (spec assembly-boundary, 2026-11-29)
+- `POST /v1/admin/boundaries { stateCode, geojson }` (super-admin, text ≤ 25 MB) → `{ acs }`. FeatureCollection; each feature `AC_NO` + Polygon/MultiPolygon inside India. 422 `invalid_geojson`.
+- `GET /v1/admin/boundaries?state=` → `{ items: [{ acNo, name, points, loadedAt }] }`.
+- `GET /v1/m/:mid/boundary` (admin of the team, or super-admin inside it) → `{ acNo, name, geometry }` of the team's own AC; 404 `no_boundary`; volunteers 403.
+- `PATCH /v1/m/:mid/team/:membershipId/access { paused }` (admin; spec disable-volunteer) → `{ paused, pausedBy }`; 403 `volunteers_only` / `paused_by_provider`. Team list items gain `paused`, `pausedBy`.
+
+## Booth issues flow, team code, calendar, party colours (spec booth-issues-events-colours, 2026-12-03)
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/v1/m/:mid/join-code` | admin | `{ code \| null, exists }` — the team's one code (kept encrypted) |
+| POST | `/v1/m/:mid/join-code` | admin (first time) / super-admin in the team (replace) | 409 `code_exists` when an admin calls it again |
+| PUT | `/v1/m/:mid/join-code` | admin | `{ code }` — keeps a code made before codes were stored; 409 `code_mismatch` |
+| PATCH | `/v1/m/:mid/issues/:id` | admin; volunteer (own booths) | volunteers may now send `status`; response has `updatedBy { id, name, role }` |
+| GET | `/v1/m/:mid/events?from&to` | member | dates `YYYY-MM-DD` (IST), ≤ 62 days; volunteers get only their area's events; `{ events, canEdit }` |
+| POST | `/v1/m/:mid/events` | admin | `{ kind, title, startsAt, endsAt, place: { level, zoneId? \| booth? \| village? }, contactName, contactPhone, remindMin (0/15/60/1440), notes? }` |
+| PATCH / DELETE | `/v1/m/:mid/events/:id` | admin | edit (time change re-arms the reminder) / cancel (soft delete) |
+| GET | `/v1/m/:mid/events/summary?zone\|block\|area\|booth&list=scheduled\|completed\|cancelled` | admin | spec trend-meetings-places B1: `{ scheduled (end not passed), completed (end passed), cancelled, items? }`; a place = meetings set there + meetings set for a booth inside it; `items` (max 200) only with `list`. Event places also accept `{ level: 'block', block }` / `{ level: 'area', area }` (404 `block_not_found` / `area_not_found`) |
+| GET | `/v1/admin/parties` | super-admin | rows add `colour` |
+| POST | `/v1/admin/parties` | super-admin | `colour` (#RRGGBB) required; 409 `colour_taken` |
+| PATCH | `/v1/admin/parties/:id` | super-admin | `{ colour }` |
+| GET | `/v1/m/:mid/trend`, `/v1/m/:mid/results-map` | admin | add `colours: { [partyCode]: '#RRGGBB' }` (unknown party = `#8E8E93`) |
+Errors (events): 403 `admin_only`, 404 `not_found` / `zone_not_found` / `booth_not_found` / `village_not_found`, 422 `in_past` / `end_before_start` / `too_long` / `range`.
+Push notice `event_reminder` (opens `/calendar`; admins → `/admin/calendar`).
+
+## House size counters (spec house-size B1, 2026-12-03)
+`GET /v1/m/:mid/booth-stats` (each booth) and `GET /v1/m/:mid/dashboard` (`totals`) also return `housesXl` (10+ voters),
+`housesL` (5–9), `housesM` (3–4), `housesS` (1–2). Houses are counted by house number, or by NA family group for voters
+whose house number is missing (rule in `backend-v2/src/lib/houseKeys.ts`); `houses` and the house colour counts use the same grouping.
+
+## Block (spec block-ac50-meta K1, 2026-12-03)
+`GET /v1/m/:mid/booth-stats` and `GET /v1/m/:mid/dashboard` accept `block=<English block name>` (like `area=`). Booth-stats rows
+also return `block`, `blockLocal`, `areaLocal`; `booth-table` rows return `block`.
+
+## trend-meetings-places (2026-12-04)
+- `GET /v1/m/:mid/map`: each booth adds `meetingsDone` (completed meetings set for that booth).
+- `GET /v1/m/:mid/dashboard`, `/booth-stats`: totals / rows add `houseVotersXl/L/M/S` (voters in houses of each size band).
+- `area` / `areaLocal` and `?area=` in `/dashboard`, `/booth-stats`, `/booth-table` = `booths.area` when the AC has 2+ areas, else the village (`booths.locality`) (spec P1). No data is changed.
+
+## 2026-12-04: phones-meetings-search (spec docs/specs/phones-meetings-search.md)
+- `DELETE /v1/m/:mid/events/:id?hard=1` (admin): delete any meeting (also past / cancelled) → `{ ok: true }`; 404 if already deleted. Without `hard` = Cancel (unchanged).
+- `GET /v1/m/:mid/events`: volunteers get `{ events: [], canEdit: false }`. Reminder pushes go to admins only.
+- `GET /v1/m/:mid/events/summary`: deleted meetings are not counted or listed.
+- `GET /v1/m/:mid/map`: booth `meetingsNext` (upcoming booth meetings) beside `meetingsDone`.
+- `GET /v1/m/:mid/issues` (+ PATCH / single): volunteers see only issues reported by volunteers (`created_role = 'volunteer'`) in their booths; admin issues → 404 for them.
+- `GET /v1/m/:mid/search` (`q=` and `name=`): ranked name starts with → word starts with → contains; with fewer than 5 hits for an English name, close spellings (pg_trgm `word_similarity` ≥ 0.5) follow with `close: true`. `q=` digits also match house numbers that start with them.

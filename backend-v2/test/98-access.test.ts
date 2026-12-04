@@ -6,7 +6,7 @@ import { closeAll } from '../src/db/pools.js';
 import { setFirebaseVerifier, type FirebaseClaims } from '../src/lib/auth.js';
 import { setPushSender, type PushMessage } from '../src/lib/push.js';
 import { promoteSuperAdmin } from '../scripts/seed-guard.js';
-import { app, call, login, membership, start } from './helpers.js';
+import { app, call, login, membership, start, teamCode } from './helpers.js';
 
 let core: pg.Client;
 let pb: pg.Client;
@@ -223,7 +223,7 @@ describe('volunteer requests by the super-admin (AC10)', () => {
   it('TC-AA-15 list, approve, reject; admins cannot use these routes', async () => {
     const adm = call((await login('9000000002')).token);
     const mid = await membership((await login('9000000002')).token, (m) => m.role === 'admin' && m.acNo === 66 && m.partyName === 'Jan Vikas Party');
-    const code = (await adm.post(`/v1/m/${mid}/join-code`, {})).json().code as string;
+    const code = await teamCode(adm, mid);
     const v1 = await signUp('uid-vol-1', 'vol1@gmail.com', '9811100008', 'Vol One');
     await v1.put('/v1/me/push-token', { token: 'ExponentPushToken[test-vol1]', platform: 'android' });
     const v2 = await signUp('uid-vol-2', 'vol2@gmail.com', '9811100009', 'Vol Two');
@@ -388,6 +388,8 @@ describe('super-admin team management (admin-views)', () => {
 
   it('TC-SA-7 booth area and village are edited by the super-admin and shown to the admin', async () => {
     expect((await sup.patch('/v1/admin/booths/PB/66/101/place', { area: 'Tehsil Rampur', village: 'Kheri' })).statusCode).toBe(200);
+    // spec trend-meetings-places P1: `area` is booths.area only when the assembly has 2+ areas (else the village).
+    expect((await sup.patch('/v1/admin/booths/PB/66/112/place', { area: 'Tehsil Other' })).statusCode).toBe(200);
     const a = call((await login('9000000002')).token);
     const amid = await membership((await login('9000000002')).token, (m) => m.role === 'admin' && m.acNo === 66);
     const row = ((await a.get(`/v1/m/${amid}/booth-table`)).json() as { no: number; area: string; village: string }[]).find((b) => b.no === 101);

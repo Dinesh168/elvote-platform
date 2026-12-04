@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useBoothText } from '@/features/data';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +10,7 @@ import { colors, fonts, radius, spacing } from '@/design/tokens';
 import { QueryState } from '@/features/common/QueryState';
 import { loadMe } from '@/features/session/session';
 import { useActiveMembership } from '@/stores/session';
+import { searchAll } from '@/lib/search';
 
 type Zone = ZonesData['zones'][number];
 
@@ -100,6 +102,7 @@ type Filter = 'all' | 'here' | 'none';
 
 /** Z3: one zone (or "without a zone"): rename, search, tick booths, Save; Delete zone. */
 function ZoneEditor({ data, zone, onClose, onSaved }: { data: ZonesData; zone: Zone | null; onClose: () => void; onSaved: () => void }) {
+  const { boothLabel } = useBoothText();
   const { t } = useTranslation();
   const mid = useActiveMembership()?.id ?? '';
   const [target, setTarget] = useState<string | null>(zone?.id ?? data.zones[0]?.id ?? null);
@@ -114,10 +117,8 @@ function ZoneEditor({ data, zone, onClose, onSaved }: { data: ZonesData; zone: Z
   const zoneName = useMemo(() => new Map(data.zones.map((x) => [x.id, x.name])), [data.zones]);
 
   const rows = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    return data.allBooths.filter((b) =>
-      (filter === 'all' || (filter === 'here' ? ticked.has(b.no) : !b.zoneId)) &&
-      (!s || String(b.no).startsWith(s) || b.name.toLowerCase().includes(s) || (b.village ?? '').toLowerCase().includes(s)));
+    const inFilter = data.allBooths.filter((b) => filter === 'all' || (filter === 'here' ? ticked.has(b.no) : !b.zoneId));
+    return searchAll(inFilter, q, (b) => [b.name, b.village], (b) => [b.no]); // spec phones-meetings-search A8
   }, [data.allBooths, q, filter, ticked]);
   const toggle = (no: number) => setTicked((x) => { const n = new Set(x); if (n.has(no)) n.delete(no); else n.add(no); return n; });
   const added = [...ticked].filter((no) => !start.has(no));
@@ -162,11 +163,11 @@ function ZoneEditor({ data, zone, onClose, onSaved }: { data: ZonesData; zone: Z
           const on = ticked.has(b.no);
           const other = b.zoneId && b.zoneId !== zone?.id ? zoneName.get(b.zoneId) : null;
           return (
-            <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={`${b.no} ${b.name}${other ? `, ${t('zez.inZone', { zone: other })}` : ''}`}
+            <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={`${boothLabel(b.no, b.name)}${other ? `, ${t('zez.inZone', { zone: other })}` : ''}`}
               onPress={() => toggle(b.no)} style={({ pressed }) => [s.row, pressed && { backgroundColor: colors.pressed }]}>
               <Icon name={on ? 'checkbox' : 'square-outline'} size={24} color={on ? colors.accent : colors.textTertiary} />
               <View style={s.flex}>
-                <AppText variant="callout" numberOfLines={1}>{`${b.no} · ${b.name}`}</AppText>
+                <AppText variant="callout" numberOfLines={1}>{boothLabel(b.no, b.name)}</AppText>
                 <AppText variant="footnote" color={other && on ? colors.warning : colors.textSecondary} numberOfLines={1}>
                   {[b.village, other ? (on ? t('zez.moveFrom', { zone: other }) : t('zez.inZone', { zone: other })) : null].filter(Boolean).join(' · ')}
                 </AppText>

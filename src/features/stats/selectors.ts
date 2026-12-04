@@ -19,7 +19,7 @@ export interface BoothStats {
   ourHousesMobile: number;
   targetHousesMobile: number;
   oppHousesMobile: number;
-  ageFirst: number; // 18–20
+  ageFirst: number; // 18–22
   ageYoung: number; // 21–35
   ageMid: number; // 36–60
   ageSenior: number; // 61+
@@ -62,7 +62,7 @@ export function selectBoothStats(all: Voter[], booth: number): BoothStats {
       if (v.mobile) s[`${v.group}Mobile` as const] += 1;
     }
     if (v.mobile) s.withMobile += 1;
-    if (v.age <= 20) s.ageFirst += 1;
+    if (v.age <= 22) s.ageFirst += 1; // spec booth-address-first-voter F1: first time voter 18–22
     else if (v.age <= 35) s.ageYoung += 1;
     else if (v.age <= 60) s.ageMid += 1;
     else s.ageSenior += 1;

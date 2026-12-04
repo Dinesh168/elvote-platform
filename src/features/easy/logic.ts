@@ -1,9 +1,12 @@
+import type { TFunction } from 'i18next';
 /**
  * spec easy-redesign: list filters, sorts, house colours, shortcut counts (volunteer) and the admin numbers
  * (metric definitions, totals, who leads, Complete-data rows). Pure functions; screens only render.
  */
 import type { GroupCode, Residence, Voter } from '@/api/types';
 import { voterNames } from '@/features/session/localize';
+import { bandCounts, houseBand, houseKeys, type HouseBand } from './houseKeys';
+import { closeness, rankText } from '@/lib/search';
 
 // ---------- Volunteer: filters ----------
 export type Grp = GroupCode | 'none';
@@ -16,15 +19,18 @@ export interface VoterFilters {
   res?: Residence;
   help?: 'yes';
   voted?: 'yes' | 'no';
+  /** spec house-size V1: size of the voter's house (needs the size map, see houseSizeOf). */
+  hs?: HouseBand;
 }
 export type FilterKey = keyof VoterFilters;
-export const FILTER_KEYS: FilterKey[] = ['grp', 'mobile', 'age', 'sex', 'res', 'help', 'voted'];
+export const FILTER_KEYS: FilterKey[] = ['grp', 'mobile', 'age', 'sex', 'res', 'help', 'voted', 'hs'];
 
-/** Age bands as the server counts them (stats_booth): first vote 18–20, young 18–34, middle 35–59, 60+. */
+/** Age bands as the server counts them (stats_booth): first time voter 18–22, young 18–34, middle 35–59, 60+. */
 export const ageIn = (a: number, band: AgeBand) =>
-  band === 'a1' ? a >= 18 && a <= 20 : band === 'a2' ? a >= 18 && a <= 34 : band === 'a3' ? a >= 35 && a <= 59 : a >= 60;
+  band === 'a1' ? a >= 18 && a <= 22 : band === 'a2' ? a >= 18 && a <= 34 : band === 'a3' ? a >= 35 && a <= 59 : a >= 60;
 
-export function matchVoter(v: Voter, f: VoterFilters): boolean {
+export function matchVoter(v: Voter, f: VoterFilters, sizeOf?: Map<string, HouseBand>): boolean {
+  if (f.hs && sizeOf?.get(v.id) !== f.hs) return false;
   if (f.grp && (f.grp === 'none' ? !!v.group : v.group !== f.grp)) return false;
   if (f.mobile === 'with' && !v.mobile) return false;
   if (f.mobile === 'without' && v.mobile) return false;
@@ -53,9 +59,12 @@ export function searchVoter(v: Voter, q: string): boolean {
   if (!s) return true;
   if (/^\d+$/.test(s)) return String(v.sno) === s || v.house.toLowerCase() === s;
   if (s.length >= 3 && v.epic.toLowerCase().includes(s)) return true;
-  if (voterNames(v).some((n) => n.includes(s))) return true;
-  return v.relative.toLowerCase().includes(s) || v.house.toLowerCase() === s;
+  // spec phones-meetings-search A8: word starts and spelling variants ("pla", "am" in "Plata, Amister", Sharma = Sarma)
+  if (rankText(s, [...voterNames(v), v.relative]) !== null) return true;
+  return v.house.toLowerCase() === s;
 }
+/** A8: voters whose name is a close spelling of the search (shown after "Did you mean" when few match). */
+const closeVoter = (v: Voter, q: string) => !/^\d+$/.test(q.trim()) && closeness(q, [...voterNames(v), v.relative]) !== null;
 
 export type VoterSort = 'sno' | 'name' | 'young' | 'old' | 'house';
 export const VOTER_SORTS: VoterSort[] = ['sno', 'name', 'young', 'old', 'house'];
@@ -73,6 +82,32 @@ export function sortVoters(list: Voter[], s: VoterSort): Voter[] {
   return out;
 }
 
+/**
+ * spec voter-surname-epic V2: the voter just marked stays in the list (card open) although they no longer match, until
+ * the card closes, another voter opens, or the filter / search changes (`keep` holds the filter and search it was set under).
+ */
+export interface Keep { id: string; f: VoterFilters; q: string }
+export function visibleVoters(list: Voter[], f: VoterFilters, q: string, sort: VoterSort, keep: Keep | null, sizeOf?: Map<string, HouseBand>): Voter[] {
+  const k = keep && keep.f === f && keep.q === q ? keep.id : null;
+  const inF = list.filter((v) => v.id === k || matchVoter(v, f, sizeOf));
+  const hit = sortVoters(inF.filter((v) => v.id === k || searchVoter(v, q)), sort);
+  // spec phones-meetings-search A8: few hits → close spellings follow (marked by closeIds for a "Did you mean" line)
+  if (!q.trim() || hit.length >= 3) return hit;
+  const ids = new Set(hit.map((v) => v.id));
+  return [...hit, ...sortVoters(inF.filter((v) => !ids.has(v.id) && closeVoter(v, q)), sort).slice(0, 10)];
+}
+/** A8: ids of voters shown only as close spellings (not matching the search as typed). */
+export const isCloseOnly = (v: Voter, q: string) => !!q.trim() && !searchVoter(v, q);
+export const isLeaving = (v: Voter, f: VoterFilters, q: string, sizeOf?: Map<string, HouseBand>) => !(matchVoter(v, f, sizeOf) && searchVoter(v, q));
+
+/** spec voter-surname-epic A1: Show = whole assembly / one zone / one booth → surnames API filter. */
+export type SurnameScope = 'assembly' | 'zone' | 'booth';
+export function surnameScope(scope: SurnameScope, zone: string | undefined, booth: number | undefined): { zone?: string; booth?: number } {
+  if (scope === 'zone' && zone) return { zone };
+  if (scope === 'booth' && booth) return { booth };
+  return {};
+}
+
 // ---------- Houses ----------
 /** House colour (owner 2026-11-24): the group most people met in it belong to; a tie counts as Swing; nobody met = left. */
 export type HouseColour = GroupCode | 'left';
@@ -87,10 +122,14 @@ export function houseColour(members: Voter[]): HouseColour {
 }
 
 export interface House { house: string; voters: Voter[]; size: number; met: number; colour: HouseColour; head: Voter }
-export function houseList(voters: Voter[]): House[] {
+/** spec house-size O1b: each voter's house — the real number, or NA-xx for a family without one (English names compared). */
+export const voterHouseKeys = (voters: Voter[]) =>
+  houseKeys(voters.map((v) => ({ id: v.id, booth: v.booth, sno: v.sno, house: v.house, section: v.ward, name: v.nameEn ?? v.name, relative: v.relativeEn ?? v.relative })));
+/** `keys` must come from the whole booth (NA numbering is per booth); default = worked out from `voters`. */
+export function houseList(voters: Voter[], keys: Map<string, string> = voterHouseKeys(voters)): House[] {
   const by = new Map<string, Voter[]>();
   for (const v of voters) {
-    const k = v.house || '—';
+    const k = keys.get(v.id) || v.house || '—';
     const arr = by.get(k);
     if (arr) arr.push(v);
     else by.set(k, [v]);
@@ -102,22 +141,53 @@ export function houseList(voters: Voter[]): House[] {
     })
     .sort((a, b) => houseKey(a.house) - houseKey(b.house) || a.house.localeCompare(b.house));
 }
-export type HouseSort = 'house' | 'most' | 'left';
+/** spec house-size V1: voter id → size band of their house (from the whole booth list). */
+export function houseSizeOf(voters: Voter[]): Map<string, HouseBand> {
+  const out = new Map<string, HouseBand>();
+  for (const h of houseList(voters)) for (const v of h.voters) out.set(v.id, houseBand(h.size));
+  return out;
+}
+export const houseBandCounts = (houses: House[]) => bandCounts(houses.map((h) => h.size));
+/** spec trend-meetings-places A7: voters living in houses of each size band. */
+export function houseBandVoters(houses: House[]): Record<HouseBand, number> {
+  const c = { xl: 0, l: 0, m: 0, s: 0 };
+  for (const h of houses) if (h.size > 0) c[houseBand(h.size)] += h.size;
+  return c;
+}
+/** A7: "% of voters" for a band: voters in it ÷ all voters of the place (whole number; '' when no voters). */
+export const bandVoterPct = (voters: number, total: number) => (total ? `${Math.round((voters / total) * 100)}%` : '');
+
+/** spec house-list H2: 'sno' = houses in the order of their first voter's serial number (follows the roll; default). */
+export type HouseSort = 'sno' | 'house' | 'most' | 'left';
 export function sortHouses(list: House[], s: HouseSort): House[] {
   const out = [...list];
-  if (s === 'most') out.sort((a, b) => b.size - a.size);
+  if (s === 'sno') out.sort((a, b) => a.head.sno - b.head.sno);
+  else if (s === 'most') out.sort((a, b) => b.size - a.size);
   else if (s === 'left') out.sort((a, b) => b.size - b.met - (a.size - a.met));
+  return out;
+}
+
+/** spec house-list H1: a heading per house number, then its voters (serial order) as normal voter rows. */
+export type HouseItem = { kind: 'band'; key: string; house: string; count: number } | { kind: 'voter'; key: string; voter: Voter };
+export function houseSections(houses: House[]): HouseItem[] {
+  const out: HouseItem[] = [];
+  for (const h of houses) {
+    out.push({ kind: 'band', key: `h-${h.house}`, house: h.house, count: h.size });
+    for (const v of h.voters) out.push({ kind: 'voter', key: v.id, voter: v });
+  }
   return out;
 }
 
 // ---------- Volunteer: shortcut numbers ----------
 export type ShortcutKey =
-  | 'all' | 'our' | 'target' | 'opp' | 'none' | 'withPhone' | 'noPhone' | 'ourWithPhone' | 'a1' | 'a2' | 'a3' | 'a4' | 'men' | 'women'
+  | 'all' | 'our' | 'target' | 'opp' | 'none' | 'withPhone' | 'noPhone' | 'ourWithPhone' | 'targetWithPhone' | 'oppWithPhone' | 'a1' | 'a2' | 'a3' | 'a4' | 'men' | 'women'
   | 'help' | 'moved' | 'died' | 'notFound' | 'houses' | 'ourHouses' | 'targetHouses' | 'oppHouses' | 'leftHouses';
 /** The filter each voter shortcut opens (house shortcuts open the Houses list instead). */
 export const SHORTCUT_FILTER: Partial<Record<ShortcutKey, VoterFilters>> = {
   all: {}, our: { grp: 'our' }, target: { grp: 'target' }, opp: { grp: 'opp' }, none: { grp: 'none' },
   withPhone: { mobile: 'with' }, noPhone: { mobile: 'without' }, ourWithPhone: { grp: 'our', mobile: 'with' },
+  // spec phones-meetings-search A1
+  targetWithPhone: { grp: 'target', mobile: 'with' }, oppWithPhone: { grp: 'opp', mobile: 'with' },
   a1: { age: 'a1' }, a2: { age: 'a2' }, a3: { age: 'a3' }, a4: { age: 'a4' }, men: { sex: 'M' }, women: { sex: 'F' },
   help: { help: 'yes' }, moved: { res: 'moved' }, died: { res: 'died' }, notFound: { res: 'not_found' },
 };
@@ -139,17 +209,23 @@ export function shortcutCounts(voters: Voter[]): Record<ShortcutKey, number> {
 // ---------- Admin numbers ----------
 export interface BoothStatRow {
   no: number; name: string; area: string | null; zoneId: string | null; zone: string | null; lat: number | null; lng: number | null;
+  /** spec block-ac50-meta K1 (absent from an older server). */
+  areaLocal?: string | null; block?: string | null; blockLocal?: string | null;
   total: number; met: number; our: number; target: number; opp: number; moved: number;
   withMobile: number; ourMobile: number; targetMobile: number; oppMobile: number;
   houses: number; housesVisited: number; housesWithMobile: number; ourHouses: number; targetHouses: number; oppHouses: number;
+  /** spec house-size B1 (absent from an older server). */
+  housesXl?: number; housesL?: number; housesM?: number; housesS?: number;
+  /** spec trend-meetings-places B4 (absent from an older server). */
+  houseVotersXl?: number; houseVotersL?: number; houseVotersM?: number; houseVotersS?: number;
   firstTime: number; young: number; mid: number; senior: number; male: number; female: number; third: number; helpNeeded: number;
   voted: number; ourVoted: number; targetVoted: number; oppVoted: number; helpVoted: number; died: number; notFound: number;
   volunteers: number; metToday: number; lastMargin: number | null;
 }
-export type StatTotals = Omit<BoothStatRow, 'no' | 'name' | 'area' | 'zoneId' | 'zone' | 'lat' | 'lng' | 'lastMargin'> & { lastMargin: number; booths: number };
+export type StatTotals = Omit<BoothStatRow, 'no' | 'name' | 'area' | 'areaLocal' | 'block' | 'blockLocal' | 'zoneId' | 'zone' | 'lat' | 'lng' | 'lastMargin'> & { lastMargin: number; booths: number };
 
 const NUM_KEYS = ['total', 'met', 'our', 'target', 'opp', 'moved', 'withMobile', 'ourMobile', 'targetMobile', 'oppMobile', 'houses', 'housesVisited',
-  'housesWithMobile', 'ourHouses', 'targetHouses', 'oppHouses', 'firstTime', 'young', 'mid', 'senior', 'male', 'female', 'third', 'helpNeeded',
+  'housesWithMobile', 'ourHouses', 'targetHouses', 'oppHouses', 'housesXl', 'housesL', 'housesM', 'housesS', 'houseVotersXl', 'houseVotersL', 'houseVotersM', 'houseVotersS', 'firstTime', 'young', 'mid', 'senior', 'male', 'female', 'third', 'helpNeeded',
   'voted', 'ourVoted', 'targetVoted', 'oppVoted', 'helpVoted', 'died', 'notFound', 'volunteers', 'metToday'] as const;
 
 export function sumStats(rows: BoothStatRow[]): StatTotals {
@@ -170,7 +246,7 @@ export function leadOf(r: Pick<BoothStatRow, 'our' | 'opp' | 'total'>): GroupCod
   return 'target';
 }
 
-export type MetricGroup = 'poll' | 'voters' | 'houses' | 'phones' | 'age' | 'gender' | 'living' | 'team' | 'last';
+export type MetricGroup = 'poll' | 'voters' | 'houses' | 'houseSize' | 'phones' | 'age' | 'gender' | 'living' | 'team' | 'last';
 export type MetricKind = 'voter' | 'house' | 'team' | 'pct' | 'last';
 export interface Metric {
   key: string;
@@ -201,9 +277,17 @@ export const METRICS: Metric[] = [
   m('targetHouses', 'houses', 'house', 'home', (r) => r.targetHouses, undefined, 'target'),
   m('oppHouses', 'houses', 'house', 'home', (r) => r.oppHouses, undefined, 'opp'),
   m('leftHouses', 'houses', 'house', 'enter-outline', (r) => r.houses - r.housesVisited, undefined, 'grey'),
+  // spec house-size A1: houses by how many voters live in them
+  m('housesXl', 'houseSize', 'house', 'business', (r) => r.housesXl ?? 0),
+  m('housesL', 'houseSize', 'house', 'home', (r) => r.housesL ?? 0),
+  m('housesM', 'houseSize', 'house', 'home-outline', (r) => r.housesM ?? 0),
+  m('housesS', 'houseSize', 'house', 'person', (r) => r.housesS ?? 0),
   m('withMobile', 'phones', 'voter', 'call', (r) => r.withMobile, { mobile: 'with' }),
   m('withoutMobile', 'phones', 'voter', 'call-outline', (r) => r.total - r.withMobile, { mobile: 'without' }, 'grey'),
   m('ourMobile', 'phones', 'voter', 'call', (r) => r.ourMobile, { grp: 'our', mobile: 'with' }, 'our'),
+  // spec phones-meetings-search A1: Swing and Opposition with mobile too
+  m('targetMobile', 'phones', 'voter', 'call', (r) => r.targetMobile, { grp: 'target', mobile: 'with' }, 'target'),
+  m('oppMobile', 'phones', 'voter', 'call', (r) => r.oppMobile, { grp: 'opp', mobile: 'with' }, 'opp'),
   // spec admin-fixes-r1 A6: Needs help to vote and Migrants sit with the voter groups.
   m('helpNeeded', 'voters', 'voter', 'accessibility', (r) => r.helpNeeded, { help: 'yes' }),
   m('moved', 'voters', 'voter', 'walk', (r) => r.moved, { res: 'moved' }, 'grey'),
@@ -222,7 +306,13 @@ export const METRICS: Metric[] = [
   m('lastMargin', 'last', 'last', 'trending-up', (r) => r.lastMargin ?? 0),
 ];
 export const metricOf = (k: string) => METRICS.find((x) => x.key === k);
-export const GROUP_ORDER: MetricGroup[] = ['poll', 'voters', 'houses', 'phones', 'age', 'gender', 'living', 'team', 'last'];
+/** spec house-size A1: the size band a "Houses by size" metric stands for. */
+export const BAND_OF_METRIC: Record<string, HouseBand> = { housesXl: 'xl', housesL: 'l', housesM: 'm', housesS: 's' };
+/** spec trend-meetings-places A7: voters in the houses of a band metric (undefined for other metrics). */
+export const BAND_VOTERS: Record<string, (r: BoothStatRow | StatTotals) => number> = {
+  housesXl: (r) => r.houseVotersXl ?? 0, housesL: (r) => r.houseVotersL ?? 0, housesM: (r) => r.houseVotersM ?? 0, housesS: (r) => r.houseVotersS ?? 0,
+};
+export const GROUP_ORDER: MetricGroup[] = ['poll', 'voters', 'houses', 'houseSize', 'phones', 'age', 'gender', 'living', 'team', 'last'];
 /** spec admin-fixes-r1 A8: the shortcut groups of the Dashboard and place pages (no Polling day group there). */
 export const DASH_GROUPS: MetricGroup[] = GROUP_ORDER.filter((g) => g !== 'poll' && g !== 'last');
 
@@ -268,4 +358,11 @@ export function matchBooth(r: BoothStatRow, f: BoothFilters): boolean {
 /** The last 14 days (oldest first) as YYYY-MM-DD, for the daily work charts. */
 export function last14Days(now = Date.now()): string[] {
   return Array.from({ length: 14 }, (_, i) => new Date(now - (13 - i) * 86_400_000).toISOString().slice(0, 10));
+}
+
+/** spec booth-issues-events-colours V2: a house in a drop-down = number + voter count; never a family / voter name. */
+/** spec house-size O1b: "House 12", but an NA family group shows as just "NA-03". */
+export const houseLabel = (t: TFunction, no: string) => (/^NA-\d+$/.test(no) ? no : t('easy.houseNo', { no }));
+export function houseOption(t: TFunction, h: { house: string; size: number }) {
+  return { title: houseLabel(t, h.house), subtitle: t('easy.nVoters', { n: h.size }) };
 }

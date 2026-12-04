@@ -1,10 +1,11 @@
 import { useTranslation } from 'react-i18next';
 import { ChoiceRow, Sheet } from '@/design/components';
-import { useBooths } from '@/features/data';
+import { useBooths, useBoothText } from '@/features/data';
 import { usePrefs } from '@/stores/prefs';
 
 /** Choose booth (one booth at a time, spec V-GEN). */
 export function BoothSheet({ visible, onClose, subtitleFor }: { visible: boolean; onClose: () => void; subtitleFor?: (no: number) => string | undefined }) {
+  const { boothText } = useBoothText();
   const { t } = useTranslation();
   const booths = useBooths().data ?? [];
   const booth = usePrefs((s) => s.booth);
@@ -14,7 +15,7 @@ export function BoothSheet({ visible, onClose, subtitleFor }: { visible: boolean
       {booths.map((b, i) => (
         <ChoiceRow
           key={b.no}
-          title={`${t('common.booth', { no: b.no })} · ${b.name}`}
+          title={`${t('common.booth', { no: b.no })} · ${boothText(b.no, b.name)}`}
           subtitle={subtitleFor?.(b.no)}
           selected={b.no === booth}
           last={i === booths.length - 1}

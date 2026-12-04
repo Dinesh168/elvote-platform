@@ -8,6 +8,7 @@ import { QueryState } from '@/features/common/QueryState';
 import { useVoters } from '@/features/data';
 import { surnames } from '@/features/voters/surnames';
 import { usePrefs } from '@/stores/prefs';
+import { searchAll } from '@/lib/search';
 
 const fmt = (n: number) => n.toLocaleString('en-IN');
 
@@ -19,8 +20,7 @@ export default function Surnames() {
   const [search, setSearch] = useState('');
   const rows = useMemo(() => {
     const all = q.data ? surnames(q.data, booth) : [];
-    const s = search.trim().toLowerCase();
-    return s ? all.filter((r) => r.surname.toLowerCase().includes(s)) : all;
+    return searchAll(all, search, (r) => [r.surname]); // spec phones-meetings-search A8
   }, [q.data, booth, search]);
 
   return (

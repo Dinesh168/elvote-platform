@@ -124,7 +124,7 @@ describe('error messages (TC-AA-U2)', () => {
     ['auth/too-many-requests', 'auth.tooMany'],
     ['auth/network-request-failed', 'auth.noInternet'],
     ['auth/account-exists-with-different-credential', 'auth.otherMethod'],
-    ['x/other', 'auth.signInFailed'],
+    ['x/other', 'auth.signInFailed (x/other)'],
   ])('%s → %s', (c, k) => expect(authMessage(Object.assign(new Error(''), { code: c }), t)).toBe(k));
   it('cancel is not an error', () => {
     expect(isCancelled({ code: 'auth/popup-closed-by-user' })).toBe(true);

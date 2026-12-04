@@ -11,6 +11,8 @@ import { AppState } from 'react-native';
 import { create } from 'zustand';
 import { api } from '@/api/client';
 import { useOutbox, type OpResult, type Write } from '@/stores/outbox';
+import { useIssueOutbox } from '@/features/issues/outbox';
+import { issuesApi } from '@/api/issuesApi';
 import { activeMembership, useSession } from '@/stores/session';
 
 export type SyncMode = 'live' | 'offline' | 'scheduled';
@@ -56,11 +58,21 @@ async function run(): Promise<number> {
     const r = await api.syncBatch(mid, toOps(writes), unsentAfter);
     return r.results;
   }, [...mids, null]);
+  // spec issues O3: queued booth issues go on the same triggers.
+  const k = await useIssueOutbox.getState().drain({ create: (mid, issue) => issuesApi.create(mid, issue) });
+  if (k > 0) onIssuesSynced?.();
   if (n > 0) onSynced?.();
   return n;
 }
 
 let onSynced: (() => void) | null = null;
+let onIssuesSynced: (() => void) | null = null;
+/** Called after queued issues were confirmed (issue lists refresh). */
+export function setOnIssuesSynced(fn: () => void) {
+  onIssuesSynced = fn;
+}
+/** Changes or issues still waiting on this device. */
+const waiting = () => useOutbox.getState().items.length + useIssueOutbox.getState().items.length;
 /** Called after changes were confirmed (data layer refreshes the volunteer's lists). */
 export function setOnSynced(fn: () => void) {
   onSynced = fn;
@@ -70,7 +82,7 @@ export function setOnSynced(fn: () => void) {
 export function requestSync(reason: SyncReason): Promise<number> {
   const cfg = currentSync();
   const last = useOutbox.getState().lastSyncedAt ?? useSyncState.getState().lastTryAt;
-  if (!useOutbox.getState().items.length && reason !== 'manual') return Promise.resolve(0);
+  if (!waiting() && reason !== 'manual') return Promise.resolve(0);
   if (!shouldSync(cfg, reason, reason === 'timer' ? useSyncState.getState().lastTryAt : last)) return Promise.resolve(0);
   return run();
 }
@@ -94,7 +106,7 @@ export function useSyncEngine() {
       // Live: the phone may say "online" while the server is unreachable (weak signal, Wi-Fi login page).
       // Retry waiting changes every 30 s so they never sit until the next change.
       const last = useSyncState.getState().lastTryAt;
-      if (mode === 'live' && useOutbox.getState().items.length && (!last || Date.now() - Date.parse(last) >= LIVE_RETRY_MS)) void requestSync('timer');
+      if (mode === 'live' && waiting() && (!last || Date.now() - Date.parse(last) >= LIVE_RETRY_MS)) void requestSync('timer');
     }, 15_000);
     void requestSync('foreground');
     return () => {

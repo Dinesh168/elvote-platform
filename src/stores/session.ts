@@ -51,7 +51,7 @@ export interface MembershipInfo {
 
 export type Ability = 'mark' | 'phones' | 'addPhone' | 'poll';
 
-export type FeatureKey = 'map' | 'poll' | 'zones' | 'tasks' | 'slip' | 'surnames' | 'help' | 'boothGps' | 'voice' | 'reports' | 'trend' | 'addPhone' | 'residence' | 'tips';
+export type FeatureKey = 'map' | 'poll' | 'zones' | 'tasks' | 'slip' | 'surnames' | 'help' | 'boothGps' | 'voice' | 'reports' | 'trend' | 'addPhone' | 'residence' | 'tips' | 'issues';
 export interface CustomerLook {
   appName: string | null; logoUrl: string | null; bannerUrl?: string | null; colour: string | null;
   candidateName: string | null; candidatePhotoUrl: string | null; ballotNo: number | null; slogan: string | null;

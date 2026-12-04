@@ -3,6 +3,7 @@
  * place page, the ranked booth list, and the admin voter list / house page of one booth. Each page reads its place
  * from its own route params.
  */
+import { useBoothText, useRegionalData } from '@/features/data';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -17,9 +18,10 @@ import { goBack } from '@/features/shell/navHistory';
 import { TeamBar } from '@/features/shell/TeamBar';
 import { SyncBadge } from '@/features/sync/SyncBadge';
 import { useActiveMembership } from '@/stores/session';
-import { leadOf, matchBooth, metricOf, METRICS, sortBooths, type BoothFilters, type BoothSort } from '../logic';
-import { Legend, PlaceView } from './PlaceView';
-import { groupsOf, scopeFromParams, scopeName, scopeParams, useAdminRoutes, useAllBoothStats, useBoothStats, type GroupView, type Scope, type ScopeParams } from './scope';
+import { BAND_OF_METRIC, leadOf, matchBooth, metricOf, METRICS, sortBooths, type BoothFilters, type BoothSort } from '../logic';
+import { Legend, PlaceView, useMetricGo } from './PlaceView';
+import { GROUP_VIEWS, groupKey, groupsOf, scopeFromParams, scopeName, scopeParams, useAdminRoutes, useAllBoothStats, useBoothStats, type GroupView, type Scope, type ScopeParams } from './scope';
+import { searchAll } from '@/lib/search';
 
 const fmt = (n: number) => Math.round(n).toLocaleString('en-IN');
 
@@ -32,18 +34,21 @@ export function AdminPath({ title }: { title: string }) {
 }
 
 export function AdminDashboard() {
+  const { boothText } = useBoothText();
   const { t } = useTranslation();
   const m = useActiveMembership();
   const all = useAllBoothStats().data?.booths ?? [];
+  const regional = useRegionalData(); // spec block-ac50-meta K2
   // spec admin-fixes-r1 A9: zones (made by the admin) and areas (from the super-admin's booth data) are separate; the
   // Zone | Area switch shows when the team may view by both or the booth data has areas, and picks the one dropdown.
-  const allowed = (m?.views ?? ['zone']).filter((v): v is GroupView => v === 'zone' || v === 'area');
-  const views: GroupView[] = all.some((b) => b.area) && !allowed.includes('area') ? [...allowed, 'area'] : allowed;
+  // spec block-ac50-meta K2: Zone · Block · Area — Block / Area show when the booth data has them.
+  const allowed: string[] = (m?.views ?? ['zone']).map((v) => (v === 'village' ? 'area' : v)); // spec trend-meetings-places P1
+  const views: GroupView[] = GROUP_VIEWS.filter((v) => allowed.includes(v) || (v === 'block' && all.some((b) => b.block)) || (v === 'area' && all.some((b) => b.area)));
   const [scope, setScope] = useState<Scope>({ view: views[0] ?? 'zone' });
-  const groups = groupsOf(all, scope.view);
+  const groups = groupsOf(all, scope.view, regional);
   const [sheet, setSheet] = useState<'grp' | 'booth' | null>(null);
   const [bq, setBq] = useState('');
-  const boothsIn = all.filter((b) => !scope.key || (scope.view === 'zone' ? b.zoneId === scope.key : b.area === scope.key));
+  const boothsIn = all.filter((b) => !scope.key || groupKey(b, scope.view) === scope.key);
   const gName = scope.key ? groups.find((g) => g.key === scope.key)?.name ?? scope.key : t('easy.all');
   return (
     <Screen header={<TeamBar trailing={<SyncBadge />} say={t('easy.say.dash')} />} trailing={<SyncBadge />}>
@@ -79,8 +84,8 @@ export function AdminDashboard() {
       <Sheet visible={sheet === 'booth'} title={t('easy.pickBooth')} onClose={() => setSheet(null)}>
         <View style={{ paddingVertical: spacing.sm }}><SearchBox value={bq} onChange={setBq} placeholder={t('easy.searchBooth')} /></View>
         <ChoiceRow title={t('easy.all')} selected={!scope.booth} onPress={() => { setScope({ ...scope, booth: undefined }); setSheet(null); }} />
-        {boothsIn.filter((b) => !bq.trim() || String(b.no).startsWith(bq.trim()) || b.name.toLowerCase().includes(bq.trim().toLowerCase())).map((b) => (
-          <ChoiceRow key={b.no} title={t('easy.boothNo', { no: b.no })} subtitle={b.name} selected={scope.booth === b.no} onPress={() => { setScope({ ...scope, booth: b.no }); setSheet(null); }} />
+        {searchAll(boothsIn, bq, (b) => [b.name], (b) => [b.no]).map((b) => (
+          <ChoiceRow key={b.no} title={t('easy.boothNo', { no: b.no })} subtitle={boothText(b.no, b.name)} selected={scope.booth === b.no} onPress={() => { setScope({ ...scope, booth: b.no }); setSheet(null); }} />
         ))}
       </Sheet>
     </Screen>
@@ -92,9 +97,10 @@ export function AdminPlace() {
   const p = useLocalSearchParams<ScopeParams>();
   const scope = scopeFromParams(p);
   const all = useAllBoothStats().data?.booths ?? [];
+  const regional = useRegionalData(); // spec block-ac50-meta K2
   return (
     <Screen>
-      <AdminPath title={scopeName(t, scope, all)} />
+      <AdminPath title={scopeName(t, scope, all, regional)} />
       <PlaceView scope={scope} />
     </Screen>
   );
@@ -102,18 +108,21 @@ export function AdminPlace() {
 
 /** A3: booths ranked by one number, with search, filter (who leads, % met, nobody out today) and sort. */
 export function AdminBooths() {
+  const { boothText } = useBoothText();
   const { t } = useTranslation();
   const routes = useAdminRoutes();
   const p = useLocalSearchParams<ScopeParams & { metric?: string; sort?: string }>();
   const scope = scopeFromParams(p);
   const metric = metricOf(p.metric ?? 'total') ?? METRICS[5];
+  const go = useMetricGo(scope);
   const q = useBoothStats(scope);
   const all = useAllBoothStats().data?.booths ?? [];
+  const regional = useRegionalData(); // spec block-ac50-meta K2
   const [qq, setQq] = useState('');
   const [sort, setSort] = useState<BoothSort>((p.sort as BoothSort) || 'high');
   const [f, setF] = useState<BoothFilters>({});
   const [sheet, setSheet] = useState<'filter' | 'sort' | null>(null);
-  const rows = useMemo(() => sortBooths((q.data?.booths ?? []).filter((b) => matchBooth(b, f) && (!qq.trim() || String(b.no).startsWith(qq.trim()) || b.name.toLowerCase().includes(qq.trim().toLowerCase()))), metric, sort), [q.data, f, qq, metric, sort]);
+  const rows = useMemo(() => sortBooths(searchAll((q.data?.booths ?? []).filter((b) => matchBooth(b, f)), qq, (b) => [b.name, b.area, b.block], (b) => [b.no]), metric, sort), [q.data, f, qq, metric, sort]);
   const base = q.data?.booths ?? [];
   const cnt = (x: BoothFilters) => base.filter((b) => matchBooth(b, x)).length;
   const tog = <K extends keyof BoothFilters>(k: K, v: BoothFilters[K]) => setF((cur) => (cur[k] === v ? { ...cur, [k]: undefined } : { ...cur, [k]: v }));
@@ -134,7 +143,7 @@ export function AdminBooths() {
       <AdminPath title={title} />
       <View style={s.listHead}>
         <AppText variant="title2">{title}</AppText>
-        <AppText variant="callout" color={colors.textSecondary}>{scopeName(t, scope, all)}</AppText>
+        <AppText variant="callout" color={colors.textSecondary}>{scopeName(t, scope, all, regional)}</AppText>
       </View>
       <View style={{ gap: 10 }}>
         <SearchBox value={qq} onChange={setQq} placeholder={t('easy.searchBooth')} />
@@ -149,12 +158,12 @@ export function AdminBooths() {
         const pc = (n: number) => (b.total ? (n / b.total) * 100 : 0);
         return (
           <Pressable key={b.no} accessibilityRole="button" accessibilityLabel={`${t('easy.boothNo', { no: b.no })}: ${fmt(v)}`}
-            onPress={() => router.push({ pathname: routes.place as never, params: { ...scopeParams({ ...scope, booth: b.no }), from: title } })} style={({ pressed }) => [s.booth, { borderColor: group[l].strong }, pressed && { opacity: 0.8 }]}>
+            onPress={() => (BAND_OF_METRIC[metric.key] ? go(metric, b.no) : router.push({ pathname: routes.place as never, params: { ...scopeParams({ ...scope, booth: b.no }), from: title } }))} style={({ pressed }) => [s.booth, { borderColor: group[l].strong }, pressed && { opacity: 0.8 }]}>
             <View style={s.boothTop}>
               <View style={[s.boothNo, { backgroundColor: group[l].strong }]}><AppText variant="caption" color={colors.textOnAccent}>{t('easy.booth')}</AppText><AppText variant="headline" color={colors.textOnAccent}>{b.no}</AppText></View>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <AppText variant="headline" numberOfLines={1}>{b.name}</AppText>
-                <AppText variant="footnote" color={colors.textSecondary}>{`${[b.zone, b.area].filter(Boolean).join(' · ')} · ${t(`easy.lead.${l}`)}`}</AppText>
+                <AppText variant="headline" numberOfLines={1}>{boothText(b.no, b.name)}</AppText>
+                <AppText variant="footnote" color={colors.textSecondary}>{`${[b.zone, (regional && b.blockLocal) || b.block, (regional && b.areaLocal) || b.area].filter(Boolean).join(' · ')} · ${t(`easy.lead.${l}`)}`}</AppText>
               </View>
               <View style={{ alignItems: 'flex-end' }}>
                 <AppText variant="title2" tabular color={metric.tone && metric.tone !== 'grey' ? group[metric.tone].text : colors.text}>{metric.kind === 'pct' ? `${v}%` : fmt(v)}</AppText>

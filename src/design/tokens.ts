@@ -176,3 +176,22 @@ export const web = {
 export const touch ={ min: 44, primary: 50, group: 56, row: 52 } as const;
 
 export const motion = { press: 120, enter: 220 } as const;
+
+/**
+ * spec booth-issues-events-colours A7/A8: real party colours (Wikipedia, 2026-12-03; owner 2026-12-03 Set A: INC green, SAD maroon so Punjab parties differ),
+ * grey for a party with no colour, and the ink used on top of a party swatch.
+ */
+export const partyPalette = {
+  real: [
+    { code: 'BJP', colour: '#FF9933' }, { code: 'INC', colour: '#138808' }, { code: 'AAP', colour: '#0072B0' },
+    { code: 'SAD', colour: '#8B1A1A' }, { code: 'SP', colour: '#FF2222' }, { code: 'BSP', colour: '#22409A' },
+  ],
+  none: '#8E8E93',
+  inkDark: '#111111',
+  inkLight: '#FFFFFF',
+} as const;
+
+/** spec booth-issues-events-colours A6: one colour per event type (dots, icon squares); the type word is always shown too. */
+export const eventKindColour = {
+  personal: '#7C3AED', outreach: '#0E7490', rally: '#C2410C', door_to_door: '#15803D', other: '#475569',
+} as const;

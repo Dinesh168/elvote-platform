@@ -1,36 +1,51 @@
+import { useBoothText } from '@/features/data';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { FlatList, StyleSheet, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { adminApi } from '@/api/adminApi';
-import { AppText, Icon, LargeTitle, Screen, SegmentedControl } from '@/design/components';
+import { AppText, Icon, LargeTitle, Screen, SegmentedControl, Select } from '@/design/components';
+import { surnameScope, type SurnameScope } from '@/features/easy/logic';
 import { themed } from '@/design/theme';
 import { chart, colors, fonts, hairline, radius, spacing } from '@/design/tokens';
 import { QueryState } from '@/features/common/QueryState';
 import { useActiveMembership } from '@/stores/session';
+import { searchAll } from '@/lib/search';
 
 const fmt = (n: number) => n.toLocaleString('en-IN');
 const pct = (n: number, of: number) => (of ? Math.round((n / of) * 100) : 0);
 
 /**
  * Admin → Dashboard → Surnames (spec usability-r2 A2): every surname in the assembly with its voter count, % met and
- * % our; search, zone filter, sort by most voters or A–Z. Counts only (no voter details).
+ * % our; search, Show whole assembly / a zone / a booth (spec voter-surname-epic A1), sort by most voters or A–Z. Counts only (no voter details).
  */
 export default function AdminSurnames() {
+  const { boothLabel } = useBoothText();
   const { t } = useTranslation();
   const m = useActiveMembership();
   const mid = m?.id ?? '';
+  // spec voter-surname-epic A1: Show = Whole assembly (default) | Zone | Booth, then pick which one beside it.
+  const [scope, setScope] = useState<SurnameScope>('assembly');
   const [zone, setZone] = useState<string | undefined>();
+  const [booth, setBooth] = useState<number | undefined>();
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<'count' | 'az'>('count');
   const zonesQ = useQuery({ queryKey: ['zones', mid], queryFn: () => adminApi.zones(mid), enabled: !!mid });
-  const dataQ = useQuery({ queryKey: ['surnames', mid, zone ?? ''], queryFn: () => adminApi.surnames(mid, { zone }), enabled: !!mid });
+  const zones = zonesQ.data?.zones ?? [];
+  const booths = zonesQ.data?.allBooths ?? [];
+  const pickedZone = zone ?? zones[0]?.id;
+  const pickedBooth = booth ?? booths[0]?.no;
+  const filter = surnameScope(scope, pickedZone, pickedBooth);
+  const dataQ = useQuery({ queryKey: ['surnames', mid, filter.zone ?? '', filter.booth ?? 0], queryFn: () => adminApi.surnames(mid, filter), enabled: !!mid });
   const rows = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    const list = (dataQ.data?.surnames ?? []).filter((r) => !s || r.surname.toLowerCase().includes(s));
+    const list = searchAll(dataQ.data?.surnames ?? [], q, (r) => [r.surname]); // spec phones-meetings-search A8
     return sort === 'az' ? [...list].sort((a, b) => a.surname.localeCompare(b.surname)) : list;
   }, [dataQ.data, q, sort]);
-  const zones = zonesQ.data?.zones ?? [];
+  const scopeOpts: { value: SurnameScope; label: string }[] = [
+    { value: 'assembly', label: t('asur.assembly') },
+    ...(zones.length ? [{ value: 'zone' as const, label: t('asur.zone') }] : []),
+    ...(booths.length ? [{ value: 'booth' as const, label: t('asur.booth') }] : []),
+  ];
 
   return (
     <Screen width="medium" back={t('admin.tabs.dashboard')} scroll={false}>
@@ -40,18 +55,21 @@ export default function AdminSurnames() {
           <Icon name="search" size={18} color={colors.textSecondary} />
           <TextInput value={q} onChangeText={setQ} placeholder={t('asur.search')} placeholderTextColor={colors.textTertiary} style={s.input} accessibilityLabel={t('asur.search')} autoCorrect={false} />
         </View>
-        {zones.length ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
-            {[{ id: undefined, name: t('admin.allZones') }, ...zones.map((z) => ({ id: z.id as string | undefined, name: z.name }))].map((z) => {
-              const on = zone === z.id;
-              return (
-                <Pressable key={z.id ?? 'all'} accessibilityRole="radio" accessibilityState={{ selected: on, checked: on }} aria-checked={on} onPress={() => setZone(z.id)} style={[s.chip, on && s.chipOn]}>
-                  <AppText variant="callout" weight="semibold" color={on ? colors.textOnAccent : colors.text}>{z.name}</AppText>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        ) : null}
+        <View style={s.pickers}>
+          <View style={s.flex}>
+            <Select<SurnameScope> label={t('asur.show')} value={scope} options={scopeOpts} onChange={setScope} />
+          </View>
+          {scope === 'zone' && pickedZone ? (
+            <View style={s.flex}>
+              <Select<string> label={t('asur.zone')} value={pickedZone} options={zones.map((z) => ({ value: z.id, label: z.name }))} onChange={setZone} />
+            </View>
+          ) : scope === 'booth' && pickedBooth ? (
+            <View style={s.flex}>
+              <Select<string> label={t('asur.booth')} value={String(pickedBooth)} searchable={booths.length > 12}
+                options={booths.map((b) => ({ value: String(b.no), label: boothLabel(b.no, b.name) }))} onChange={(x) => setBooth(Number(x))} />
+            </View>
+          ) : null}
+        </View>
         <SegmentedControl options={[{ value: 'count', label: t('asur.most') }, { value: 'az', label: t('asur.az') }]} value={sort} onChange={setSort} />
       </View>
       {!dataQ.data ? (
@@ -92,9 +110,7 @@ const s = themed(() => StyleSheet.create({
   controls: { paddingHorizontal: spacing.lg, gap: spacing.sm, paddingBottom: spacing.sm },
   search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, height: 40, paddingHorizontal: spacing.md, borderRadius: radius.md, backgroundColor: colors.fill },
   input: { flex: 1, fontFamily: fonts.regular, fontSize: 17, color: colors.text, height: 40 },
-  chips: { gap: spacing.sm },
-  chip: { minHeight: 36, paddingHorizontal: spacing.md, borderRadius: radius.full, justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.separator },
-  chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  pickers: { flexDirection: 'row', gap: spacing.sm },
   list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxxl },
   row: { backgroundColor: colors.surface, paddingHorizontal: spacing.lg, paddingVertical: 10, gap: 6, borderBottomWidth: hairline, borderBottomColor: colors.separator },
   first: { borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
