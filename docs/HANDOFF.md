@@ -239,3 +239,6 @@ tsc / eslint / jest / vitest → deploy demo → `eas update` + new APK only if 
 ## 2026-12-04: map "Who won" removed (RELEASED 10:23 UTC, NOT committed)
 - Spec docs/specs/map-no-winner.md; src/features/map/modes.ts (+ test), src/app/admin/map.tsx. App only.
 - OTA d48ae5e7-380f-42c1-89d6-c0a7dc80462d; website swapped (backup /root/backups/web-elvote-v2-prod-20261204-1023.tgz).
+
+## 2026-12-04 10:40 UTC: committed and pushed
+- All work above ("NOT committed" entries from 2026-11-27 on) is in commit a29a84c on branch `feature/dec-releases`, pushed to `platform` (Dinesh168/elvote-platform). No PR opened; `main` not changed.
