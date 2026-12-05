@@ -1,4 +1,4 @@
-# December 6 fixes and additions  (REQ I1–I11) · status: in progress
+# December 6 fixes and additions  (REQ I1–I11) · status: built
 
 Owner request 2026-12-06 (11 items), checked first, then confirmed. Built one by one in the order
 I6 → I11 → I8 → I1 → I5 → I3 → I2 → I9 → I4 → I10 → I7; each is tested and deployed on its own.
@@ -19,13 +19,25 @@ Nothing outside these items changes.
 - Acceptance: for every task kind (women, first_time, young, senior, target, our, migrated) the task's targeted
   count over the whole assembly equals the matching dashboard total (female, firstTime, young, senior, target, our, moved).
 
-## I11 Volunteer count · planned
-## I8 Back goes to the dashboard · planned
-## I1 Task status by zone / block / area / booth · planned
-## I5 Reports into the side menu · planned
-## I3 Admin search by mobile · planned
-## I2 Volunteer search (view only) · planned
-## I9 Phones collected · planned
-## I4 Directions to the booth · planned
-## I10 Percentage with the exact number · planned
-## I7 Polling day end-to-end check · planned
+## I11 Volunteer count · built
+- Found: the dashboard Volunteers tile added volunteers per booth (AC 50 INC: 6 people shown as 19; AC 361 BJP: 30 as 284); Team's Approved tab had no count.
+- Change: booth-stats returns each booth's volunteer ids (`volIds`); the app counts each person once. Team shows Approved (N) and "N volunteers" under the title.
+## I8 Back goes to the dashboard · built
+- Found: Tasks, Team, Map and Settings had no Back (bottom-bar pages), so leaving them went to the Dashboard; six pages (Surname, Needs you today, Notifications, Message, Switched off, website crumb) bypassed the history Back.
+- Change: those use the history Back (`goBackOr`); the four pages show Back when opened from another page (not from the bottom bar).
+## I1 Task status by zone / block / area / booth · built
+- Change: the task list returns progress per booth (`byBooth` with zone, block, area); the task sheet narrows from the task's level (whole assembly / zones → zone → block → area → booth; blocks → block → …; areas → area → booth; booths → booth), skipping a level the assembly has no names for.
+## I5 Reports into the side menu · built
+- Reports left the admin bottom bar; it is in the side menu (Win & analyse) and the website menu, following the Reports switch.
+## I3 Admin search by mobile · built
+- Search voter has EPIC · Name · Mobile for admins. 10 digits (+91, spaces ignored); matches the team-added number, or the roll number when the team has none. Volunteers cannot search by mobile (403). Known gap: no index on mobile; fine for an occasional admin search.
+## I2 Volunteer search (view only) · built
+- Volunteers have Search voter in the side menu: whole assembly by EPIC or name. Every result is view only (no tap); voters outside their booths show no group, help, residence, vote or phone. Follows the Search switch.
+## I9 Phones collected · built
+- A voter whose number was collected by the team (not the roll number) carries `phoneAdded`. Admin dashboard Phones group has a "Phones collected" tile (booth list → voters, counted live per booth); volunteer Home Phones group has the same tile for their booths.
+## I4 Directions to the booth · built
+- "Directions to booth" on volunteer Home (under the booth bar) and on Polling day: one booth → Google Maps directions; several → pick a booth; booths with no location are shown and cannot be picked.
+## I10 Percentage with the exact number · built
+- Added the count next to every % that showed alone: super-admin Overview (contacted/voters), admin poll booth rows (voted/total), the Met % tile and Complete-data cells (met), the report donut (met), Trend (votes with each share, vote change with the swing, votes per zone/booth row, party bars), Last election on the map (votes per party). Places that already showed both were left as they were.
+## I7 Polling day end-to-end check · built
+- Validated on the local server (see test cases TC-I7-1): election window and clash rule, booth locations, attendance (location off / at booth / poor reading ignored / away after two readings a minute apart / returned), admin and super-admin live page, alerts and seen, mark voted / undo and turnout totals, find by EPIC / booth + S.No / name, window closed. Production (read-only): next elections PB 14 Feb 2027, UP 1 Mar 2027; UP AC 361 has 103 of 394 booths without a location.
