@@ -2490,5 +2490,11 @@
   "fs": {
     "offTitle": "Switched off",
     "offText": "This is switched off for your team. Ask your provider if you need it."
+  },
+  "tdrill": {
+    "zone": "Zones",
+    "block": "Blocks",
+    "area": "Areas",
+    "booth": "Booths"
   }
 }

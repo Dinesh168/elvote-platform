@@ -51,3 +51,28 @@ describe('I11 volunteers counted once', () => {
     expect(people).toBeLessThanOrEqual(links);
   });
 });
+
+/** TC-I1-1: task progress per booth (with zone, block, area) adds up to the task total; a zone task lists only its booths. */
+describe('I1 task progress down to booths', () => {
+  it('TC-I1-1 byBooth with zone / block / area; sums match; zone task only has that zone', async () => {
+    const all = await adm.post(`/v1/m/${mid}/drives`, { kind: 'other', customName: 'I1 all', startsOn: '2031-11-01', endsOn: '2031-11-02', scope: 'all' });
+    expect(all.statusCode).toBeLessThan(300);
+    made.push(all.json().id);
+    const list = (await adm.get(`/v1/m/${mid}/drives`)).json();
+    const d = list.find((x: { id: string }) => x.id === all.json().id);
+    expect(Array.isArray(d.byBooth)).toBe(true);
+    expect(d.byBooth.length).toBeGreaterThan(1);
+    expect(d.byBooth[0]).toEqual(expect.objectContaining({ no: expect.any(Number), name: expect.any(String), zone: expect.any(String), targeted: expect.any(Number), completed: expect.any(Number) }));
+    expect('block' in d.byBooth[0] && 'area' in d.byBooth[0]).toBe(true);
+    expect(d.byBooth.reduce((a: number, b: { targeted: number }) => a + b.targeted, 0)).toBe(d.targeted);
+    expect(d.byZone.reduce((a: number, z: { targeted: number }) => a + z.targeted, 0)).toBe(d.targeted);
+    const zoned = d.byBooth.find((b: { zoneId: string | null }) => b.zoneId);
+    if (zoned) {
+      const z = await adm.post(`/v1/m/${mid}/drives`, { kind: 'other', customName: 'I1 zone', startsOn: '2031-11-03', endsOn: '2031-11-04', scope: 'zones', zoneIds: [zoned.zoneId] });
+      expect(z.statusCode).toBeLessThan(300);
+      made.push(z.json().id);
+      const dz = (await adm.get(`/v1/m/${mid}/drives`)).json().find((x: { id: string }) => x.id === z.json().id);
+      expect(new Set(dz.byBooth.map((b: { zone: string }) => b.zone))).toEqual(new Set([zoned.zone]));
+    }
+  });
+});

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { adminApi, type Drive } from '@/api/adminApi';
-import { AppText, BarList, Button, ChoiceRow, Field, Group, LargeTitle, ProgressBar, Row, Screen, Select, Sheet } from '@/design/components';
+import { AppText, Button, ChoiceRow, Field, Group, LargeTitle, ProgressBar, Row, Screen, Select, Sheet } from '@/design/components';
 import { MultiSelect } from '@/design/components/MultiSelect';
 import { placeKinds, placeOptions, type PlaceKind } from '@/features/trend/places';
 import { leftOutBooths, scopeLine } from '@/features/tasks/drivePlaces';
@@ -17,6 +17,7 @@ import { useActiveMembership } from '@/stores/session';
 import { TeamBar } from '@/features/shell/TeamBar';
 import { SyncBadge } from '@/features/sync/SyncBadge';
 import { ArrivedBack } from '@/features/shell/ArrivedBack';
+import { TaskDrill } from '@/features/tasks/TaskDrill';
 
 const KINDS = ['women', 'first_time', 'young', 'senior', 'target', 'our', 'migrated', 'other'] as const;
 const fmt = (n: number) => n.toLocaleString('en-IN');
@@ -62,7 +63,7 @@ export default function Tasks() {
 
       {open ? (
         <Sheet visible title={name(open)} onClose={() => setOpen(null)}>
-          <BarList a11yLabel={name(open)} max={100} items={open.byZone.map((z) => ({ key: z.zone, label: z.zone, value: z.pct, display: `${z.pct}%`, sub: `${fmt(z.completed)}/${fmt(z.targeted)}` }))} />
+          <TaskDrill drive={open} />
           <Row title={t('admin.deleteDrive')} titleColor={colors.danger} last onPress={() => void adminApi.deleteDrive(mid, open.id).then(() => { setOpen(null); void qc.invalidateQueries({ queryKey: ['drives', mid] }); })} />
         </Sheet>
       ) : null}

@@ -522,13 +522,14 @@ export async function adminRoutes(app: FastifyInstance) {
   // ---------- Drives ----------
   app.get('/v1/m/:mid/drives', async (req) => {
     const { m, pool } = await admin(req, 'tasks');
+    const ac = await areaCols(pool, m.acNo); // spec dec06-fixes I1
     return inParty(pool, m.partyId, async (c) => {
       const d = await c.query<{ id: string; kind: string; custom_name: string | null; segment: Segment; starts_on: string; ends_on: string; scope: string; scope_kind: string | null; scope_names: string[] }>(
         `SELECT id, kind, custom_name, segment, to_char(starts_on, 'YYYY-MM-DD') AS starts_on, to_char(ends_on, 'YYYY-MM-DD') AS ends_on, scope, scope_kind, scope_names
            FROM drives WHERE party_id = $1 AND ac_no = $2 AND deleted_at IS NULL ORDER BY starts_on DESC`, [m.partyId, m.acNo]);
       const out = [];
       // spec drive-places D2: what the task was set for (older tasks: their scope only).
-      for (const x of d.rows) out.push({ ...(await driveProgress(c, m, x)), scopeKind: x.scope_kind ?? (x.scope === 'all' ? 'all' : x.scope), scopeNames: x.scope_names ?? [] });
+      for (const x of d.rows) out.push({ ...(await driveProgress(c, m, ac.en, x)), scopeKind: x.scope_kind ?? (x.scope === 'all' ? 'all' : x.scope), scopeNames: x.scope_names ?? [] });
       return out;
     });
   });
@@ -755,22 +756,32 @@ async function coveredBooths(c: pg.PoolClient, m: Membership, kind: string, cust
 }
 
 /** Drive progress: targeted = segment voters in scope; completed = of those, contacted within the drive dates. */
-async function driveProgress(c: pg.PoolClient, m: Membership, d: { id: string; kind: string; custom_name: string | null; segment: Segment; starts_on: string; ends_on: string; scope: string }) {
+async function driveProgress(c: pg.PoolClient, m: Membership, areaCol: AreaCols['en'], d: { id: string; kind: string; custom_name: string | null; segment: Segment; starts_on: string; ends_on: string; scope: string }) {
   const params: unknown[] = [m.partyId, m.acNo, d.id, d.starts_on, d.ends_on];
   const seg = segmentSql(d.segment ?? {}, params);
-  const r = await c.query<{ zone: string | null; targeted: number; completed: number }>(
+  // spec dec06-fixes I1: per booth (with zone, block, area) so the admin can narrow from the task's level down to booths.
+  const rb = await c.query<{ part_no: number; name: string; zone_id: string | null; zone: string | null; znum: number | null; block: string | null; area: string | null; targeted: number; completed: number }>(
     `WITH scope AS (
        SELECT b.id FROM booths b WHERE b.ac_no = $2 AND (
          NOT EXISTS (SELECT 1 FROM drive_scope s WHERE s.drive_id = $3)
          OR b.id IN (SELECT s.booth_id FROM drive_scope s WHERE s.drive_id = $3 AND s.booth_id IS NOT NULL)
          OR b.id IN (SELECT zb.booth_id FROM drive_scope s JOIN zone_booths zb ON zb.zone_id = s.zone_id WHERE s.drive_id = $3)))
-     SELECT z.name AS zone, count(*)::int AS targeted,
+     SELECT b.part_no, b.name, z.id AS zone_id, z.name AS zone, z.number AS znum, nullif(trim(b.block), '') AS block, nullif(trim(b.${areaCol}), '') AS area, count(*)::int AS targeted,
             count(*) FILTER (WHERE c.last_contacted_at >= $4::date AND c.last_contacted_at < $5::date + 1)::int AS completed
        FROM voters v
        LEFT JOIN voter_contacts c ON c.party_id = $1 AND c.ac_no = v.ac_no AND c.voter_id = v.id
+       JOIN booths b ON b.id = v.booth_id
        LEFT JOIN zone_booths zb ON zb.party_id = $1 AND zb.booth_id = v.booth_id LEFT JOIN zones z ON z.id = zb.zone_id
       WHERE v.ac_no = $2 AND v.status IN ('active','added') AND v.booth_id IN (SELECT id FROM scope)${seg}
-      GROUP BY z.name, z.number ORDER BY z.number NULLS LAST`, params);
+      GROUP BY b.part_no, b.name, z.id, z.name, z.number, b.block, b.${areaCol} ORDER BY b.part_no`, params);
+  // by zone, from the booths (zone number order, booths with no zone last)
+  const zMap = new Map<string, { zone: string | null; znum: number | null; targeted: number; completed: number }>();
+  for (const x of rb.rows) {
+    const k = x.zone ?? '';
+    const z = zMap.get(k) ?? { zone: x.zone, znum: x.znum, targeted: 0, completed: 0 };
+    z.targeted += x.targeted; z.completed += x.completed; zMap.set(k, z);
+  }
+  const r = { rows: [...zMap.values()].sort((a, b) => (a.znum ?? 1e9) - (b.znum ?? 1e9)) };
   const targeted = r.rows.reduce((a, x) => a + x.targeted, 0);
   const completed = r.rows.reduce((a, x) => a + x.completed, 0);
   const today = istToday(); // spec web-house-task-ist Z1
@@ -779,6 +790,7 @@ async function driveProgress(c: pg.PoolClient, m: Membership, d: { id: string; k
   return {
     id: d.id, kind: d.kind, name: d.kind === 'other' ? d.custom_name : DRIVE_NAMES[d.kind], segment: d.segment, startsOn: d.starts_on, endsOn: d.ends_on, scope: d.scope,
     status, daysLeft, targeted, completed, pct: targeted ? Math.round((completed / targeted) * 1000) / 10 : 0,
+    byBooth: rb.rows.map((x) => ({ no: x.part_no, name: x.name, zoneId: x.zone_id, zone: x.zone ?? 'Unassigned', block: x.block, area: x.area, targeted: x.targeted, completed: x.completed })),
     byZone: r.rows.map((x) => ({ zone: x.zone ?? 'Unassigned', targeted: x.targeted, completed: x.completed, pct: x.targeted ? Math.round((x.completed / x.targeted) * 1000) / 10 : 0 })),
   };
 }

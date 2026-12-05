@@ -57,7 +57,8 @@ export interface VolunteerSummary {
   pollDay: { marked: number; left: number; stillAway: number; locationOff: number } | null;
 }
 export interface TeamMember { membershipId: string; userId: string; name: string; mobile: string; epic: string | null; role: 'admin' | 'volunteer'; status: string; requestedAt: string; rejectReason: string | null; booths: number[]; contactedToday: number; contactedTotal: number; lastSyncAt?: string | null; unsent?: number; paused?: boolean; pausedBy?: 'admin' | 'super_admin' | null }
-export interface Drive { id: string; kind: string; name: string; startsOn: string; endsOn: string; scope: string; scopeKind?: string; scopeNames?: string[]; status: 'not_started' | 'ongoing' | 'completed'; daysLeft: number; targeted: number; completed: number; pct: number; byZone: { zone: string; targeted: number; completed: number; pct: number }[] }
+export interface Drive { id: string; kind: string; name: string; startsOn: string; endsOn: string; scope: string; scopeKind?: string; scopeNames?: string[]; status: 'not_started' | 'ongoing' | 'completed'; daysLeft: number; targeted: number; completed: number; pct: number; byZone: { zone: string; targeted: number; completed: number; pct: number }[];
+  /** spec dec06-fixes I1 */ byBooth?: import('@/features/tasks/drill').BoothProgress[] }
 export interface Poll { total: number; voted: number; pct: number; notVoted: { our: number; target: number; opp: number }; helpPending: number; zones: { name: string; total: number; voted: number; pct: number }[]; booths: { no: number; name: string; total: number; voted: number; pct: number; ourNotVoted: number; helpPending: number }[] }
 export interface MapBooth {
   no: number; name: string; lat: number | null; lng: number | null; total: number; met: number; our: number; target: number; opp: number; strength: string; zone: string | null; pct: number;
