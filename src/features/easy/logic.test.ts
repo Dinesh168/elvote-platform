@@ -109,7 +109,7 @@ describe('admin numbers (A1, A4)', () => {
     const noHouses = matrixRows({ houses: true }, '');
     expect(noHouses.some((r) => r.kind === 'metric' && r.metric.group === 'houses')).toBe(false);
     const phone = matrixRows({}, 'phone', (k) => (k === 'em.m.withMobile' ? 'With phone' : k === 'em.m.withoutMobile' ? 'No phone' : k));
-    expect(phone.filter((r) => r.kind === 'metric').map((r) => r.kind === 'metric' && r.metric.key)).toEqual(['withMobile', 'withoutMobile']);
+    expect(phone.filter((r) => r.kind === 'metric').map((r) => r.kind === 'metric' && r.metric.key)).toEqual(['withMobile', 'withoutMobile', 'phonesAdded']); // + spec dec06-fixes I9
     expect(METRICS.find((m) => m.key === 'withoutMobile')!.value(row(1, {}))).toBe(700);
   });
 

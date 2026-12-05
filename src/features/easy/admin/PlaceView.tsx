@@ -42,7 +42,7 @@ function totalsFromVoters(vs: Voter[], row?: BoothStatRow): StatTotals {
   const voted = vs.filter((v) => v.votedAt);
   const g = (x: string) => voted.filter((v) => v.group === x).length;
   return {
-    booths: 1, total: vs.length, met, our: c.our, target: c.target, opp: c.opp, moved: c.moved, withMobile: c.withPhone, ourMobile: c.ourWithPhone,
+    booths: 1, total: vs.length, met, our: c.our, target: c.target, opp: c.opp, moved: c.moved, withMobile: c.withPhone, phonesAdded: c.phoneAdded, ourMobile: c.ourWithPhone,
     targetMobile: 0, oppMobile: 0, houses: c.houses, housesVisited: c.houses - c.leftHouses, housesWithMobile: 0, ourHouses: c.ourHouses, targetHouses: c.targetHouses,
     oppHouses: c.oppHouses, housesXl: hb.xl, housesL: hb.l, housesM: hb.m, housesS: hb.s,
     houseVotersXl: hv.xl, houseVotersL: hv.l, houseVotersM: hv.m, houseVotersS: hv.s, firstTime: c.a1, young: c.a2, mid: c.a3, senior: c.a4, male: c.men, female: c.women, third: vs.filter((v) => v.gender === 'T').length,

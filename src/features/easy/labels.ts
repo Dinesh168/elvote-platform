@@ -7,7 +7,7 @@ import { activeKeys, type FilterKey, type HouseColour, type VoterFilters, type V
 export function filterWord(t: TFunction, k: FilterKey, v: string): string {
   switch (k) {
     case 'grp': return v === 'none' ? t('groups.none') : t(`groups.${v}`);
-    case 'mobile': return v === 'with' ? t('easy.f.withPhone') : t('easy.f.noPhone');
+    case 'mobile': return v === 'with' ? t('easy.f.withPhone') : v === 'added' ? t('easy.phoneAdded') : t('easy.f.noPhone');
     case 'age': return t(`easy.f.${v}`);
     case 'sex': return t(`easy.f.sex${v}`);
     case 'res': return t(`voters.res.${v}`);

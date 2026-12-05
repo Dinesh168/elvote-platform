@@ -22,7 +22,7 @@ function viewFor(m: Membership) {
   return <V extends { booth: number }>(v: V) => {
     if (m.role === 'admin') return v;
     if (m.booths.includes(v.booth)) return { ...v, readOnly: true };
-    const { group: _g, needsHelp: _h, residence: _r, votedAt: _v, mobile: _m, ...rest } = v as V & Record<string, unknown>;
+    const { group: _g, needsHelp: _h, residence: _r, votedAt: _v, mobile: _m, phoneAdded: _p, ...rest } = v as V & Record<string, unknown>;
     return { ...rest, readOnly: true };
   };
 }

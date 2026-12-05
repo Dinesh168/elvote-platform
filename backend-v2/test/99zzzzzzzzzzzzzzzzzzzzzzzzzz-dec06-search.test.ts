@@ -65,3 +65,16 @@ describe('I2 volunteer search, view only', () => {
     expect(own).toMatchObject({ id: ownVoter.id, readOnly: true });
   });
 });
+
+/** TC-I9-1: phones the team added are marked on the voter and counted per booth (not numbers already in the roll). */
+describe('I9 phones collected', () => {
+  it('TC-I9-1 phoneAdded on the voter; booth-stats phonesAdded counts it', async () => {
+    const vs = (await vol.get(`/v1/m/${vmid}/voters?booth=${myBooths[0]}`)).json().voters;
+    expect(vs.find((x: { id: string }) => x.id === ownVoter.id).phoneAdded).toBe(true);
+    const b = (await adm.get(`/v1/m/${amid}/booth-stats?booth=${myBooths[0]}`)).json().booths[0];
+    expect(b.phonesAdded).toBe(vs.filter((x: { phoneAdded?: boolean }) => x.phoneAdded).length);
+    expect(b.phonesAdded).toBeGreaterThanOrEqual(1);
+    const other = (await vol.get(`/v1/m/${vmid}/search?epic=${ownVoter.epic}`)).json().items[0];
+    expect(other.phoneAdded).toBe(true); // own booth: they see it
+  });
+});

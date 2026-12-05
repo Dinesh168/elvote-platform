@@ -13,7 +13,7 @@ export type Grp = GroupCode | 'none';
 export type AgeBand = 'a1' | 'a2' | 'a3' | 'a4';
 export interface VoterFilters {
   grp?: Grp;
-  mobile?: 'with' | 'without';
+  mobile?: 'with' | 'without' | 'added'; // spec dec06-fixes I9: added = collected by the team
   age?: AgeBand;
   sex?: 'M' | 'F' | 'T';
   res?: Residence;
@@ -34,6 +34,7 @@ export function matchVoter(v: Voter, f: VoterFilters, sizeOf?: Map<string, House
   if (f.grp && (f.grp === 'none' ? !!v.group : v.group !== f.grp)) return false;
   if (f.mobile === 'with' && !v.mobile) return false;
   if (f.mobile === 'without' && v.mobile) return false;
+  if (f.mobile === 'added' && !v.phoneAdded) return false;
   if (f.age && !ageIn(v.age, f.age)) return false;
   if (f.sex && v.gender !== f.sex) return false;
   if (f.res && v.residence !== f.res) return false;
@@ -183,12 +184,12 @@ export function houseSections(houses: House[]): HouseItem[] {
 
 // ---------- Volunteer: shortcut numbers ----------
 export type ShortcutKey =
-  | 'all' | 'our' | 'target' | 'opp' | 'none' | 'withPhone' | 'noPhone' | 'ourWithPhone' | 'targetWithPhone' | 'oppWithPhone' | 'a1' | 'a2' | 'a3' | 'a4' | 'men' | 'women'
+  | 'all' | 'our' | 'target' | 'opp' | 'none' | 'withPhone' | 'noPhone' | 'phoneAdded' | 'ourWithPhone' | 'targetWithPhone' | 'oppWithPhone' | 'a1' | 'a2' | 'a3' | 'a4' | 'men' | 'women'
   | 'help' | 'moved' | 'died' | 'notFound' | 'houses' | 'ourHouses' | 'targetHouses' | 'oppHouses' | 'leftHouses';
 /** The filter each voter shortcut opens (house shortcuts open the Houses list instead). */
 export const SHORTCUT_FILTER: Partial<Record<ShortcutKey, VoterFilters>> = {
   all: {}, our: { grp: 'our' }, target: { grp: 'target' }, opp: { grp: 'opp' }, none: { grp: 'none' },
-  withPhone: { mobile: 'with' }, noPhone: { mobile: 'without' }, ourWithPhone: { grp: 'our', mobile: 'with' },
+  withPhone: { mobile: 'with' }, noPhone: { mobile: 'without' }, phoneAdded: { mobile: 'added' }, ourWithPhone: { grp: 'our', mobile: 'with' },
   // spec phones-meetings-search A1
   targetWithPhone: { grp: 'target', mobile: 'with' }, oppWithPhone: { grp: 'opp', mobile: 'with' },
   a1: { age: 'a1' }, a2: { age: 'a2' }, a3: { age: 'a3' }, a4: { age: 'a4' }, men: { sex: 'M' }, women: { sex: 'F' },
@@ -216,6 +217,7 @@ export interface BoothStatRow {
   areaLocal?: string | null; block?: string | null; blockLocal?: string | null;
   total: number; met: number; our: number; target: number; opp: number; moved: number;
   withMobile: number; ourMobile: number; targetMobile: number; oppMobile: number;
+  /** spec dec06-fixes I9 (older servers leave it out) */ phonesAdded?: number;
   houses: number; housesVisited: number; housesWithMobile: number; ourHouses: number; targetHouses: number; oppHouses: number;
   /** spec house-size B1 (absent from an older server). */
   housesXl?: number; housesL?: number; housesM?: number; housesS?: number;
@@ -231,7 +233,7 @@ export interface BoothStatRow {
 }
 export type StatTotals = Omit<BoothStatRow, 'no' | 'name' | 'area' | 'areaLocal' | 'block' | 'blockLocal' | 'zoneId' | 'zone' | 'lat' | 'lng' | 'lastMargin' | 'strength' | 'volIds'> & { lastMargin: number; booths: number };
 
-const NUM_KEYS = ['total', 'met', 'our', 'target', 'opp', 'moved', 'withMobile', 'ourMobile', 'targetMobile', 'oppMobile', 'houses', 'housesVisited',
+const NUM_KEYS = ['total', 'met', 'our', 'target', 'opp', 'moved', 'phonesAdded', 'withMobile', 'ourMobile', 'targetMobile', 'oppMobile', 'houses', 'housesVisited',
   'housesWithMobile', 'ourHouses', 'targetHouses', 'oppHouses', 'housesXl', 'housesL', 'housesM', 'housesS', 'houseVotersXl', 'houseVotersL', 'houseVotersM', 'houseVotersS', 'firstTime', 'young', 'mid', 'senior', 'male', 'female', 'third', 'helpNeeded',
   'voted', 'ourVoted', 'targetVoted', 'oppVoted', 'helpVoted', 'died', 'notFound', 'volunteers', 'metToday'] as const;
 
@@ -296,6 +298,8 @@ export const METRICS: Metric[] = [
   m('housesS', 'houseSize', 'house', 'person', (r) => r.housesS ?? 0),
   m('withMobile', 'phones', 'voter', 'call', (r) => r.withMobile, { mobile: 'with' }),
   m('withoutMobile', 'phones', 'voter', 'call-outline', (r) => r.total - r.withMobile, { mobile: 'without' }, 'grey'),
+  // spec dec06-fixes I9: numbers the team collected
+  m('phonesAdded', 'phones', 'voter', 'person-add', (r) => r.phonesAdded ?? 0, { mobile: 'added' }),
   m('ourMobile', 'phones', 'voter', 'call', (r) => r.ourMobile, { grp: 'our', mobile: 'with' }, 'our'),
   // spec phones-meetings-search A1: Swing and Opposition with mobile too
   m('targetMobile', 'phones', 'voter', 'call', (r) => r.targetMobile, { grp: 'target', mobile: 'with' }, 'target'),

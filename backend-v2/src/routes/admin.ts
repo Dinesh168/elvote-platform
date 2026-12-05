@@ -191,6 +191,12 @@ export async function adminRoutes(app: FastifyInstance) {
         WHERE ms.party_constituency_id = $1 AND ms.status = 'approved' AND ms.role = 'volunteer' AND NOT mb.requested GROUP BY mb.part_no`, [m.partyAcId]);
     const vols = new Map(team.rows.map((x) => [x.part_no, x.vols]));
     const volIds = new Map(team.rows.map((x) => [x.part_no, x.ids]));
+    // spec dec06-fixes I9: phone numbers the team collected per booth (not those already in the roll); counted live, no new column.
+    const added = await inParty(pool, m.partyId, (c) => c.query<{ part_no: number; n: number }>(
+      `SELECT v.part_no, count(*)::int AS n FROM voter_contacts c JOIN voters v ON v.ac_no = c.ac_no AND v.id = c.voter_id
+        WHERE c.party_id = $1 AND c.ac_no = $2 AND c.mobile IS NOT NULL AND c.mobile IS DISTINCT FROM v.mobile AND v.status IN ('active','added')
+        GROUP BY v.part_no`, [m.partyId, m.acNo]));
+    const addedOf = new Map(added.rows.map((x) => [x.part_no, x.n]));
     const sOf = await strengthOf(pool, m);
     const ac = await areaCols(pool, m.acNo);
     return inParty(pool, m.partyId, async (c) => {
@@ -215,7 +221,7 @@ export async function adminRoutes(app: FastifyInstance) {
         const last = sOf.last.get(b.part_no);
         return {
           no: b.part_no, name: b.name, area: b.area, areaLocal: b.area_local, block: b.block, blockLocal: b.block_local, zoneId: b.zone_id, zone: b.zone, lat: b.lat ? Number(b.lat) : null, lng: b.lng ? Number(b.lng) : null,
-          ...counters, volunteers: vols.get(b.part_no) ?? 0, volIds: volIds.get(b.part_no) ?? [], metToday: todayOf.get(b.part_no) ?? 0, lastMargin: last ? last.margin : null,
+          ...counters, volunteers: vols.get(b.part_no) ?? 0, volIds: volIds.get(b.part_no) ?? [], phonesAdded: addedOf.get(b.part_no) ?? 0, metToday: todayOf.get(b.part_no) ?? 0, lastMargin: last ? last.margin : null,
           // spec dash-menu-text D2: the Map's Strong / Moderate / Weak (admin setting, else worked out).
           strength: sOf(b.part_no, b.strength_set).strength,
         };

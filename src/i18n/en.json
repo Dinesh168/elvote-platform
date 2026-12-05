@@ -2035,7 +2035,8 @@
       "S": "Strong",
       "M": "Moderate",
       "W": "Weak"
-    }
+    },
+    "phoneAdded": "Phones collected"
   },
   "em": {
     "m": {
@@ -2079,7 +2080,8 @@
       "targetMobile": "Target with phone",
       "oppMobile": "Opposition with phone",
       "housesMobile": "Houses with phone",
-      "housesNoMobile": "Houses without phone"
+      "housesNoMobile": "Houses without phone",
+      "phonesAdded": "Phones collected"
     }
   },
   "asearch": {

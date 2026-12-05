@@ -100,7 +100,7 @@ export default function HomeScreen() {
           ) : null}
           {fOn('dashPhones') ? (
           <TileGroup title={t('easy.phones')} icon="call">
-            {[tile('withPhone', 'call', t('easy.f.withPhone')), tile('noPhone', 'call-outline', t('easy.f.noPhone'), 'grey'), tile('ourWithPhone', 'call', t('easy.ourWithPhone'), 'our'),
+            {[tile('withPhone', 'call', t('easy.f.withPhone')), tile('noPhone', 'call-outline', t('easy.f.noPhone'), 'grey'), tile('phoneAdded', 'person-add', t('easy.phoneAdded')), tile('ourWithPhone', 'call', t('easy.ourWithPhone'), 'our'),
               tile('targetWithPhone', 'call', t('easy.targetWithPhone'), 'target'), tile('oppWithPhone', 'call', t('easy.oppWithPhone'), 'opp')]}
           </TileGroup>
           ) : null}

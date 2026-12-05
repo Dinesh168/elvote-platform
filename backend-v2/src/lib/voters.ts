@@ -39,6 +39,8 @@ export function toVoter(r: VoterRow) {
     village: r.section ?? '',
     epic: r.epic,
     mobile: r.c_mobile ?? r.mobile ?? undefined,
+    // spec dec06-fixes I9: a number the team collected (not the one already in the voter roll)
+    ...(r.c_mobile && r.c_mobile !== r.mobile ? { phoneAdded: true } : {}),
     group: r.group_code ?? undefined,
     residence: r.residence ?? 'here',
     needsHelp: !!r.needs_help,

@@ -22,6 +22,8 @@ export interface Voter {
   village: string;
   epic: string;
   mobile?: string;
+  /** spec dec06-fixes I9: the team collected this number (not from the voter roll) */
+  phoneAdded?: boolean;
   group?: GroupCode; // undefined = not met
   residence: Residence;
   needsHelp: boolean;

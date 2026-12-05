@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { i18n } from '@/i18n';
 import { menuItems, webNav } from '@/features/shell/menu';
-import { sumStats, type BoothStatRow } from './logic';
+import { matchVoter, METRICS, shortcutCounts, SHORTCUT_FILTER, sumStats, type BoothStatRow } from './logic';
+import type { Voter } from '@/api/types';
 
 const row = (no: number, volIds: string[]) => ({ no, total: 10, volunteers: volIds.length, volIds } as unknown as BoothStatRow);
 const src = (p: string) => fs.readFileSync(path.join(__dirname, '../../..', p), 'utf8');
@@ -51,5 +52,24 @@ describe('I3 / I2 search', () => {
     const has = { block: true, area: true };
     expect(menuItems('volunteer', t, {}, has).map((i) => String(i.href))).toContain('/search');
     expect(menuItems('volunteer', t, { search: false }, has).map((i) => String(i.href))).not.toContain('/search');
+  });
+});
+
+describe('I9 phones collected', () => {
+  const t = i18n.t.bind(i18n);
+  const v = (id: string, mobile?: string, phoneAdded?: boolean) => ({ id, booth: 1, house: '1', mobile, phoneAdded } as unknown as Voter);
+  it('TC-I9-2 filter, volunteer shortcut and admin tile count only numbers the team added', () => {
+    const vs = [v('1', '9876500001', true), v('2', '9876500002'), v('3')];
+    expect(vs.filter((x) => matchVoter(x, { mobile: 'added' })).map((x) => x.id)).toEqual(['1']);
+    expect(SHORTCUT_FILTER.phoneAdded).toEqual({ mobile: 'added' });
+    expect(shortcutCounts(vs).phoneAdded).toBe(1);
+    const tile = METRICS.find((m) => m.key === 'phonesAdded')!;
+    expect(tile.group).toBe('phones');
+    expect(tile.filter).toEqual({ mobile: 'added' });
+    expect(tile.value({ phonesAdded: 7 } as BoothStatRow)).toBe(7);
+    expect(sumStats([{ phonesAdded: 2 } as BoothStatRow, { phonesAdded: 3 } as BoothStatRow]).phonesAdded).toBe(5);
+    expect(t('em.m.phonesAdded')).not.toMatch(/^em\./);
+    expect(t('easy.phoneAdded')).not.toMatch(/^easy\./);
+    expect(src('src/app/(tabs)/(home)/home.tsx')).toContain("tile('phoneAdded'");
   });
 });
