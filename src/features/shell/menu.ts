@@ -33,6 +33,8 @@ export function sections(role: 'admin' | 'volunteer', t: TFunction): Section[] {
         { href: '/admin/calendar', label: t('events.title'), icon: 'calendar', color: colors.iconTask, feature: 'meetings' },
       ] },
       { title: t('side.win'), items: [
+        // spec dec06-fixes I5: Reports moved here from the bottom bar
+        { href: '/admin/reports', label: t('easy.reports'), icon: 'grid', color: colors.accent, feature: 'reports' },
         { href: '/admin/win-plan', label: t('win.title'), icon: 'trophy', color: colors.success, feature: 'winPlan' },
         { href: '/admin/trend', label: t('trend.title'), icon: 'trending-up', color: colors.warning, feature: 'trend' },
         { href: '/admin/surnames', label: t('asur.title'), icon: 'people-circle', color: colors.iconGender, feature: 'surnames' },
@@ -82,7 +84,7 @@ export function menuItems(role: 'admin' | 'volunteer', t: TFunction, features: F
 }
 
 /**
- * The website's left menu: for admins the phone's bottom tabs (Dashboard, Reports, Map; Polling day when it is on) first,
+ * The website's left menu: for admins the phone's bottom tabs (Dashboard, Map; Polling day when it is on) first,
  * then every side-menu item; for volunteers the side-menu items. Same labels and order as on the phone.
  */
 export function webNav(role: 'admin' | 'volunteer', t: TFunction, o: { features: Features; has: { block: boolean; area: boolean }; pollDay?: boolean; pollBadge?: number; needs?: number }): NavItem[] {
@@ -90,7 +92,6 @@ export function webNav(role: 'admin' | 'volunteer', t: TFunction, o: { features:
   const off = (k: string) => o.features?.[k] === false;
   const tabs: NavItem[] = role === 'admin' ? [
     { path: '/admin/dashboard', label: t('admin.tabs.dashboard'), icon: icon('stats-chart'), also: ['/admin/booth', '/admin/roll', '/admin/place'] },
-    ...(off('reports') ? [] : [{ path: '/admin/reports', label: t('easy.reports'), icon: icon('grid') }]),
     ...(off('map') ? [] : [{ path: '/admin/map', label: t('admin.tabs.map'), icon: icon('map') }]),
   ] : [];
   const side: NavItem[] = menuItems(role, t, o.features, o.has)

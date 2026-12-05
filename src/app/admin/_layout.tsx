@@ -74,7 +74,8 @@ export default function AdminLayout() {
       {/* spec usability-r2 U2: Dashboard and More are page stacks (booth, surnames, zones, banner… open on top). */}
       {/* spec easy-redesign: Dashboard · Reports · Map · Poll day (or Trend) · Team; the rest lives in the ☰ menu. */}
       <Tabs.Screen name="(dashboard)" options={{ title: t('admin.tabs.dashboard') }} />
-      <Tabs.Screen name="(reports)" options={{ title: t('easy.reports'), href: f.reports ? undefined : null }} />
+      {/* spec dec06-fixes I5: Reports left the bottom bar; it opens from the side menu (☰) */}
+      <Tabs.Screen name="(reports)" options={{ title: t('easy.reports'), tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} />
       <Tabs.Screen name="map" options={{ title: t('admin.tabs.map'), href: f.map ? undefined : null }} />
       {/* spec nav-places P1: Trend right after Map, also on polling day. */}
       <Tabs.Screen name="(trend)" options={{ title: t('trend.title'), href: f.trend ? undefined : null }} />
