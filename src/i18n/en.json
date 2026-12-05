@@ -730,7 +730,7 @@
       "bell": "🔔 and the notifications list",
       "winPlan": "Seats to win, booths to target",
       "trace": "Who changed a voter",
-      "search": "Admin search by EPIC or name",
+      "search": "Admins: EPIC, name or mobile · volunteers: EPIC or name, view only",
       "places": "Side-menu place lists",
       "dashBooths": "With / without volunteer, Strong / Moderate / Weak",
       "dashHouses": "Houses by colour, size and phone",
@@ -2101,7 +2101,11 @@
     "count": "{{n}} found",
     "short": "Type at least 3 letters of the name.",
     "epicShort": "Type the full EPIC number.",
-    "line": "Booth {{booth}} · House {{house}}"
+    "line": "Booth {{booth}} · House {{house}}",
+    "byMobile": "Mobile",
+    "mobile": "Mobile number",
+    "mobilePh": "10 digits, e.g. 98765 43210",
+    "mobileShort": "Type a 10-digit mobile number."
   },
   "aprofile": {
     "title": "My profile",

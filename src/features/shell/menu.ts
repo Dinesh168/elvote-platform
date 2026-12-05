@@ -54,6 +54,8 @@ export function sections(role: 'admin' | 'volunteer', t: TFunction): Section[] {
     { title: t('side.work'), items: [
       { href: '/home', label: t('tabs.home'), icon: 'home', color: colors.accent },
       { href: '/voters', label: t('tabs.voters'), icon: 'people', color: colors.success },
+      // spec dec06-fixes I2: Search voter (whole assembly, view only)
+      { href: '/search', label: t('side.search'), icon: 'search', color: colors.accent, feature: 'search' },
       { href: '/tasks', label: t('tasks.title'), icon: 'flag', color: colors.iconTask, feature: 'tasks' },
       { href: '/issues', label: t('side.issues'), icon: 'alert-circle', color: colors.warning, feature: 'issues' },
       // spec phones-meetings-search A5: no Calendar for volunteers (meetings are for admins only)

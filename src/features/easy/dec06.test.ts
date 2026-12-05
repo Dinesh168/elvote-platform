@@ -36,3 +36,20 @@ describe('I5 Reports in the side menu, not the bottom bar', () => {
     expect(line).toContain('tabBarButton: () => null');
   });
 });
+
+describe('I3 / I2 search', () => {
+  const t = i18n.t.bind(i18n);
+  it('TC-I3-2 admin search page offers Mobile; volunteer page does not and has no tap', () => {
+    const page = src('src/features/search/SearchVoter.tsx');
+    expect(page).toContain("value: 'mobile' as const");
+    expect(page).toContain('...(volunteer ? [] :');
+    expect(page).toContain('disabled={volunteer}');
+    expect(src('src/app/(tabs)/(home)/search.tsx')).toContain('<SearchVoterPage volunteer />');
+    for (const k of ['byMobile', 'mobile', 'mobilePh', 'mobileShort']) expect(t(`asearch.${k}`)).not.toMatch(/^asearch\./);
+  });
+  it('TC-I2-2 volunteers have Search voter in their menu (follows the Search switch)', () => {
+    const has = { block: true, area: true };
+    expect(menuItems('volunteer', t, {}, has).map((i) => String(i.href))).toContain('/search');
+    expect(menuItems('volunteer', t, { search: false }, has).map((i) => String(i.href))).not.toContain('/search');
+  });
+});

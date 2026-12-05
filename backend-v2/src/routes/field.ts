@@ -2,9 +2,9 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { core, inParty, statePool } from '../db/pools.js';
-import { requireBooth, requireFeature, requireMembership } from '../lib/access.js';
+import { requireBooth, requireFeature, requireMembership, type Membership } from '../lib/access.js';
 import { applyChange, Patch } from '../lib/changes.js';
-import { ApiError, notFound } from '../lib/errors.js';
+import { ApiError, forbidden, notFound } from '../lib/errors.js';
 import { Mobile, parse, PartNo, Uuid, VoterId } from '../lib/http.js';
 import { currentElectionId } from '../lib/stats.js';
 import { VISIBLE } from '../lib/imports.js';
@@ -13,6 +13,19 @@ import { DRIVE_NAMES, voterFor, VOTER_SELECT, type VoterRow } from '../lib/voter
 const Mid = z.object({ mid: Uuid });
 
 // Patch: see lib/changes.ts
+
+/**
+ * spec dec06-fixes I2: what a volunteer's search shows. Every result is view only; voters outside the volunteer's booths
+ * show only who they are (no group, help, residence, vote or phone).
+ */
+function viewFor(m: Membership) {
+  return <V extends { booth: number }>(v: V) => {
+    if (m.role === 'admin') return v;
+    if (m.booths.includes(v.booth)) return { ...v, readOnly: true };
+    const { group: _g, needsHelp: _h, residence: _r, votedAt: _v, mobile: _m, ...rest } = v as V & Record<string, unknown>;
+    return { ...rest, readOnly: true };
+  };
+}
 
 export async function fieldRoutes(app: FastifyInstance) {
   app.get('/v1/m/:mid/booths', async (req) => {
@@ -61,17 +74,21 @@ export async function fieldRoutes(app: FastifyInstance) {
       name: z.string().trim().min(3, 'Type at least 3 letters of the name.').max(60).optional(),
       address: z.string().trim().min(1).max(60).optional(),
       age: z.coerce.number().int().min(18).max(125).optional(),
-    }).refine((x) => !!x.q || !!x.epic || !!x.name, { message: 'Type an EPIC number or a name.' }), req.query);
+      // spec dec06-fixes I3: admins can search by mobile (10 digits; +91 / spaces / dashes ignored)
+      mobile: z.string().transform((x) => x.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '')).pipe(z.string().regex(/^[6-9]\d{9}$/, 'Type a 10-digit mobile number.')).optional(),
+    }).refine((x) => !!x.q || !!x.epic || !!x.name || !!x.mobile, { message: 'Type an EPIC number or a name.' }), req.query);
     const m = await requireMembership(req.userId, mid);
     requireFeature(m, 'search'); // spec feature-switches F2 (admin Search voter)
+    if (q.mobile && m.role !== 'admin') throw forbidden('admins_only'); // spec dec06-fixes I3
     const pool = await statePool(m.stateCode);
     if (!q.q) {
       return inParty(pool, m.partyId, async (c) => {
         const el = (await currentElectionId(c)) ?? '00000000-0000-0000-0000-000000000000';
-        const params: unknown[] = [m.partyId, el, m.acNo, m.role === 'admin', m.booths];
+        const params: unknown[] = [m.partyId, el, m.acNo]; // spec dec06-fixes I2: whole assembly for everyone
         const conds: string[] = [];
         const add = (v: unknown) => { params.push(v); return `$${params.length}`; };
         if (q.epic) conds.push(`v.epic = ${add(q.epic)}`);
+        if (q.mobile) { const mo = add(q.mobile); conds.push(`(c.mobile = ${mo} OR (v.mobile = ${mo} AND c.mobile IS NULL))`); }
         if (q.address) {
           const h = add(q.address);
           const p = add(`%${q.address.replace(/[%_\\]/g, '\\$&')}%`);
@@ -88,9 +105,10 @@ export async function fieldRoutes(app: FastifyInstance) {
           conds.push(`(v.name ILIKE ${p} OR v.name_local ILIKE ${p})`);
           order = `CASE WHEN v.name ILIKE ${st} OR v.name_local ILIKE ${st} THEN 0 WHEN v.name ILIKE ${wd} OR v.name_local ILIKE ${wd} THEN 1 ELSE 2 END, v.part_no, v.sno`;
         }
-        const scope = `v.ac_no = $3 AND ($4::boolean OR v.part_no = ANY($5::smallint[])) AND v.${VISIBLE}`;
+        // spec dec06-fixes I2: volunteers search the whole assembly, view only (EPIC / name; never by mobile).
+        const scope = `v.ac_no = $3 AND v.${VISIBLE}`;
         const r = await c.query<VoterRow>(`${VOTER_SELECT} WHERE ${scope} AND ${conds.join(' AND ')} ORDER BY ${order} LIMIT 51`, params);
-        const items = r.rows.slice(0, 50).map(voterFor(m.deny)).map((v) => ({ ...v, mobile: undefined }));
+        const items = r.rows.slice(0, 50).map(voterFor(m.deny)).map((v) => ({ ...v, mobile: undefined })).map(viewFor(m));
         // A8: few hits for an English name → close spellings (pg_trgm, index voters_name_trgm), marked close.
         if (q.name && items.length < 5 && /^[A-Za-z][A-Za-z .'-]{2,}$/.test(q.name)) {
           await c.query(`SELECT set_config('pg_trgm.word_similarity_threshold', '0.5', true)`);
@@ -99,7 +117,7 @@ export async function fieldRoutes(app: FastifyInstance) {
           const near = await c.query<VoterRow>(
             `${VOTER_SELECT} WHERE ${scope} AND ${[...other, `${n} <% v.name`, `NOT (v.id = ANY($${otherParams.length + 2}::bigint[]))`].join(' AND ')}
              ORDER BY word_similarity(${n}, v.name) DESC, v.part_no, v.sno LIMIT 20`, np);
-          return { items: [...items, ...near.rows.map(voterFor(m.deny)).map((v) => ({ ...v, mobile: undefined, close: true }))], more: r.rows.length > 50 };
+          return { items: [...items, ...near.rows.map(voterFor(m.deny)).map((v) => ({ ...v, mobile: undefined, close: true })).map(viewFor(m))], more: r.rows.length > 50 };
         }
         return { items, more: r.rows.length > 50 };
       });

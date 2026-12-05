@@ -67,9 +67,13 @@ describe('voter search (B1)', () => {
     expect((await adm.get(`/v1/m/${amid}/search?name=ab`)).statusCode).toBe(422);
   });
 
-  it('TC-AF-B6 volunteer: own booths only', async () => {
+  // spec dec06-fixes I2 (owner 2026-12-06): volunteers search the whole assembly, view only; other booths show no group / phone.
+  it('TC-AF-B6 volunteer: whole assembly, view only; other booths without group or phone', async () => {
     const r = (await vol.get(`/v1/m/${vmid}/search?name=${encodeURIComponent(vs[0].name.split(' ')[0].slice(0, 3))}`)).json();
-    for (const x of r.items as V[]) expect([112, 113]).toContain(x.booth);
+    for (const x of r.items as (V & { readOnly?: boolean; group?: string; mobile?: string })[]) {
+      expect(x.readOnly).toBe(true);
+      if (![112, 113].includes(x.booth)) { expect(x.group).toBeUndefined(); expect(x.mobile).toBeUndefined(); }
+    }
   });
 
   it('TC-AF-B7 injection text is just text', async () => {

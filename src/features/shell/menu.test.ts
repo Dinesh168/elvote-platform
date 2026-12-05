@@ -27,9 +27,10 @@ describe('W the website offers the same options as the phone', () => {
     expect(nav).not.toContain('/admin/polling'); // no polling day set
   });
 
-  it('TC-W-2 volunteer: Home, Voters, Tasks, Issues, Surnames, Poll, Call list, Me, Language', () => {
+  // spec dec06-fixes I2: + Search voter after Voters
+  it('TC-W-2 volunteer: Home, Voters, Search, Tasks, Issues, Surnames, Poll, Call list, Me, Language', () => {
     const nav = webNav('volunteer', t, { features: {}, has: { block: false, area: false } }).map((n) => n.path);
-    expect(nav).toEqual(['/home', '/voters', '/tasks', '/issues', '/surnames', '/poll', '/call-list', '/me', '/language']);
+    expect(nav).toEqual(['/home', '/voters', '/search', '/tasks', '/issues', '/surnames', '/poll', '/call-list', '/me', '/language']);
   });
 
   it('TC-W-3 both layouts build the website menu from webNav', () => {

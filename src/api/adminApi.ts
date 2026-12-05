@@ -90,8 +90,8 @@ export interface TeamAccess { paused: boolean; deny: ('mark' | 'phones' | 'addPh
 
 export const adminApi = {
   /** spec admin-fixes-r1 B1: any voter of the assembly by EPIC, or name + address (house / locality) + age ±2. */
-  searchVoters: (mid: string, f: { epic?: string; name?: string; address?: string; age?: number }) =>
-    http.get<{ items: (import('./types').Voter & { close?: boolean })[]; more: boolean }>(`${m(mid)}/search${qs(f)}`), // close: A8 spelling match
+  searchVoters: (mid: string, f: { epic?: string; name?: string; address?: string; age?: number; mobile?: string }) =>
+    http.get<{ items: (import('./types').Voter & { close?: boolean; readOnly?: boolean })[]; more: boolean }>(`${m(mid)}/search${qs(f)}`), // close: A8 spelling match
   boothStats: (mid: string, f: { zone?: string; area?: string; block?: string; booth?: number } = {}) => http.get<BoothStats>(`${m(mid)}/booth-stats${qs(f)}`),
 
   /** spec onboarding-branding OB8: the team's Home banner (admin). */
