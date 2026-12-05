@@ -79,7 +79,7 @@ export function checkRow(r: Raw): { data?: Record<string, unknown>; error?: stri
   return {
     data: {
       part_no: part, booth_name: need('booth_name') || `Booth ${part}`, locality: opt('locality'), sno, epic, name, relation,
-      relative_name: opt('relative_name'), gender, age, house_no: opt('house_no'),
+      relative_name: opt('relative_name'), gender, age, house_no: opt('house_no')?.slice(0, 30) ?? null, // voters.house_no is varchar(30): one long value must not fail the whole merge
       section_no: need('section_no') ? Number(need('section_no')) || null : null, section: need('section') || need('locality') || null,
       mobile: /^[6-9]\d{9}$/.test(mob) ? mob : null,
       lat: lat != null && Number.isFinite(lat) ? lat : null, lng: lng != null && Number.isFinite(lng) ? lng : null,
@@ -123,6 +123,7 @@ export async function stageImport(opts: {
       if (batch.length >= 1000) await flush(pool, batch);
     }
     await flush(pool, batch);
+    await pool.query('SELECT analyze_import_staging()'); // fresh row counts (migration 010) so the preview joins are planned on real numbers
     const summary = ok ? await preview(pool, jobId, opts.acNo) : null;
     await pool.query(`UPDATE import_jobs SET status = $2, rows_total = $3, rows_ok = $4, rows_failed = $5, message = $6, summary = $7 WHERE id = $1`,
       [jobId, ok ? 'ready' : 'failed', ok + bad, ok, bad, ok ? null : 'No valid rows', summary ? JSON.stringify(summary) : null]);

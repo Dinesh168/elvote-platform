@@ -9,6 +9,7 @@ import path from 'node:path';
 import pg from 'pg';
 import { createHash } from 'node:crypto';
 import { superUrl } from '../src/config.js';
+import { sealCode } from '../src/lib/joinCode.js';
 import { dbNames } from './migrate.js';
 import { revokeSampleSuperAdmin, seedAllowed } from './seed-guard.js';
 
@@ -75,7 +76,7 @@ export async function seed() {
   await coreC.query(`TRUNCATE audit_log, sessions, otp_attempts, join_codes, membership_booths, memberships, platform_admins,
                      party_constituencies, parties, users RESTART IDENTITY CASCADE`);
   for (const c of stateC.values()) {
-    await c.query(`TRUNCATE stats_dirty, stats_booth_daily, stats_booth, import_staging, import_jobs, drive_assignees, drive_scope, drives,
+    await c.query(`TRUNCATE issues, stats_dirty, stats_booth_daily, stats_booth, import_staging, import_jobs, drive_assignees, drive_scope, drives,
                    zone_booths, zones, booth_party_info, poll_marks, applied_ops, contact_events, voter_contacts, voter_sensitive, voters,
                    roll_versions, booths, elections, assembly_constituencies, districts CASCADE`);
   }
@@ -90,10 +91,10 @@ export async function seed() {
   const rekha = await user('9000000004', 'Rekha Sharma');
   const vikram = await user('9000000005', 'Vikram Malik');
 
-  const party = async (name: string, short: string) =>
-    (await coreC.query<{ id: string }>('INSERT INTO parties (name, short_name, created_by) VALUES ($1,$2,$3) RETURNING id', [name, short, superId])).rows[0].id;
-  const p1 = await party('Jan Vikas Party', 'JVP');
-  const p2 = await party('Lok Sewa Dal', 'LSD');
+  const party = async (name: string, short: string, colour: string) =>
+    (await coreC.query<{ id: string }>('INSERT INTO parties (name, short_name, colour, created_by) VALUES ($1,$2,$3,$4) RETURNING id', [name, short, colour, superId])).rows[0].id;
+  const p1 = await party('Jan Vikas Party', 'JVP', '#15803D');
+  const p2 = await party('Lok Sewa Dal', 'LSD', '#0E7490');
 
   const pac = async (partyId: string, st: string, ac: number, acName: string, zones: number, brand: string, cand: string, ballot: number) =>
     (await coreC.query<{ id: string }>(
@@ -152,7 +153,7 @@ export async function seed() {
   await addVolunteers(pc2_12, AC_PLAN[2].parts, SURNAME_HR, 6, 2);
 
   for (const [pcId, code] of [[pc1_66, 'RAMPUR24'], [pc1_50, 'NAWAN50'], [pc2_66, 'LSD66'], [pc2_12, 'SONPUR12']] as const) {
-    await coreC.query('INSERT INTO join_codes (party_constituency_id, code_hash, hint, created_by) VALUES ($1,$2,$3,$4)', [pcId, sha(code), code.slice(-2), superId]);
+    await coreC.query('INSERT INTO join_codes (party_constituency_id, code_hash, code_enc, hint, created_by) VALUES ($1,$2,$3,$4,$5)', [pcId, sha(code), sealCode(code), code.slice(-2), superId]);
   }
 
   // ---- state DBs: geography, roll ----

@@ -1,13 +1,14 @@
-import { memo, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { doneProps } from '@/design/components/DoneBar';
 import { useFeature } from '@/features/session/customer';
 import { themed } from '@/design/theme';
 import { router } from 'expo-router';
-import { Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Linking, Platform, Pressable, Share, StyleSheet, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { GroupCode, Residence, Voter } from '@/api/types';
 import { AppText, GroupPicker, Icon, Select, SnoBadge } from '@/design/components';
 import { colors, easy, fonts, group, radius, spacing } from '@/design/tokens';
+import { waChat } from '@/features/slip/slip';
 import { isValidMobile } from '@/lib/phone';
 import { useActiveMembership } from '@/stores/session';
 import { relText } from './rel';
@@ -28,13 +29,28 @@ export interface VoterRowProps {
   sameCount?: number;
   /** Show the house / address line (lists sorted by serial number). */
   showAddress?: boolean;
+  /** spec voter-surname-epic V2: marked out of the current filter; leaves the list when the card closes. */
+  leaving?: boolean;
+}
+
+/**
+ * spec voter-surname-epic V1: web copies to the clipboard; phones open the share sheet (it has "Copy"), because the
+ * installed builds have no clipboard module. Returns true when the text was copied directly.
+ */
+const DOUBLE_TAP_MS = 300;
+async function copyEpic(epic: string): Promise<boolean> {
+  if (Platform.OS === 'web') {
+    try { await navigator.clipboard.writeText(epic); return true; } catch { /* fall through to share */ }
+  }
+  try { await Share.share({ message: epic }); } catch { /* user closed the sheet */ }
+  return false;
 }
 
 /**
  * spec easy-redesign V1: one voter card. The whole card takes the group's colour (white = not met); the card being
  * marked gets a thick blue frame and a "Now marking" strip. EPIC, relative and house are always shown.
  */
-export const VoterRow = memo(function VoterRow({ voter: v, open, onToggle, onGroup, onPatch, showAddress, onSameAddress, sameCount = 0 }: VoterRowProps) {
+export const VoterRow = memo(function VoterRow({ voter: v, open, onToggle, onGroup, onPatch, showAddress, onSameAddress, sameCount = 0, leaving }: VoterRowProps) {
   const { t } = useTranslation();
   const slipOn = useFeature('slip');
   const phoneOn = useFeature('addPhone');
@@ -44,6 +60,27 @@ export const VoterRow = memo(function VoterRow({ voter: v, open, onToggle, onGro
   const canAddPhone = phoneOn && !deny.includes('addPhone');
   const [mobile, setMobile] = useState(v.mobile ?? '');
   const [addingPhone, setAddingPhone] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const onEpic = () => void copyEpic(v.epic).then((ok) => { if (ok) { setCopied(true); setTimeout(() => setCopied(false), 2000); } });
+  // spec voter-surname-epic V1 (owner 2026-11-29): long-press or double tap copies and never opens / closes the card;
+  // a single tap opens / closes it after DOUBLE_TAP_MS (so a double tap can cancel it).
+  const pendingTap = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // While a finger is on the EPIC (and just after), the card's own tap is ignored (nested touch / web click bubbling).
+  const epicTouch = useRef(false);
+  const releaseEpic = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (pendingTap.current) clearTimeout(pendingTap.current); if (releaseEpic.current) clearTimeout(releaseEpic.current); }, []);
+  const onEpicIn = () => { if (releaseEpic.current) clearTimeout(releaseEpic.current); epicTouch.current = true; };
+  const onEpicOut = () => { releaseEpic.current = setTimeout(() => { epicTouch.current = false; }, DOUBLE_TAP_MS + 100); };
+  const onEpicTap = () => {
+    if (pendingTap.current) { clearTimeout(pendingTap.current); pendingTap.current = null; onEpic(); return; }
+    pendingTap.current = setTimeout(() => { pendingTap.current = null; onToggle(v.id); }, DOUBLE_TAP_MS);
+  };
+  const onEpicLong = () => {
+    if (pendingTap.current) { clearTimeout(pendingTap.current); pendingTap.current = null; }
+    onEpic();
+  };
+  const onCardPress = () => { if (!epicTouch.current) onToggle(v.id); };
+  const waChatUrl = deny.includes('phones') ? null : waChat(v.mobile);
   const mobileBad = mobile.length > 0 && !isValidMobile(mobile);
   const g = v.group ?? 'none';
   const tone = group[g];
@@ -53,7 +90,7 @@ export const VoterRow = memo(function VoterRow({ voter: v, open, onToggle, onGro
   };
   const meta = [t(`voters.g.${v.gender}`, { defaultValue: v.gender }), t('voters.ageN', { n: v.age }), v.house ? t('voters.houseShort', { house: v.house }) : null].filter(Boolean).join(' · ');
   const pills = [
-    v.age >= 18 && v.age <= 20 ? { k: 'first', label: t('easy.firstVote'), bg: easy.active } : null,
+    v.age >= 18 && v.age <= 22 ? { k: 'first', label: t('easy.firstVote'), bg: easy.active } : null,
     v.isNew ? { k: 'new', label: t('voters.newTag'), bg: easy.active } : null,
     v.needsHelp ? { k: 'help', label: t('easy.needsHelp'), bg: easy.helpBlue } : null,
     v.votedAt ? { k: 'voted', label: t('easy.voted'), bg: group.our.text } : null,
@@ -73,14 +110,21 @@ export const VoterRow = memo(function VoterRow({ voter: v, open, onToggle, onGro
         accessibilityState={{ expanded: open }}
         aria-expanded={open}
         accessibilityLabel={t('voters.rowA11y', { sno: v.sno, name: v.name, group: groupLabel }) + `, EPIC ${v.epic}`}
-        onPress={() => onToggle(v.id)}
+        onPress={onCardPress}
         style={({ pressed }) => [s.head, pressed && { opacity: 0.8 }]}
       >
         <SnoBadge sno={v.sno} size={56} />
         <View style={s.texts}>
           <AppText variant="headline" style={s.name} numberOfLines={2}>{v.name}</AppText>
           <AppText variant="callout" color={colors.textSecondary} numberOfLines={1}>{`${relText(t, v.relation)} ${v.relative}`}</AppText>
-          {v.epic ? <AppText variant="callout" weight="bold" tabular selectable>{`EPIC ${v.epic}`}</AppText> : null}
+          {v.epic ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={t('voters.copyEpicA11y', { epic: v.epic })} accessibilityHint={t('voters.copyEpicHint')} onPress={onEpicTap} onLongPress={onEpicLong} onPressIn={onEpicIn} onPressOut={onEpicOut}
+              hitSlop={8} style={({ pressed }) => [s.epic, pressed && { opacity: 0.6 }]}>
+              <AppText variant="callout" weight="bold" tabular>{`EPIC ${v.epic}`}</AppText>
+              <Icon name={copied ? 'checkmark' : 'copy-outline'} size={16} color={colors.textSecondary} />
+              {copied ? <AppText variant="footnote" weight="semibold" color={colors.textSecondary}>{t('voters.epicCopied')}</AppText> : null}
+            </Pressable>
+          ) : null}
           <View style={s.metaRow}>
             <AppText variant="callout" color={colors.textSecondary}>{meta}</AppText>
             {v.mobile ? <View style={s.phone}><Icon name="call" size={14} color={colors.textSecondary} /><AppText variant="footnote" weight="semibold" color={colors.textSecondary}>{t('easy.phone')}</AppText></View> : null}
@@ -102,6 +146,12 @@ export const VoterRow = memo(function VoterRow({ voter: v, open, onToggle, onGro
 
       {open && (
         <View style={s.body}>
+          {leaving ? (
+            <View style={s.leaving} accessibilityLiveRegion="polite">
+              <Icon name="information-circle" size={18} color={colors.textSecondary} />
+              <AppText variant="footnote" weight="semibold" color={colors.textSecondary} style={{ flexShrink: 1 }}>{t('voters.leavesList')}</AppText>
+            </View>
+          ) : null}
           {canMark ? (
             <GroupPicker value={v.group} voterName={v.name} labels={{ our: t('groups.our'), target: t('groups.target'), opp: t('groups.opp') }} onPick={(x) => onGroup(v, x)} />
           ) : (
@@ -113,7 +163,9 @@ export const VoterRow = memo(function VoterRow({ voter: v, open, onToggle, onGro
             ) : canAddPhone ? (
               <ActBtn icon="add-circle" label={t('easy.addPhone')} onPress={() => setAddingPhone((x) => !x)} on={addingPhone} />
             ) : null}
-            {slipOn ? <ActBtn icon="logo-whatsapp" label={t('easy.slip')} onPress={() => router.push({ pathname: '/slip', params: { id: v.id, booth: String(v.booth) } })} /> : null}
+            {/* spec whatsapp-mylocation W1: just open the voter's WhatsApp chat (no slip, no text). */}
+            {waChatUrl ? <ActBtn icon="logo-whatsapp" label={t('easy.whatsapp')} onPress={() => void Linking.openURL(waChatUrl).catch(() => undefined)} /> : null}
+            {slipOn ? <ActBtn icon="document-text" label={t('easy.slip')} onPress={() => router.push({ pathname: '/slip', params: { id: v.id, booth: String(v.booth) } })} /> : null}
             {canMark ? <ActBtn icon="accessibility" label={v.needsHelp ? t('easy.needsHelpOn') : t('easy.needsHelp')} on={v.needsHelp} onPress={() => onPatch(v, { needsHelp: !v.needsHelp })} /> : null}
             {onSameAddress && v.house && sameCount >= 2 ? (
               <ActBtn icon="home" label={t('easy.sameAddress', { n: sameCount })} onPress={() => onSameAddress(v.house)} />
@@ -166,6 +218,8 @@ const s = themed(() => StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, padding: spacing.md },
   texts: { flex: 1, minWidth: 0, gap: 2 },
   name: { fontSize: 19, lineHeight: 24 },
+  epic: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
+  leaving: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   phone: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },

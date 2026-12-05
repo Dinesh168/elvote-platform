@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { closeAll } from '../src/db/pools.js';
-import { app, call, login, membership, start } from './helpers.js';
+import { app, call, login, membership, start, teamCode } from './helpers.js';
 
 let sup: ReturnType<typeof call>;
 let adm: ReturnType<typeof call>;
@@ -108,7 +108,7 @@ describe('C customer settings', () => {
 
   let joinerMid = '';
   it('TC-C5-2 volunteer limit reached → approve refused (409)', async () => {
-    const { code } = (await adm.post(`/v1/m/${amid}/join-code`)).json();
+    const code = await teamCode(adm, amid);
     const s = await login('9876544441');
     const api = call(s.token);
     expect((await api.post('/v1/join', { code, name: 'Limit Test', booths: [102] })).statusCode).toBe(200);

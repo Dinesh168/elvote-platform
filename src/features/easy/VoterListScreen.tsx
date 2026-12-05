@@ -13,7 +13,7 @@ import {
   type ChipItem, type FilterCat,
 } from '@/design/components';
 import { themed } from '@/design/theme';
-import { colors, easy, group, radius, spacing } from '@/design/tokens';
+import { colors, easy, radius, spacing } from '@/design/tokens';
 import { QueryState } from '@/features/common/QueryState';
 import { keys, queryClient, saveVoter, useTasks, useVoters, type SaveHandle } from '@/features/data';
 import { TeamBar } from '@/features/shell/TeamBar';
@@ -23,27 +23,22 @@ import { matchesTask } from '@/features/voters/nextVoter';
 import { VoterRow } from '@/features/voters/VoterRow';
 import { usePrefs } from '@/stores/prefs';
 import {
-  activeKeys, houseList, matchVoter, searchVoter, sortHouses, sortVoters, toggleFilter, withoutKey,
+  activeKeys, houseLabel, houseList, houseSections, houseSizeOf, voterHouseKeys, isCloseOnly, isLeaving, matchVoter, sortHouses, toggleFilter, visibleVoters, withoutKey,
+  type Keep,
   type HouseColour, type HouseSort, type VoterFilters, type VoterSort, VOTER_SORTS,
 } from './logic';
 import { filterTitle, filterWord, filtersFromParams, houseWord, sectionKey, sectionLabel, sortWord } from './labels';
 import { inWhere, useWhereFor, WhereBar } from './WhereBar';
+import { houseBand, HOUSE_BANDS } from './houseKeys';
+import { searchAll } from '@/lib/search';
 
 type Item =
   | { kind: 'band'; key: string; label: string; count: number }
-  | { kind: 'voter'; key: string; voter: Voter }
-  | { kind: 'house'; key: string; house: ReturnType<typeof houseList>[number] };
-
-const HOUSE_TONE: Record<HouseColour, { bg: string; bd: string; ic: string; icFg: string }> = {
-  our: { bg: group.our.card, bd: group.our.strong, ic: group.our.strong, icFg: colors.textOnAccent },
-  target: { bg: group.target.card, bd: group.target.strong, ic: group.target.strong, icFg: colors.textOnAccent },
-  opp: { bg: group.opp.card, bd: group.opp.strong, ic: group.opp.strong, icFg: colors.textOnAccent },
-  left: { bg: colors.surface, bd: easy.dashed, ic: colors.pressed, icFg: group.none.text },
-};
+  | { kind: 'voter'; key: string; voter: Voter };
 
 export function VoterListScreen({ pushed, housePath, admin }: { pushed?: boolean; housePath: string; admin?: boolean }) {
   const { t } = useTranslation();
-  const params = useLocalSearchParams<{ f?: string; chip?: string; preset?: string; mode?: string; hc?: string; open?: string; task?: string; q?: string; from?: string; booth?: string; sec?: string }>();
+  const params = useLocalSearchParams<{ f?: string; chip?: string; preset?: string; mode?: string; hc?: string; hs?: string; open?: string; task?: string; q?: string; from?: string; booth?: string; sec?: string }>();
   const myBooth = usePrefs((s) => s.booth);
   // Admin pages name the booth (and section) in the route; volunteers use their picked booth.
   const booth = admin && Number(params.booth) > 0 ? Number(params.booth) : myBooth;
@@ -56,7 +51,7 @@ export function VoterListScreen({ pushed, housePath, admin }: { pushed?: boolean
   const [f, setF] = useState<VoterFilters>(() => filtersFromParams(params));
   const [hc, setHc] = useState<HouseColour | 'all'>((params.hc as HouseColour) || 'all');
   const [sort, setSort] = useState<VoterSort>('sno');
-  const [hsort, setHsort] = useState<HouseSort>('house');
+  const [hsort, setHsort] = useState<HouseSort>('sno');
   const [q, setQ] = useState(params.q ?? '');
   const [openId, setOpenId] = useState<string | null>(params.open ?? null);
   const [taskId, setTaskId] = useState<string | null>(params.task ?? null);
@@ -79,65 +74,88 @@ export function VoterListScreen({ pushed, housePath, admin }: { pushed?: boolean
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paramKey]);
 
-  const scoped = useMemo(() => (votersQ.data ?? []).filter((v) => v.booth === booth && inWhere(v, where) && matchesTask(v, task)), [votersQ.data, booth, where, task]);
+  // spec house-size O1b/V1: house keys (number or NA-xx) and size bands come from the whole booth.
+  const boothVoters = useMemo(() => (votersQ.data ?? []).filter((v) => v.booth === booth), [votersQ.data, booth]);
+  const hkeys = useMemo(() => voterHouseKeys(boothVoters), [boothVoters]);
+  const sizeOf = useMemo(() => houseSizeOf(boothVoters), [boothVoters]);
+  const scoped = useMemo(() => boothVoters.filter((v) => inWhere(v, where, hkeys) && matchesTask(v, task)), [boothVoters, where, hkeys, task]);
   const noGrp = useMemo(() => withoutKey(f, 'grp'), [f]);
   // spec admin-fixes-r1 V1: how many voters share each house number in this booth ("Same address voters (n)").
   const perHouse = useMemo(() => {
     const n = new Map<string, number>();
-    for (const v of votersQ.data ?? []) if (v.booth === booth && v.house) n.set(v.house, (n.get(v.house) ?? 0) + 1);
+    for (const v of boothVoters) { const k = hkeys.get(v.id); if (k) n.set(k, (n.get(k) ?? 0) + 1); }
     return n;
-  }, [votersQ.data, booth]);
-  const voters = useMemo(() => sortVoters(scoped.filter((v) => matchVoter(v, f) && searchVoter(v, q)), sort), [scoped, f, q, sort]);
+  }, [boothVoters, hkeys]);
+  // spec voter-surname-epic V2: the voter just marked stays until the card closes or the filter / search changes.
+  const [keep, setKeep] = useState<Keep | null>(null);
+  const voters = useMemo(() => visibleVoters(scoped, f, q, sort, keep, sizeOf), [scoped, f, q, sort, keep, sizeOf]);
   const houses = useMemo(() => {
-    const all = houseList(scoped).filter((h) => (hc === 'all' || h.colour === hc) && (!q.trim() || h.house.toLowerCase().startsWith(q.trim().toLowerCase()) || h.head.name.toLowerCase().includes(q.trim().toLowerCase())));
-    return sortHouses(all, hsort);
-  }, [scoped, hc, q, hsort]);
+    const all = houseList(scoped, hkeys).filter((h) => (hc === 'all' || h.colour === hc) && (!f.hs || houseBand(h.size) === f.hs));
+    // spec phones-meetings-search A8: house number from the start, head's name by word start / close spelling
+    return sortHouses(searchAll(all, q, (h) => [h.head.name], (h) => [h.house]), hsort);
+  }, [scoped, hkeys, hc, f.hs, q, hsort]);
 
   const items = useMemo<Item[]>(() => {
     const out: Item[] = [];
     if (mode === 'houses') {
-      for (const h of houses) out.push({ kind: 'house', key: `h-${h.house}`, house: h });
+      // spec house-list H1: house-number heading, then the house's voters as normal rows (no merged house card).
+      for (const x of houseSections(houses)) out.push(x.kind === 'band' ? { kind: 'band', key: x.key, label: houseLabel(t, x.house), count: x.count } : x);
       return out;
     }
+    // spec phones-meetings-search A8: close spellings come last, after a "Did you mean" line
+    const near = voters.filter((v) => isCloseOnly(v, q) && v.id !== keep?.id);
+    const hit = near.length ? voters.filter((v) => !near.includes(v)) : voters;
     if (sort === 'sno' || sort === 'house') {
       let cur: string | null = null;
       const counts = new Map<string, number>();
-      for (const v of voters) counts.set(sectionKey(v), (counts.get(sectionKey(v)) ?? 0) + 1);
-      for (const v of voters) {
+      for (const v of hit) counts.set(sectionKey(v), (counts.get(sectionKey(v)) ?? 0) + 1);
+      for (const v of hit) {
         if (sectionKey(v) !== cur) { cur = sectionKey(v); out.push({ kind: 'band', key: `b-${cur}`, label: sectionLabel(t, v), count: counts.get(cur) ?? 0 }); }
         out.push({ kind: 'voter', key: v.id, voter: v });
       }
-    } else for (const v of voters) out.push({ kind: 'voter', key: v.id, voter: v });
+    } else for (const v of hit) out.push({ kind: 'voter', key: v.id, voter: v });
+    if (near.length) {
+      out.push({ kind: 'band', key: 'b-mean', label: t('common.didYouMean'), count: near.length });
+      for (const v of near) out.push({ kind: 'voter', key: v.id, voter: v });
+    }
     return out;
-  }, [mode, houses, voters, sort, t]);
+  }, [mode, houses, voters, sort, t, q, keep]);
 
   const onGroup = useCallback((v: Voter, g: GroupCode) => {
     const handle: SaveHandle = saveVoter(v, { group: g });
+    setKeep({ id: v.id, f, q });
     if (taskId) queryClient.setQueryData<Task[]>(keys.tasks, (old) => old?.map((x) => (x.id === taskId ? { ...x, lastWorkedAt: new Date().toISOString() } : x)));
     setToast({ msg: t('voters.saved', { name: v.name, group: t(`groups.${g}`) }), undo: () => { handle.undo(); setToast(null); } });
-  }, [t, taskId]);
-  const onPatch = useCallback((v: Voter, patch: Partial<Voter>) => { saveVoter(v, patch); }, []);
-  const onToggle = useCallback((id: string) => setOpenId((cur) => (cur === id ? null : id)), []);
+  }, [t, taskId, f, q]);
+  const onPatch = useCallback((v: Voter, patch: Partial<Voter>) => { saveVoter(v, patch); setKeep({ id: v.id, f, q }); }, [f, q]);
+  // Closing the card or opening another voter lets the kept voter leave the list.
+  const onToggle = useCallback((id: string) => { setOpenId((cur) => (cur === id ? null : id)); setKeep(null); }, []);
 
   // ---------- chips / filters ----------
-  const cnt = (x: VoterFilters) => scoped.filter((v) => matchVoter(v, x)).length;
+  const cnt = (x: VoterFilters) => scoped.filter((v) => matchVoter(v, x, sizeOf)).length;
   const grpChips: ChipItem[] = [
     { key: 'all', label: t('easy.all'), icon: 'people', count: cnt(noGrp), selected: !f.grp, onPress: () => setF(noGrp) },
     ...(['our', 'target', 'opp'] as GroupCode[]).map((g) => ({ key: g, label: t(`groups.${g}`), icon: g === 'our' ? 'thumbs-up' : g === 'target' ? 'swap-horizontal' : 'thumbs-down', count: cnt({ ...noGrp, grp: g }), selected: f.grp === g, tone: g, onPress: () => setF({ ...noGrp, grp: g }) })),
     { key: 'none', label: t('groups.none'), icon: 'help-circle', count: cnt({ ...noGrp, grp: 'none' }), selected: f.grp === 'none', tone: 'grey' as const, onPress: () => setF({ ...noGrp, grp: 'none' }) },
   ];
-  const hs = houseList(scoped);
+  const hs = houseList(scoped, hkeys).filter((h) => !f.hs || houseBand(h.size) === f.hs);
+  const allHs = houseList(scoped, hkeys);
   const houseChips: ChipItem[] = (['all', 'left', 'our', 'target', 'opp'] as const).map((c) => ({
     key: c, label: houseWord(t, c), icon: c === 'left' ? 'enter-outline' : 'home', count: c === 'all' ? hs.length : hs.filter((h) => h.colour === c).length,
     selected: hc === c, tone: c === 'all' ? undefined : c === 'left' ? ('grey' as const) : c, onPress: () => setHc(c),
   }));
   const pills = mode === 'voters'
     ? activeKeys(f).filter((k) => k !== 'grp').map((k) => ({ label: filterWord(t, k, String(f[k])), onRemove: () => setF(withoutKey(f, k)) }))
-    : [];
+    : f.hs ? [{ label: filterWord(t, 'hs', f.hs), onRemove: () => setF(withoutKey(f, 'hs')) }] : [];
   if (task) pills.unshift({ label: task.name, onRemove: () => setTaskId(null) });
   const opt = (k: keyof VoterFilters, vals: string[]) => vals.map((val) => ({
     key: val, label: filterWord(t, k, val), count: cnt({ ...f, [k]: val } as VoterFilters), selected: f[k] === val, onPress: () => setF(toggleFilter(f, k, val)),
   }));
+  // spec house-size V1: House size filter (voters: voters of such houses; houses: houses of that size)
+  const sizeCat: FilterCat = { title: t('hsize.cat'), icon: 'business', opts: HOUSE_BANDS.map((b) => ({
+    key: b, label: filterWord(t, 'hs', b), count: mode === 'voters' ? cnt({ ...f, hs: b }) : allHs.filter((h) => houseBand(h.size) === b && (hc === 'all' || h.colour === hc)).length,
+    selected: f.hs === b, onPress: () => setF(toggleFilter(f, 'hs', b)),
+  })) };
   const cats: FilterCat[] = mode === 'voters' ? [
     { title: t('easy.cat.group'), icon: 'thumbs-up', opts: opt('grp', ['our', 'target', 'opp', 'none']) },
     { title: t('easy.cat.phone'), icon: 'call', opts: opt('mobile', ['with', 'without']) },
@@ -145,10 +163,12 @@ export function VoterListScreen({ pushed, housePath, admin }: { pushed?: boolean
     { title: t('easy.cat.sex'), icon: 'people', opts: opt('sex', ['M', 'F', 'T']) },
     { title: t('easy.cat.living'), icon: 'walk', opts: opt('res', ['here', 'moved', 'died', 'not_found']) },
     { title: t('easy.cat.poll'), icon: 'checkbox', opts: [...opt('help', ['yes']), ...opt('voted', ['yes', 'no'])] },
+    sizeCat,
   ] : [
+    sizeCat,
     { title: t('easy.cat.houseColour'), icon: 'home', opts: (['our', 'target', 'opp', 'left'] as HouseColour[]).map((c) => ({ key: c, label: houseWord(t, c), count: hs.filter((h) => h.colour === c).length, selected: hc === c, onPress: () => setHc(hc === c ? 'all' : c) })) },
   ];
-  const fCount = mode === 'voters' ? activeKeys(f).length : hc === 'all' ? 0 : 1;
+  const fCount = mode === 'voters' ? activeKeys(f).length : (hc === 'all' ? 0 : 1) + (f.hs ? 1 : 0);
   const title = mode === 'houses' ? houseWord(t, hc) : filterTitle(t, f);
   const resultLine = mode === 'houses' ? t('easy.nHouses', { n: houses.length }) : t('easy.nVoters', { n: voters.length });
 
@@ -208,12 +228,11 @@ export function VoterListScreen({ pushed, housePath, admin }: { pushed?: boolean
             ) : item.kind === 'voter' ? (
               <View style={{ paddingTop: spacing.md }}>
                 <VoterRow voter={item.voter} open={item.voter.id === openId} onToggle={onToggle} onGroup={onGroup} onPatch={onPatch}
-                  sameCount={perHouse.get(item.voter.house) ?? 0}
-                  onSameAddress={(no) => router.push({ pathname: housePath as never, params: { no, from: title, ...(admin ? { booth: String(booth) } : {}) } })} />
+                  leaving={keep?.id === item.voter.id && isLeaving(item.voter, f, q)}
+                  sameCount={perHouse.get(hkeys.get(item.voter.id) ?? '') ?? 0}
+                  onSameAddress={(raw) => router.push({ pathname: housePath as never, params: { no: hkeys.get(item.voter.id) ?? raw, from: title, ...(admin ? { booth: String(booth) } : {}) } })} />
               </View>
-            ) : (
-              <HouseBox h={item.house} onPress={() => router.push({ pathname: housePath as never, params: { no: item.house.house, from: title, ...(admin ? { booth: String(booth) } : {}) } })} />
-            )
+            ) : null
           }
         />
       )}
@@ -223,36 +242,10 @@ export function VoterListScreen({ pushed, housePath, admin }: { pushed?: boolean
       <Sheet visible={sheet === 'sort'} title={t('easy.sort')} onClose={() => setSheet(null)}>
         {mode === 'voters'
           ? VOTER_SORTS.map((x, i) => <ChoiceRow key={x} title={sortWord(t, x)} selected={sort === x} last={i === VOTER_SORTS.length - 1} onPress={() => { setSort(x); setSheet(null); }} />)
-          : (['house', 'most', 'left'] as HouseSort[]).map((x, i) => <ChoiceRow key={x} title={t(`easy.hsort.${x}`)} selected={hsort === x} last={i === 2} onPress={() => { setHsort(x); setSheet(null); }} />)}
+          : (['sno', 'house', 'most', 'left'] as HouseSort[]).map((x, i) => <ChoiceRow key={x} title={t(`easy.hsort.${x}`)} selected={hsort === x} last={i === 3} onPress={() => { setHsort(x); setSheet(null); }} />)}
       </Sheet>
       <Toast message={toast?.msg ?? null} onUndo={toast?.undo} onHide={() => setToast(null)} />
     </Screen>
-  );
-}
-
-/** A house: number, family, address, one square per member in their group colour, "2 of 4 met". */
-export function HouseBox({ h, onPress }: { h: ReturnType<typeof houseList>[number]; onPress: () => void }) {
-  const { t } = useTranslation();
-  const tone = HOUSE_TONE[h.colour];
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${t('easy.houseNo', { no: h.house })}, ${houseWord(t, h.colour)}, ${t('easy.metOf', { met: h.met, n: h.size })}`} onPress={onPress}
-      style={({ pressed }) => [s.house, { backgroundColor: tone.bg, borderColor: tone.bd, borderStyle: h.colour === 'left' ? 'dashed' : 'solid' }, pressed && { opacity: 0.8 }]}>
-      <View style={[s.houseNo, { backgroundColor: tone.ic }]}>
-        <Icon name="home" size={20} color={tone.icFg} />
-        <AppText variant="headline" weight="bold" color={tone.icFg} numberOfLines={1}>{h.house}</AppText>
-      </View>
-      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-        <AppText variant="headline" numberOfLines={1}>{t('easy.family', { name: h.head.name })}</AppText>
-        {h.head.village ? <AppText variant="footnote" color={colors.textSecondary} numberOfLines={1}>{h.head.village}</AppText> : null}
-        <View style={s.squares}>
-          {h.voters.slice(0, 10).map((v) => (
-            <View key={v.id} style={[s.sq, { backgroundColor: v.group ? group[v.group].strong : colors.surface, borderColor: v.group ? group[v.group].strong : easy.dashed }]} />
-          ))}
-          <AppText variant="footnote" weight="bold" color={colors.textSecondary}>{t('easy.metOf', { met: h.met, n: h.size })}</AppText>
-        </View>
-      </View>
-      <Icon name="chevron-forward" size={22} color={colors.textSecondary} />
-    </Pressable>
   );
 }
 

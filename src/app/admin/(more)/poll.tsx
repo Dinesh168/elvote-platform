@@ -1,3 +1,4 @@
+import { useBoothText } from '@/features/data';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
@@ -12,6 +13,7 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
 
 /** A-POLL-1: poll % overall and by zone; booths lowest first with our-not-voted. Refreshes every 30 s. */
 export default function AdminPoll() {
+  const { boothLabel } = useBoothText();
   const { t } = useTranslation();
   const m = useActiveMembership();
   const mid = m?.id ?? '';
@@ -42,7 +44,7 @@ export default function AdminPoll() {
           </Group>
           <Group header={t('admin.boothsLowest')}>
             {p.booths.map((b, i) => (
-              <Row key={b.no} title={`${b.no} · ${b.name}`} subtitle={`${t('admin.ourNotVoted', { n: b.ourNotVoted })}${b.helpPending ? ` · ${t('admin.helpPending')} ${b.helpPending}` : ''}`}
+              <Row key={b.no} title={boothLabel(b.no, b.name)} subtitle={`${t('admin.ourNotVoted', { n: b.ourNotVoted })}${b.helpPending ? ` · ${t('admin.helpPending')} ${b.helpPending}` : ''}`}
                 value={`${b.pct}%`} chevron onPress={() => router.push({ pathname: '/admin/booth', params: { no: String(b.no) } })} last={i === p.booths.length - 1} />
             ))}
           </Group>

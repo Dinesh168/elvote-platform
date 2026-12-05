@@ -2,12 +2,12 @@
  * A2: polling-day page body, shared by the admin (/admin/polling) and the super-admin (/platform/polling/<customer>).
  * Tiles · map (booth circles at the customer distance, volunteers as dots) · filterable volunteer list · alerts · booths without a location.
  */
+import { useBoothText } from '@/features/data';
 import { useMemo, useState } from 'react';
-import { Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import Svg, { Circle, Rect, Text as SvgText } from 'react-native-svg';
-import * as Location from 'expo-location';
 import type { PdAlert, PdBooth, PdStatus, PdVolunteer, PollingPage } from '@/api/adminApi';
 import { AppText, Button, DataTable, Field, Group, Icon, Row, Sheet, type Column } from '@/design/components';
 import { useWide } from '@/design/layout';
@@ -62,6 +62,7 @@ export function PollingView({
   onSetLocation?: (no: number, lat: number, lng: number) => Promise<unknown>;
   onOpenAlerts?: () => void;
 }) {
+  const { boothLabel } = useBoothText();
   const { t, i18n } = useTranslation();
   const wide = useWide();
   const ago = useAgo();
@@ -204,7 +205,7 @@ export function PollingView({
       {missing.length ? (
         <Group header={t('pd.missingTitle', { n: missing.length })} footer={onSetLocation ? t('pd.missingHintAdmin') : t('pd.missingHint')}>
           {missing.slice(0, 50).map((b, i, arr) => (
-            <Row key={b.no} title={`${b.no} · ${b.name}`} subtitle={t('pd.boothVols', { n: b.volunteers })}
+            <Row key={b.no} title={boothLabel(b.no, b.name)} subtitle={t('pd.boothVols', { n: b.volunteers })}
               chevron={!!onSetLocation} onPress={onSetLocation ? () => setFix(b) : undefined} last={i === arr.length - 1} />
           ))}
         </Group>
@@ -280,6 +281,7 @@ function PdMap({ data }: { data: PollingPage }) {
 // ---------- admin: set a booth's location ----------
 
 function FixSheet({ booth, onClose, save }: { booth: PdBooth; onClose: () => void; save: (lat: number, lng: number) => Promise<unknown> }) {
+  const { boothText } = useBoothText();
   const { t } = useTranslation();
   const [lat, setLat] = useState('');
   const [lng, setLng] = useState('');
@@ -288,18 +290,6 @@ function FixSheet({ booth, onClose, save }: { booth: PdBooth; onClose: () => voi
   const la = Number(lat);
   const lo = Number(lng);
   const ok = lat !== '' && lng !== '' && la >= 6 && la <= 38 && lo >= 68 && lo <= 98;
-  const here = async () => {
-    setErr(null);
-    try {
-      const p = await Location.requestForegroundPermissionsAsync();
-      if (p.status !== 'granted') return setErr(t('me3.locationDenied'));
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-      setLat(pos.coords.latitude.toFixed(6));
-      setLng(pos.coords.longitude.toFixed(6));
-    } catch (e) {
-      setErr((e as Error).message);
-    }
-  };
   const go = async () => {
     setBusy(true);
     try {
@@ -312,11 +302,10 @@ function FixSheet({ booth, onClose, save }: { booth: PdBooth; onClose: () => voi
     }
   };
   return (
-    <Sheet visible title={t('pd.fixTitle', { no: booth.no })} onClose={onClose} footer={booth.name}>
+    <Sheet visible title={t('pd.fixTitle', { no: booth.no })} onClose={onClose} footer={boothText(booth.no, booth.name)}>
       <View style={s.sheet}>
         <Field label={t('pd.lat')} value={lat} onChangeText={setLat} keyboardType="decimal-pad" placeholder="30.912345" error={lat && (la < 6 || la > 38) ? t('pd.latRange') : null} />
         <Field label={t('pd.lng')} value={lng} onChangeText={setLng} keyboardType="decimal-pad" placeholder="75.712345" error={lng && (lo < 68 || lo > 98) ? t('pd.lngRange') : null} />
-        {Platform.OS !== 'web' ? <Button kind="tinted" label={t('pd.useHere')} onPress={() => void here()} /> : null}
         {err ? <AppText variant="footnote" color={colors.danger}>{err}</AppText> : null}
         <Button label={t('cms.save')} disabled={!ok || busy} onPress={() => void go()} />
       </View>

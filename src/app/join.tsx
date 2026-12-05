@@ -13,6 +13,7 @@ import { loadMe } from '@/features/session/session';
 import { useSession } from '@/stores/session';
 import { cleanCode } from '@/features/join/joinCode';
 import { QrScanner } from '@/features/join/QrScanner';
+import { searchAll } from '@/lib/search';
 
 type Ac = Awaited<ReturnType<typeof authApi.checkCode>>;
 
@@ -57,8 +58,7 @@ export default function Join() {
 
   const toggle = (no: number) => setBooths((b) => (b.includes(no) ? b.filter((x) => x !== no) : [...b, no]));
   const shown = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    return (ac?.booths ?? []).filter((b) => !s || String(b.no).startsWith(s) || b.name.toLowerCase().includes(s) || (b.village ?? '').toLowerCase().includes(s));
+    return searchAll(ac?.booths ?? [], q, (b) => [b.name, b.village], (b) => [b.no]); // spec phones-meetings-search A8
   }, [ac, q]);
 
   return (

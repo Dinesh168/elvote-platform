@@ -193,14 +193,24 @@ export function neededNow(rivalVotes: number, lastElectors: number | null, curre
   return Math.ceil((rivalVotes + 1) * scale);
 }
 
-/** Booth strength from the last election for this party (spec real-demo-data B3, D3): S won by ≥ 100, W lost by > 100, else M. */
-export function autoStrength(res: AcResults, party: string | null, t = 100): Map<number, 'S' | 'M' | 'W'> {
+/**
+ * Booth strength from the last election for this team's party (spec strength-by-share B1, owner 2026-11-27): our share
+ * of the booth's votes — Weak < 20 %, Moderate 20–40 % (both ends), Strong > 40 %. The latest year wins. The team's
+ * close-contest margin does not change strength (it drives the Win plan groups, `groupOf`).
+ */
+/** Share of the votes → strength (spec strength-by-share B1; also used for any place on Trend, spec trend-multi P2). */
+export const shareStrength = (votes: number, total: number): 'S' | 'M' | 'W' => {
+  const share = total ? (votes / total) * 100 : 0; // unrounded, so 40.04 % is Strong
+  return share < 20 ? 'W' : share > 40 ? 'S' : 'M';
+};
+
+export function autoStrength(res: AcResults, party: string | null): Map<number, 'S' | 'M' | 'W'> {
   const out = new Map<number, 'S' | 'M' | 'W'>();
   if (!party) return out;
   for (const year of [...res.keys()].sort((a, b) => a - b)) {
     for (const b of res.get(year)!.values()) {
-      const g = groupOf(areaYear([b], party).margin, t);
-      out.set(b.part, g === 'safe' ? 'S' : g === 'tough' ? 'W' : 'M');
+      const a = areaYear([b], party);
+      out.set(b.part, shareStrength(a.oursVotes, a.total));
     }
   }
   return out;

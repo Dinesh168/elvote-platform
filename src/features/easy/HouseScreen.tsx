@@ -15,7 +15,7 @@ import { saveVoter, useVoters, type SaveHandle } from '@/features/data';
 import { goBack } from '@/features/shell/navHistory';
 import { VoterRow } from '@/features/voters/VoterRow';
 import { usePrefs } from '@/stores/prefs';
-import { houseColour } from './logic';
+import { houseColour, houseLabel, voterHouseKeys } from './logic';
 import { houseWord } from './labels';
 import { useLastHouse } from './lastHouse';
 
@@ -27,7 +27,12 @@ export function HouseScreen() {
   const votersQ = useVoters(booth);
   const remember = useLastHouse((s) => s.set);
   useEffect(() => { if (no) remember(booth, no); }, [booth, no, remember]);
-  const members = useMemo(() => (votersQ.data ?? []).filter((v) => v.booth === booth && v.house === no).sort((a, b) => a.sno - b.sno), [votersQ.data, booth, no]);
+  // spec house-size V1: `no` is a house number or an NA-xx family group of this booth
+  const members = useMemo(() => {
+    const bv = (votersQ.data ?? []).filter((v) => v.booth === booth);
+    const k = voterHouseKeys(bv);
+    return bv.filter((v) => k.get(v.id) === no).sort((a, b) => a.sno - b.sno);
+  }, [votersQ.data, booth, no]);
   const [openId, setOpenId] = useState<string | null>(null);
   // The first person not met yet opens by itself.
   useEffect(() => {
@@ -50,7 +55,7 @@ export function HouseScreen() {
 
   return (
     <Screen scroll={false}>
-      <PathBar back={back} onBack={goBack} crumbs={[{ label: back, onPress: goBack }, { label: t('easy.houseNo', { no }) }]} />
+      <PathBar back={back} onBack={goBack} crumbs={[{ label: back, onPress: goBack }, { label: houseLabel(t, no) }]} />
       {!votersQ.data ? (
         <QueryState loading={votersQ.isLoading} error={votersQ.isError} err={votersQ.error} onRetry={() => void votersQ.refetch()} />
       ) : (
@@ -59,7 +64,7 @@ export function HouseScreen() {
             <View style={s.headRow}>
               <View style={[s.icon, { backgroundColor: tone.ic }]}><Icon name="home" size={34} color={tone.fg} /></View>
               <View style={{ flex: 1 }}>
-                <AppText variant="largeTitle" style={{ fontSize: 28, lineHeight: 34 }}>{t('easy.houseNo', { no })}</AppText>
+                <AppText variant="largeTitle" style={{ fontSize: 28, lineHeight: 34 }}>{houseLabel(t, no)}</AppText>
                 <AppText variant="callout" color={colors.textSecondary}>{[members[0]?.village, houseWord(t, colour)].filter(Boolean).join(' · ')}</AppText>
               </View>
             </View>

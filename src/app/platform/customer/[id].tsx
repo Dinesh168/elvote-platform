@@ -19,11 +19,11 @@ import { fileUrl } from '@/features/session/customer';
 import { LANG_LABEL } from '@/i18n';
 
 type Tab = 'look' | 'candidate' | 'features' | 'language' | 'limits' | 'messages' | 'sync' | 'polling';
-const FEATURES: FeatureKey[] = ['poll', 'voice', 'reports', 'trend', 'map', 'tasks', 'surnames', 'zones', 'slip', 'addPhone', 'residence', 'tips', 'help', 'boothGps'];
+const FEATURES: FeatureKey[] = ['poll', 'voice', 'reports', 'trend', 'map', 'tasks', 'surnames', 'zones', 'slip', 'addPhone', 'residence', 'tips', 'issues', 'help', 'boothGps'];
 type Who = 'all' | 'admin' | 'volunteer';
 const PLANS: Record<'basic' | 'pro' | 'all', FeatureKey[]> = {
-  basic: ['tasks', 'surnames'],
-  pro: ['tasks', 'surnames', 'map', 'zones', 'slip', 'help', 'boothGps'],
+  basic: ['tasks', 'surnames', 'issues'],
+  pro: ['tasks', 'surnames', 'issues', 'map', 'zones', 'slip', 'help', 'boothGps'],
   all: FEATURES,
 };
 

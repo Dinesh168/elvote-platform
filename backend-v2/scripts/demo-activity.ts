@@ -91,7 +91,7 @@ async function main() {
       const booths = (await db.query<{ id: string; part_no: number; locality: string | null }>(
         'SELECT id, part_no, locality FROM booths WHERE ac_no = $1 AND deleted_at IS NULL ORDER BY part_no', [ac])).rows;
       const res = await loadAc(db, ac);
-      const auto = autoStrength(res, pickParty(res, undefined, { short: tm.short, name: tm.pname }), tm.margin ?? 100);
+      const auto = autoStrength(res, pickParty(res, undefined, { short: tm.short, name: tm.pname }));
 
       // ---- zones in booth order, named after their main village (unique names) ----
       const per = Math.ceil(booths.length / ZONES);

@@ -1,37 +1,33 @@
 import { useSyncStatus } from '@/features/sync/SyncStatus';
 import { useAllowedLangs } from '@/features/session/customer';
 import { themed } from '@/design/theme';
-import * as Location from 'expo-location';
 import { router } from 'expo-router';
-import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { BrandCard, ElVoteFooter } from '@/features/shell/Brand';
 import { LanguageRow } from '@/features/shell/LanguageRow';
 import { API_MODE } from '@/api/client';
-import { http } from '@/api/http';
-import { AppText, Button, Group, IconSquare, LargeTitle, Row, Screen } from '@/design/components';
+import { Button, Group, IconSquare, LargeTitle, Row, Screen } from '@/design/components';
 import { Badges } from '@/features/home/Progress';
 import { TeamBar } from '@/features/shell/TeamBar';
 import { SyncBadge } from '@/features/sync/SyncBadge';
 import { useSignOut } from '@/features/session/useSignOut';
 import { colors, spacing } from '@/design/tokens';
-import { syncNow, useBooths } from '@/features/data';
+import { syncNow, useBooths, useBoothText } from '@/features/data';
 import { rolesOf } from '@/features/session/session';
 import { useOutbox } from '@/stores/outbox';
-import { usePrefs } from '@/stores/prefs';
-import { activeMembership, useSession } from '@/stores/session';
+import { useSession } from '@/stores/session';
 import { usePollingDay } from '@/features/pollingDay/PollingGate';
 import { useAgo } from '@/features/pollingDay/PollingView';
 import { usePresence } from '@/features/pollingDay/tracker';
 import { localeOf } from '@/i18n';
 
 
-/** V-GEN-3 Me: who I am, my booths, language, sync, booth location (D17), switch role, log out. */
+/** V-GEN-3 Me: who I am, my booths, language, sync, switch role, log out. */
 export default function MeScreen() {
+  const { boothText } = useBoothText();
   const { t, i18n } = useTranslation();
   const booths = useBooths().data ?? [];
-  const booth = usePrefs((s) => s.booth);
   const session = useSession((s) => s.me);
   const pending = useOutbox((s) => s.items.length);
   const draining = useOutbox((s) => s.draining);
@@ -41,24 +37,9 @@ export default function MeScreen() {
   const when = (iso: string) => new Date(iso).toLocaleString(localeOf(i18n.language), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   const signOut = useSignOut();
   // spec easy-redesign V4 (owner): booth locations come with the data; volunteers cannot set them.
-  const gpsOn: boolean = false;
   const langs = useAllowedLangs();
-  const [loc, setLoc] = useState<{ ok: boolean; text: string } | null>(null);
   const roles = session ? rolesOf(session) : [];
 
-  const setLocation = async () => {
-    setLoc(null);
-    try {
-      const perm = await Location.requestForegroundPermissionsAsync();
-      if (perm.status !== 'granted') return setLoc({ ok: false, text: t('me3.locationDenied') });
-      const p = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-      const m = activeMembership();
-      if (API_MODE === 'http' && m) await http.put(`/v1/m/${m.id}/booths/${booth}/location`, { lat: p.coords.latitude, lng: p.coords.longitude });
-      setLoc({ ok: true, text: t('me3.locationSaved', { no: booth }) });
-    } catch (e) {
-      setLoc({ ok: false, text: (e as Error).message });
-    }
-  };
 
   return (
     <Screen width="narrow" header={<TeamBar trailing={<SyncBadge />} />} trailing={<SyncBadge />}>
@@ -68,7 +49,7 @@ export default function MeScreen() {
       <Badges />
       <Group header={t('me3.booths')}>
         {booths.map((b, i) => (
-          <Row key={b.no} title={`${t('common.booth', { no: b.no })} · ${b.name}`} subtitle={b.village} leading={<IconSquare name="location" bg={colors.accent} />} last={i === booths.length - 1} />
+          <Row key={b.no} title={`${t('common.booth', { no: b.no })} · ${boothText(b.no, b.name)}`} subtitle={b.village} leading={<IconSquare name="location" bg={colors.accent} />} last={i === booths.length - 1} />
         ))}
       </Group>
 
@@ -101,12 +82,6 @@ export default function MeScreen() {
         </Group>
       ) : null}
 
-      {gpsOn ? (
-        <Group footer={loc?.text ?? t('me3.locationHint', { no: booth })}>
-          <Row title={t('me3.setLocation')} leading={<IconSquare name="navigate" bg={colors.accent} />} onPress={() => void setLocation()} last
-            trailing={loc ? <AppText variant="callout" color={loc.ok ? colors.success : colors.danger}>{loc.ok ? '✓' : '!'}</AppText> : null} />
-        </Group>
-      ) : null}
 
       {API_MODE === 'http' ? (
         <Group header={t('me2.account')}>

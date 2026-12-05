@@ -265,7 +265,7 @@ export async function customerRoutes(app: FastifyInstance) {
     const b = parse(z.object({ paused: z.boolean().optional(), deny: z.array(z.enum(ABILITIES)).max(4).optional() }).strict(), req.body);
     const m = await core.query<{ user_id: string }>('SELECT user_id FROM memberships WHERE id = $1', [id]);
     if (!m.rowCount) throw notFound();
-    if (b.paused !== undefined) await core.query('UPDATE memberships SET paused = $2, updated_at = now() WHERE id = $1', [id, b.paused]);
+    if (b.paused !== undefined) await core.query(`UPDATE memberships SET paused = $2, paused_by = CASE WHEN $2 THEN 'super_admin' END, updated_at = now() WHERE id = $1`, [id, b.paused]);
     if (b.deny) await core.query('UPDATE memberships SET deny = $2::text[], updated_at = now() WHERE id = $1', [id, [...new Set(b.deny)]]);
     await audit({ actor: req.userId, role: 'super_admin', action: 'member.access', entity: 'membership', entityId: id, details: b });
     const r = await core.query<{ paused: boolean; deny: string[] }>('SELECT paused, deny FROM memberships WHERE id = $1', [id]);

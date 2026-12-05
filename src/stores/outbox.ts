@@ -75,6 +75,13 @@ export const useOutbox = create<OutboxState>()(
             try {
               results = await send(team, chunk, get().items.length - chunk.length);
             } catch (e) {
+              // spec disable-volunteer D1: disabled in this team → these changes are refused; keep them as problems.
+              if ((e as { code?: string }).code === 'paused') {
+                const at = new Date().toISOString();
+                const ids = new Set(chunk.map((w) => w.id));
+                set((s) => ({ items: s.items.filter((i) => !ids.has(i.id)), problems: [...s.problems, ...chunk.map((w) => ({ write: w, code: 'paused', message: (e as Error).message, at }))] }));
+                continue;
+              }
               set({ lastError: (e as Error).message });
               break; // network/auth: keep everything, in order, try again later
             }

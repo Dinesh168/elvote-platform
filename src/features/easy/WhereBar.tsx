@@ -12,7 +12,7 @@ import { themed } from '@/design/theme';
 import { colors, easy, spacing } from '@/design/tokens';
 import { BoothSheet } from '@/features/common/BoothSheet';
 import { usePrefs } from '@/stores/prefs';
-import { houseList } from './logic';
+import { houseLabel, houseList, houseOption, voterHouseKeys } from './logic';
 import { sectionKey, sectionLabel } from './labels';
 
 interface WhereState { booth: number | null; sec: string | null; house: string | null; set: (o: Partial<Omit<WhereState, 'set'>>) => void }
@@ -23,8 +23,9 @@ export function useWhereFor(booth: number) {
   const w = useWhere();
   return w.booth === booth ? { sec: w.sec, house: w.house } : { sec: null, house: null };
 }
-export const inWhere = (v: Voter, w: { sec: string | null; house: string | null }) =>
-  (!w.sec || sectionKey(v) === w.sec) && (!w.house || v.house === w.house);
+/** `keys` (spec house-size V1): voter → house or NA-xx group, from the whole booth. */
+export const inWhere = (v: Voter, w: { sec: string | null; house: string | null }, keys?: Map<string, string>) =>
+  (!w.sec || sectionKey(v) === w.sec) && (!w.house || (keys?.get(v.id) ?? v.house) === w.house);
 
 export function WhereBar({ voters }: { voters: Voter[] }) {
   const { t } = useTranslation();
@@ -42,7 +43,8 @@ export function WhereBar({ voters }: { voters: Voter[] }) {
     }
     return [...m.entries()].sort((a, b) => (parseInt(a[0], 10) || 0) - (parseInt(b[0], 10) || 0));
   }, [voters, t]);
-  const houses = useMemo(() => houseList(voters.filter((v) => !w.sec || sectionKey(v) === w.sec)), [voters, w.sec]);
+  const hkeys = useMemo(() => voterHouseKeys(voters), [voters]);
+  const houses = useMemo(() => houseList(voters.filter((v) => !w.sec || sectionKey(v) === w.sec), hkeys), [voters, w.sec, hkeys]);
   const pick = (o: { sec?: string | null; house?: string | null }) => { set({ booth, sec: w.sec, house: w.house, ...o }); setSheet(null); };
   const secName = w.sec ? secs.find((x) => x[0] === w.sec)?.[1].label ?? w.sec : t('easy.all');
 
@@ -50,7 +52,7 @@ export function WhereBar({ voters }: { voters: Voter[] }) {
     <View style={s.row}>
       <Drop label={t('easy.booth')} value={String(booth)} onPress={() => setSheet('booth')} />
       <Drop label={t('easy.section')} value={secName} on={!!w.sec} onPress={() => setSheet('sec')} />
-      <Drop label={t('easy.house')} value={w.house ? t('easy.houseNo', { no: w.house }) : t('easy.all')} on={!!w.house} onPress={() => setSheet('house')} />
+      <Drop label={t('easy.house')} value={w.house ? houseLabel(t, w.house) : t('easy.all')} on={!!w.house} onPress={() => setSheet('house')} />
       <BoothSheet visible={sheet === 'booth'} onClose={() => setSheet(null)} />
       <Sheet visible={sheet === 'sec'} title={t('easy.pickSection')} onClose={() => setSheet(null)}>
         <ChoiceRow title={t('easy.allSections')} subtitle={t('easy.nVoters', { n: voters.length })} selected={!w.sec} onPress={() => pick({ sec: null, house: null })} />
@@ -61,7 +63,8 @@ export function WhereBar({ voters }: { voters: Voter[] }) {
       <Sheet visible={sheet === 'house'} title={t('easy.pickHouse')} onClose={() => setSheet(null)}>
         <ChoiceRow title={t('easy.allHouses')} subtitle={t('easy.nHouses', { n: houses.length })} selected={!w.house} onPress={() => pick({ house: null })} />
         {houses.map((h, i) => (
-          <ChoiceRow key={h.house} title={t('easy.houseNo', { no: h.house })} subtitle={t('easy.family', { name: h.head.name })} selected={w.house === h.house} last={i === houses.length - 1} onPress={() => pick({ house: h.house })} />
+          // spec booth-issues-events-colours V2: house number + voter count, no family name
+          <ChoiceRow key={h.house} {...houseOption(t, h)} selected={w.house === h.house} last={i === houses.length - 1} onPress={() => pick({ house: h.house })} />
         ))}
       </Sheet>
     </View>

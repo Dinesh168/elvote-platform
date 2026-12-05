@@ -51,7 +51,7 @@ describe('filterVoters (TC-V3-1..5)', () => {
     const withM = [v(1, { mobile: '9876543210', group: 'our' }), v(2, { group: 'our' }), v(3, { mobile: '9876543211' })];
     expect(sno(filterVoters(withM, { booth: 112, preset: 'ourMobile' }))).toEqual([1]);
     expect(sno(filterVoters(withM, { booth: 112, preset: 'withMobile', chip: 'todo' }))).toEqual([3]);
-    expect(sno(filterVoters(voters, { booth: 112, preset: 'ageFirst' }))).toEqual([46]);
+    expect(sno(filterVoters(voters, { booth: 112, preset: 'ageFirst' }))).toEqual([45, 46]); // 18–22 since 2026-11-27 (spec booth-address-first-voter F1)
   });
   it('same-address filter beats search', () => {
     expect(sno(filterVoters(voters, { booth: 112, q: 'xyz', house: '14' }))).toEqual([43, 44]);

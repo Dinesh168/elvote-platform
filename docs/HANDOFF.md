@@ -2,6 +2,8 @@
 
 Last updated: 2026-11-23 (theelvote account session).
 
+> **Open bugs: see `docs/BUG.md`** (9 from the 2026-12-04 code review, 3 important; not fixed yet).
+
 ## Committed and deployed
 - Branch `feature/usability-r2` (commit `dde384c`, pushed to `platform`): usability round 2
   (spec `docs/specs/usability-r2.md`) — phone upload fix, one role per account, team bar + quiet sync,
@@ -99,8 +101,22 @@ tsc / eslint / jest / vitest → deploy demo → `eas update` + new APK only if 
 - BUILT 2026-11-25 on branch feature/easy-redesign (not committed): spec docs/specs/easy-redesign.md (built), tests docs/test-cases/easy-redesign.md.
   Server 233/233, app 156/156. Checked on the Android emulator against a local API (see test-case results).
 - Waiting on owner: (1) `npx eas-cli login` (Expo account not signed in on this PC) so the APK can be built;
-  (2) approval to deploy backend-v2 + migrations core/012 and state/008 to the demo server (app falls back to the booth table until then);
+  (2) DONE 2026-11-25: backend-v2 (commit a89d9fc) + migrations core/012 and state/008 deployed to the demo server; backups
+      /root/backups/demo_elvote_*-20261125-0503.dump and elvote-v2-demo-api-20261125-0503.tgz. Android demo APK built (EAS c7fed26b).
+      Then 08746cf (PR #2): backend (field.ts, backup api-20261125-0624), APK EAS b6738773, website rebuilt + deployed (backup elvote-v2-demo-web-20261125-0934.tgz);
   (3) "commit and push".
+- 2026-11-25 later: EAS update 8eb7a080 (channel demo, 08746cf) published for Expo Go on iPhone.
+- NEXT (owner asked to resume from another Claude account): **iPhone ad hoc build (.ipa, installs like the APK)**. Owner HAS an
+  Apple Developer account. Steps:
+  1. Firebase project `elvote-max` → Project settings → Add app → iOS, bundle ID `in.champn.elvote.demo` → download
+     `GoogleService-Info.plist` (not done yet; Claude in Chrome was not connected, so owner does it or connects the extension).
+     Put it in the repo root (gitignored), then upload it as EAS file var `GOOGLE_SERVICE_INFO_PLIST` (environment `preview`, sensitive).
+  2. Owner runs (needs Apple login + 2FA): `$env:APP_VARIANT="demo"; $env:EAS_PROJECT_ID="cf30fc3e-caf9-4362-9cf6-9ff710cb5afb"; npx eas-cli device:create`
+     → open the link in Safari on each iPhone.
+  3. Owner runs: same env + `npx eas-cli build -p ios --profile demo` → Yes to Apple login / generate certs, pick the devices.
+     iPhone: Settings → Privacy & Security → Developer Mode on.
+  Note: eas CLI commands must set APP_VARIANT=demo + EAS_PROJECT_ID, else they hit project ab4733a5 (not authorized for dinesh1255).
+  SSH to the demo server: `ssh elvote-api` (key ~/.ssh/digitialOcean).
 - Local tooling: Node 22.20 portable in the session scratchpad (machine Node 20.8 is too old for vitest/embedded-postgres); backend-v2/.env created locally (gitignored).
 
 ## Admin fixes round 1 (2026-11-25, branch feature/easy-redesign, NOT committed, NOT deployed)
@@ -109,3 +125,184 @@ tsc / eslint / jest / vitest → deploy demo → `eas update` + new APK only if 
   tabBarButton); Complete data drew every booth (now 10, max 25); Sheet had no scroll; old-server fallback sent zone names.
 - Server change: `GET /v1/m/:mid/search` structured form (no migration). Needs a demo API deploy + EAS update (owner approval).
 - Local tooling this session: Node 22 from the earlier session scratchpad; Playwright scripts in this session's scratchpad.
+
+## 2026-11-29: Booth issues, disable volunteer, location consent, assembly boundary (DEPLOYED to production, NOT committed)
+- Specs: `docs/specs/issues.md`, `disable-volunteer.md`, `location-consent.md`; test cases in `docs/test-cases/` (same names).
+- Server: `routes/issues.ts`, `PATCH /v1/m/:mid/team/:membershipId/access`; migrations state/012_issues.sql, core/013_paused_by.sql.
+  Tests 99zzzz-issues + 99zzzzz-disable (server 278/278). App 183/183, tsc + eslint clean.
+- App: `/issues` (volunteer), `/admin/issues`, Team Disable/Enable, issue offline queue (`elvote.issues.v1`), location asked only by
+  the polling-day tracker; owner's permission text in app.json (needs a NEW native build) + `pd.gateWhy` (OTA).
+- Owner decisions: no photos, no location on issues; admin cannot undo a provider pause; volunteers only; paused changes → problems.
+- Deployed 2026-11-29 14:24 (owner approved): backups /root/backups/demo_elvote_{core,pb,up}-20261129-1424.dump + elvote-v2-demo-api-20261129-1424.tgz;
+  migrations rehearsed on restored copies (dropped after); only the 9 changed files uploaded; data counts identical before/after.
+  EAS update f42eef48-73ba-4013-ab68-933148e657c9 (channel production, exposdk:58.0.0).
+- PB outlines (117 ACs, DataMeet CC BY 2.5 IN) loaded into production 2026-11-29 (see spec assembly-boundary § Loaded data).
+- Still to do: UP outlines (owner's file, validated) not loaded; DataMeet attribution on the map; website not swapped (needs owner OK); manual TCs on iPhone/web;
+  new native build (IPA/APK) needed for the phone permission text in app.json; web site not rebuilt yet; commit on a branch.
+- Assembly boundary (spec assembly-boundary): state migration 013 `ac_boundaries`, `routes/boundaries.ts`, `/platform/boundaries`,
+  admin Map outline. Volunteers: none (owner). Real UP file validated locally (403 ACs). After deploy, super-admin uploads the UP
+  file from Platform → Assembly boundaries. Server 286/286, app 184/184.
+- Later 2026-11-29 (owner confirmed, OTA `aac1389d-2473-490b-a6ff-506dd45cfb7f` channel production):
+  copy EPIC only on long-press / double tap (spec voter-surname-epic V1 changed); WhatsApp slip (spec whatsapp-slip W1/W2:
+  voter with number → wa.me chat with slip text, PDF via share sheet). W3 (Android PDF straight to the number) needs a native
+  share module → later APK.
+- Android AAB build 402e130e (release-store, versionCode 5), signing key SHA-1 …4A:0A (owner asked "SHA ends with 0A";
+  EAS also holds an older key …C6:E0, used by build 66e2b14d).
+- Pending owner: house list layout (no family grouping; owner: "show the house number then list like serial-number voters"),
+  India-compliant map tiles (Mappls proposal, needs key), website swap, UP outlines load, iOS build for the permission text.
+- 2026-12-01: booth labels reverted to the polling station name (OTA 832a4683; spec booth-address-first-voter B1 reverted).
+  Voter WhatsApp button + "Send voter slip" + admin Map "My location" (in-app message first) + Report issue on the admin
+  booth page (separate, revert steps in docs/specs/booth-page-issue.md): OTA e5b650df. app.json location text changed
+  (spec whatsapp-mylocation M1) → needs the next iOS/Android build for the phone pop-up text.
+
+## 2026-12-03: Booth issues flow, fixed team code, no family names, team calendar, party colours (DEPLOYED to production, NOT committed)
+- Deployed 2026-12-03 13:38 UTC (owner approved): backups /root/backups/demo_elvote_{core,pb,up}-20261203-1337.dump + elvote-v2-demo-api-20261203-1337.tgz;
+  migrations rehearsed on restored copies (dropped); 14 changed files uploaded; pm2 elvote-v2-demo restarted. OTA 564f4f80-125c-43e3-8177-ee5fbf224303
+  (channel production, exposdk:58.0.0). Website /var/www/elvote-v2-prod NOT rebuilt (last 2026-11-27; owner OK needed).
+- House-size request: confirmed and built locally, see the next section.
+- Spec `docs/specs/booth-issues-events-colours.md` (confirmed), tests `docs/test-cases/booth-issues-events-colours.md`.
+- Server: `routes/teamEvents.ts`, `lib/teamEvents.ts` (reminder sweep every 60 s in main.ts), `lib/joinCode.ts`; join-code GET/PUT,
+  party colour PATCH, trend/results-map `colours`, volunteers may set issue status. Migrations core/014, core/015, state/014, state/015
+  (applied to the local dev DB cleanly). Server 311/311, app 211/211, tsc + eslint clean (0 errors).
+- App: Team QR (fixed code, Save as PDF, super-admin Replace), Parties colour picker, Trend/map party colours + map "Who won",
+  BoothIssuesCard on admin booth page + volunteer Home, house picker without names, Team calendar (/admin/calendar, /calendar), Home "Today".
+- Still to do: screenshots on web/Android (Chrome extension was not connected; Playwright reached only the welcome page),
+  manual TCs, then owner approval for commit + production migrations (pg_dump first) + API deploy + OTA.
+
+## 2026-12-03: Houses by size + NA family groups (DEPLOYED 14:38–15:00 UTC, NOT committed)
+- Spec `docs/specs/house-size.md` (confirmed), tests `docs/test-cases/house-size.md`.
+- Rule `houseKeys.ts` exists twice, keep in step: `src/features/easy/houseKeys.ts` (app) and `backend-v2/src/lib/houseKeys.ts` (server).
+- Server: state migration 016 (4 columns + marks every booth dirty), `lib/stats.ts` recompute uses the house keys, COUNTER_COLS in admin.ts.
+  Note: `houses` / house colour counts change (missing values no longer one giant house). Server 315/315, app 219/219, tsc clean.
+- App: Houses by size tile group (dashboard, place, booth page), booth list → filtered Houses list, House size filter, NA-xx in
+  lists / picker / house page.
+
+## 2026-12-03: Block view + AC 50 booth data (DEPLOYED with house-size, NOT committed)
+- Spec `docs/specs/block-ac50-meta.md`, tests `docs/test-cases/block-ac50-meta.md`; migration state/017; `scripts/booth-meta.ts` + `scripts/data/pb-blocks.json`.
+- Deploy (owner approved "deploy backend, website and any"): backups /root/backups/*-20261203-1438 (pb, up dumps, api tgz, web tgz);
+  rehearsed 016/017 + booth-meta on restored rh_pb (dropped); migrations 016/017 on demo_elvote_pb/up; 8 files copied; pm2 restarted
+  (/health 200); AC 50: 236 booths updated, old values /root/backups/ac50_booths_old-20261203-1438.csv, export vs Excel 0 differences;
+  stats recount done (bands sum = houses). Website /var/www/elvote-v2-prod replaced (old kept at /var/www/elvote-v2-prod.old-1438).
+  OTA 086b9de7-5b73-4e4f-b6dd-7954953e3ef5 (production, exposdk:58.0.0). Staging dir /root/stage-1438 can be deleted.
+- Not done: visual check of new screens on device/web; commit.
+
+## 2026-12-03: Show password eye button (OTA + website DEPLOYED, NOT committed)
+- Spec `docs/specs/show-password.md`, tests `docs/test-cases/show-password.md`, `src/design/components/Field.test.tsx`.
+  `Field` prop `reveal={{show, hide}}`; used on login (sign in + create account) and delete-account. Pass key stays hidden.
+- OTA dba5c006-3380-4706-aa28-1beb9a0b0d02 (production). Website deployed 15:00 UTC (backup /root/backups/web-elvote-v2-prod-20261203-1500.tgz,
+  previous site kept at /var/www/elvote-v2-prod.prev).
+
+## 2026-12-03 15:04 UTC: party colours Set A (production DB updated)
+- Owner: AAP/INC/SAD were all blue. Chose Set A: INC #138808 green, SAD #8B1A1A maroon (AAP, BJP, SP, BSP unchanged).
+  Backup /root/backups/demo_elvote_core-20261203-1504.dump; `parties.colour` updated for INC and SAD only. Takes effect from the server, no release needed.
+- Picker swatches in `src/design/tokens.ts` partyPalette.real updated to match (ships with the next OTA/website build).
+
+## 2026-12-03: nav fixes (RELEASED 15:18 UTC, NOT committed)
+- Spec `docs/specs/nav-places.md`: Trend tab right after Map (also on polling day); side menu Zones · Blocks · Areas · Booths
+  → `/admin/booths-all?by=…` (Blocks/Areas only with data); "Team calendar" → "Meetings & Events"; + Schedule / + Report issue
+  now in the team bar on phones (were hidden). Party picker swatches (INC green, SAD maroon). App 225/225, tsc clean.
+- OTA 605a96be-5177-448c-a0d0-8f80fb5c676e (production); website swapped (backup /root/backups/web-elvote-v2-prod-20261203-1518.tgz).
+
+- 2026-12-03 18:00 UTC: replaced the 3 team codes that were not stored on the server (AAP PB 150, INC PB 3, INC PB 50), as super-admin, with audit rows `joincode.replace`. Backup: /root/backups/demo_elvote_core-20261203-1800-joincodes.dump.
+
+## 2026-12-04: trend places, meetings summary, house voter %, map meetings (DEPLOYED 03:11–03:20 UTC, NOT committed)
+- Owner said "deploy". Backups /root/backups/demo_elvote_{pb,up}-20261204-0311.dump + elvote-v2-demo-api-20261204-0311.tgz;
+  018/019 rehearsed on restored copies (dropped); 8 files uploaded (2 migrations, lib/places.ts, lib/stats.ts, lib/teamEvents.ts,
+  routes/admin.ts, routes/results.ts, routes/teamEvents.ts); db:migrate; pm2 elvote-v2-demo restarted (/health 200);
+  recount done (pb 814, up 394 booths; band voters sum = total everywhere). OTA 609b712c-cb6e-4b9c-a452-ee78e4b92501.
+  Website swapped (backup /root/backups/web-elvote-v2-prod-20261204-0320.tgz, previous at /var/www/elvote-v2-prod.prev).
+- Full server/app suites NOT rerun after the last test fixes (local DB was stopped for low memory); only affected files rerun.
+- Spec `docs/specs/trend-meetings-places.md` (confirmed by owner), TCs `docs/test-cases/trend-meetings-places.md`.
+- New state migrations 018 (team_events block/area, additive) and 019 (stats_booth house_voters_*, marks all booths dirty → recount).
+- Deploy needs: pg_dump of demo_elvote_pb + demo_elvote_up → migrations 018/019 → API deploy + pm2 reload → stats recount → OTA + website. All waiting for owner "deploy".
+- Not done: visual check of the changed screens.
+
+## 2026-12-04: phones / map scheduled / delete meetings / volunteer visibility / smart search (DEPLOYED 08:44–08:55 UTC, NOT committed)
+- Owner: "run test and deploy it". Server 344/344, app 244/244. Backups /root/backups/demo_elvote_{pb,up}-20261204-0844.dump +
+  elvote-v2-demo-api-20261204-0844.tgz; 020 rehearsed on copies (dropped); 6 files uploaded (md5 checked); pm2 restarted (/health 200).
+  OTA 89750bbd-7200-405a-a981-8cfc11aa1027. Website swapped (backup web-elvote-v2-prod-20261204-0855.tgz, previous at .prev).
+- Found: 06:54 UTC Ubuntu unattended-upgrade restarted Postgres → API crashed on an idle pool client error (no pool 'error'
+  handler) → pm2 restarted it. Not caused by a release. Follow-up (needs owner OK): add pool.on('error') in src/db/pools.ts.
+- Spec `docs/specs/phones-meetings-search.md` (owner "confirm", all defaults), TCs `docs/test-cases/phones-meetings-search.md`.
+- Server: state/020 (team_events.removed_at/by, additive); routes/teamEvents.ts (hard delete, volunteers get none), lib/teamEvents.ts
+  (reminders admins only), routes/admin.ts (/map meetingsNext), routes/issues.ts (A6 visibility), routes/field.ts (search ranking + pg_trgm close).
+  New test test/99zzzzzzzzzzz-phones-meetings-search.test.ts; old tests updated for A5/A6 (bief TC-EV-5, 9/10, IB-3, IB-5; issues TC-IS-9; trend TC-EV-2).
+- App: src/lib/search.ts (+ test) used by Select and all list searches; home.tsx (phones, houses by size, no TodayEvent); SideMenu (no volunteer calendar);
+  map.tsx (Completed | Scheduled); meetings.tsx + CalendarView (Delete); search.tsx ("Did you mean"); i18n en/hi/pa.
+- App: tsc clean, eslint 0 errors. TC-SR-2 adjusted: many test voters share a first name, so it checks close matches for that first name.
+
+## 2026-12-04: API survives a database restart (DEPLOYED 09:52 UTC, NOT committed)
+- Deployed: backup /root/backups/elvote-v2-demo-api-20261204-0952.tgz; pools.ts uploaded (md5 checked); pm2 restarted, /health 200, no new errors.
+- Owner picked "Fix API crash". Spec `docs/specs/db-reconnect.md`, TCs `docs/test-cases/db-reconnect.md`, test `backend-v2/test/0a-db-reconnect.test.ts`.
+- `backend-v2/src/db/pools.ts`: `makePool()` adds a pool 'error' listener (logs code + message) for core and state pools. Server 346/346, tsc clean.
+
+- Screen check not done: Chrome extension not connected, no Playwright in the repo. Local dev DBs now have migrations 018–020.
+
+## 2026-12-04: map "Who won" removed (RELEASED 10:23 UTC, NOT committed)
+- Spec docs/specs/map-no-winner.md; src/features/map/modes.ts (+ test), src/app/admin/map.tsx. App only.
+- OTA d48ae5e7-380f-42c1-89d6-c0a7dc80462d; website swapped (backup /root/backups/web-elvote-v2-prod-20261204-1023.tgz).
+
+## 2026-12-04 10:40 UTC: committed and pushed
+- All work above ("NOT committed" entries from 2026-11-27 on) is in commit a29a84c on branch `feature/dec-releases`, pushed to `platform` (Dinesh168/elvote-platform). No PR opened; `main` not changed.
+
+## 2026-12-04: red Delete button (D1), schedule calendar + reminder (S1/S2), notifications (N1–N3) (RELEASED 11:09–11:15 UTC, NOT committed)
+- Owner: "yes" (D1, released earlier as OTA dd58edc4); "done- once deploy then tell me" (S1/S2 + notifications, all defaults).
+- Specs docs/specs/{delete-button,schedule-date-remind,notifications}.md; TCs in docs/test-cases/ (same names).
+- Server: core/016 (notifications, team_messages; additive); lib/notify.ts stores every notice per recipient + team_message type + 90-day purge
+  (hourly in main.ts); routes/notifications.ts (list / unread / read, POST /v1/m/:mid/team/message); account erase deletes notices.
+  Test backend-v2/test/99zzzzzzzzzzzz-notifications.test.ts (14). Server 360/360.
+- App: features/events/DateField.tsx (calendar), reminder Select + line in CalendarView; features/notifications (Bell in TeamBar, logic + test);
+  app/notifications.tsx; app/admin/(more)/message.tsx; Team "Send message" button; i18n notif.* / tmsg.*. App 255/255, tsc + eslint clean.
+- Deploy: backups /root/backups/demo_elvote_core-20261204-1109.dump + elvote-v2-demo-api-20261204-1109.tgz; 016 rehearsed on a copy (dropped);
+  9 files md5-checked; db:migrate (core 016); pm2 restarted, /health 200. OTA 22dcb521-b8a5-4a3c-bcfb-8403fd0ebd23.
+  Website swapped (backup web-elvote-v2-prod-20261204-1114.tgz, previous at .prev).
+- Not stored: polling-day presence alerts. Not done: screen check on a device (owner to test on iOS).
+
+## 2026-12-04 11:30 UTC: PB AC 50 booth areas updated from owner's sheet (production data change, owner "confirm")
+- Source: owner's "50_data (1) (1).xlsx" (columns area = Punjabi, area_en = English), matched on part number. Only `booths.area`, `area_local`
+  (+ `updated_at`) of AC 50 in demo_elvote_pb. 124 of 236 booths changed (112 already matched); 7 entries tidied (spaces / trailing comma). AC 50 now has 201 areas.
+- Safety: backup /root/backups/demo_elvote_pb-20261204-1128.dump + old values ac50-areas-before-20261204-1128.csv; rehearsed on a copy (dropped);
+  one transaction with count checks (aborts unless exactly 124); other ACs' booth rows hash-identical before/after; re-check 236/236 match the sheet. No restart.
+- Undo: load ac50-areas-before-20261204-1128.csv into a temp table and set area / area_local back by part_no for ac_no = 50.
+
+## 2026-12-04: one "Message volunteers" page (M1–M6) (RELEASED 11:45–11:48 UTC, NOT committed)
+- Owner "confirm" (defaults: both limits kept, Team tab = whole team ticked, replaces U1–U5). Spec docs/specs/message-volunteers.md, TCs docs/test-cases/message-volunteers.md.
+- Server: lib/notify.ts (templates booth_needs_you / days_left / call_me), routes/notifications.ts (12-hour rule via reminders_sent, skipped names). No DB change.
+  Test backend-v2/test/99zzzzzzzzzzzzz-message-volunteers.test.ts; notifications test resets reminders_sent per send. Server 363/363.
+- App: src/features/messages/{MessageVolunteers.tsx, logic.ts (+test), params.ts}; routes admin/(more)/message.tsx (from=team) and admin/(dashboard)/remind.tsx (from=quiet)
+  both render it; PlaceView adds "Message volunteers" on place pages (from=place). App 263/263, tsc + eslint clean.
+- Deploy: backup /root/backups/elvote-v2-demo-api-20261204-1145.tgz; 2 files md5-checked; pm2 restarted, /health 200. OTA e4f0d03f-3f70-4435-800e-dc84676ef76a.
+  Website swapped (backup web-elvote-v2-prod-20261204-1147.tgz). APK build 7d271779-58c0-4fe9-b019-208f893ff936 (release profile, versionCode 8) started.
+
+## 2026-12-04 ~12:10 UTC: Message volunteers revision W1–W5 (RELEASED, NOT committed)
+- "Send to" drop-down + MultiSelect checkboxes (blocks / zones / booths / volunteers) + "Only quiet volunteers". New src/design/components/MultiSelect.tsx;
+  logic recipients() / initialChoice(). App only. App 264/264. OTA 96647543-f644-4058-bf58-795f2e094ef7 (first try failed: Expo GraphQL error, retried);
+  website swapped (backup web-elvote-v2-prod-20261204-1200.tgz).
+- APK 7d271779 (versionCode 8, release profile) FINISHED: https://expo.dev/artifacts/eas/uAKjgpY6o8Lg8t2_nPP1hHfe57r7OmPx1ZOFuD_GXjw.apk
+- Waiting for owner: Trend multi-select (T1–T3) plan "confirm".
+
+## 2026-12-05: volunteer summary (A1–A5, B1) + surnames by place (O1, A1–A3, B1) (DEPLOYED 08:47–08:55 UTC, NOT committed)
+- Owner "confirm" on both intakes (all defaults); "once test cases passed - deploy it".
+- Specs docs/specs/{volunteer-summary,surnames-places}.md; TCs docs/test-cases/ (same names). Server 388/388, app 276/276, tsc + eslint clean.
+- Server: lib/volunteerSummary.ts + GET /v1/m/:mid/team/:membershipId/summary; lib/surnames.ts (O1 rule in SQL, multi-place filter, places list)
+  + GET /surnames (kind/keys, noSurname, places) + GET /surnames/booths; state migration 021 (index contact_events_user).
+- App: features/team/VolunteerSummary.tsx (+ summaryLogic); Team rows open the summary, one-tap Call kept; booth page + Reports → Volunteer work open it;
+  admin Surnames: Show + MultiSelect, tappable rows → per-booth sheet, No surname last; features/voters/surnames.ts surnameOf (same rule) for volunteers.
+  Tests TC-V4-3 / TC-VSE-1 updated to the new one-word rule. i18n vsum.*, asur.* (en/hi/pa).
+- Deploy: backups /root/backups/demo_elvote_{pb,up}-20261205-0847.dump + elvote-v2-demo-api-20261205-0847.tgz; 021 rehearsed on a restored pb copy
+  (128 ms, dropped); 4 files md5-checked; db:migrate (pb, up 021); pm2 elvote-v2-demo restarted, /health 200, new routes 401 unauthenticated.
+  OTA 392deb64-002e-48ae-99d9-0fb1bb5747d3. Website swapped (backup web-elvote-v2-prod-20261205-0854.tgz, previous at .prev).
+- Not done: screen checks on web / Android (TC-VS-16..19, TC-SP-9..10) — Chrome extension not connected.
+- Queued owner requests (need intake + confirm): dashboard group donut overlap; schedule meeting Where = Area / Booth only; dashboard booth tiles
+  (with / without volunteer, Strong / Moderate / Weak, tappable); "Swing" → "Target" text; remove "Not living here" from dashboard; Settings vs side menu duplicates.
+
+## 2026-12-05: dashboard bar + Booths tiles, meetings Area/Booth, Target wording, Not living removed, menus (DEPLOYED 09:12–09:17 UTC, NOT committed)
+- Owner "confirm" on the combined proposal (D1–D3, M1, T1, S1, all defaults). Spec docs/specs/dash-menu-text.md, TCs docs/test-cases/dash-menu-text.md.
+- Server: booth-stats rows gain `strength` (routes/admin.ts). App: GroupBar (kit), Booths tiles + booth-list filters vol/str, meetingLevels (Area/Booth),
+  DASH_GROUPS without living, Settings/side menu de-duplicated, i18n Swing → Target (en/hi/pa; election "swing booths" kept), easy.bt/cat/g.booths.
+  Tests updated as decided: TC-AF-U4, TC-ER-UI2. Server 389/389, app 283/283.
+- Deploy: backup /root/backups/elvote-v2-demo-api-20261205-0912.tgz; admin.ts md5-checked; pm2 restarted, /health 200. OTA 24e573d4-3073-4744-996b-dd09d1e790ac.
+  Website swapped (backup web-elvote-v2-prod-20261205-0917.tgz, previous at .prev). No DB change.
+- Not done: screen checks (TC-DM-10, and earlier TC-VS-16..19, TC-SP-9..10).
+
+- 2026-12-05: all work above marked "NOT committed" (12-04 notifications onward and the 12-05 releases) is in commit 7d5f3c2 on branch `feature/dec-releases`, pushed to `platform` (Dinesh168/elvote-platform). No PR opened; `main` not changed.

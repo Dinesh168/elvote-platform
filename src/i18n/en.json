@@ -16,7 +16,8 @@
     "search": "Search",
     "close": "Close",
     "noInternet": "No internet. Check the connection and try again.",
-    "loadErrorCode": "Could not load (the server answered {{code}}). Try again."
+    "loadErrorCode": "Could not load (the server answered {{code}}). Try again.",
+    "didYouMean": "Did you mean"
   },
   "tabs": {
     "home": "Home",
@@ -77,7 +78,7 @@
   },
   "groups": {
     "our": "Our",
-    "target": "Swing",
+    "target": "Target",
     "opp": "Opposition",
     "none": "Not met"
   },
@@ -115,16 +116,16 @@
     "withMobile": "Voters with mobile",
     "withoutMobile": "Without mobile",
     "ourMobile": "Our, with mobile",
-    "targetMobile": "Swing, with mobile",
+    "targetMobile": "Target, with mobile",
     "oppMobile": "Opposition, with mobile",
     "totalHouses": "Total houses",
     "ourHouses": "Our houses",
-    "targetHouses": "Swing houses",
+    "targetHouses": "Target houses",
     "oppHouses": "Opposition houses",
     "ourHousesMobile": "Our houses with mobile",
-    "targetHousesMobile": "Swing houses with mobile",
+    "targetHousesMobile": "Target houses with mobile",
     "oppHousesMobile": "Opposition houses with mobile",
-    "ageFirst": "First-time voters (18–20)",
+    "ageFirst": "First time voters (18–22)",
     "ageYoung": "Young (21–35)",
     "ageMid": "Middle age (36–60)",
     "ageSenior": "Senior (61+)",
@@ -133,6 +134,9 @@
     "third": "Third gender"
   },
   "voters": {
+    "leavesList": "Saved. This voter will leave this list when you close the card.",
+    "epicCopied": "Copied",
+    "copyEpicA11y": "Copy EPIC {{epic}}",
     "title": "Voters",
     "searchPh": "House no., name, EPIC or age",
     "houseWise": "House-wise",
@@ -179,7 +183,8 @@
     "markHouse": "Mark house",
     "markHouseTitle": "House {{house}}: all {{count}} voters",
     "markHouseHint": "Sets the group for everyone in this house. You can undo it.",
-    "houseSaved": "House {{house}}: {{count}} voters marked {{group}}"
+    "houseSaved": "House {{house}}: {{count}} voters marked {{group}}",
+    "copyEpicHint": "Press and hold, or tap twice quickly, to copy"
   },
   "poll": {
     "title": "Polling day",
@@ -317,7 +322,9 @@
     "badEmail": "Enter a valid email address.",
     "otherMethod": "This email signs in another way. Try Continue with Google.",
     "popupBlocked": "Your browser blocked the Google window. Allow pop-ups and try again.",
-    "subtitleEmail": "Sign in with your email and password."
+    "subtitleEmail": "Sign in with your email and password.",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
   },
   "admin": {
     "tabs": {
@@ -345,7 +352,7 @@
     "groupMobile": "{{group}}, with mobile",
     "migrated": "Moved away",
     "ages": "Age groups",
-    "firstTime": "First-time (18–20)",
+    "firstTime": "First time voter (18–22)",
     "young": "Young (18–34)",
     "mid": "Middle (35–59)",
     "senior": "Senior (60+)",
@@ -386,7 +393,6 @@
     "start": "Start (YYYY-MM-DD)",
     "end": "End (YYYY-MM-DD)",
     "where": "Where",
-    "allBooths": "All booths",
     "someZones": "Selected zones",
     "create": "Create drive",
     "targetedDone": "{{completed}} of {{targeted}} done",
@@ -399,9 +405,9 @@
     "deleteDrive": "Delete drive",
     "kinds": {
       "women": "Women outreach",
-      "first_time": "First-time voters",
+      "first_time": "First time voters",
       "young": "Young voters",
-      "target": "Swing voters",
+      "target": "Target voters",
       "our": "Our voters",
       "senior": "Senior citizens",
       "migrated": "Migrated voters",
@@ -546,7 +552,10 @@
     "address": "Address",
     "epic": "EPIC",
     "hint": "The slip is shared as a PDF through WhatsApp or any app.",
-    "notFound": "This voter is not in the list on this phone."
+    "notFound": "This voter is not in the list on this phone.",
+    "toWhatsApp": "Send on WhatsApp to {{number}}",
+    "noWhatsApp": "WhatsApp could not be opened on this phone.",
+    "hintNumber": "WhatsApp opens this voter’s chat with the slip text. Tap Send there. Use “Share slip (PDF)” to send the PDF."
   },
   "help": {
     "title": "Needs help to vote",
@@ -669,7 +678,8 @@
       "slip": "Voter slip",
       "surnames": "Surnames",
       "help": "Help-to-vote list",
-      "boothGps": "Booth GPS location"
+      "boothGps": "Booth GPS location",
+      "issues": "Booth issues"
     },
     "featureSub": {
       "map": "Admin map of booths by % contacted",
@@ -679,7 +689,8 @@
       "slip": "Share or print a voter slip",
       "surnames": "Families by surname",
       "help": "Voters who need help to vote",
-      "boothGps": "Volunteers save the booth location"
+      "boothGps": "Volunteers save the booth location",
+      "issues": "Volunteers report local problems; admins track them"
     },
     "langHint": "The team’s app opens in the default language the first time. People can switch only between the languages that are on.",
     "default": "Default",
@@ -822,7 +833,7 @@
     "awayTitle": "You are away from your booth",
     "awayBody": "You are {{m}} m from Booth {{no}}. Please go back.",
     "gateTitle": "Polling day: turn on location",
-    "gateWhy": "Your team sees that you are at your booth. Your location is used only today, during voting hours.",
+    "gateWhy": "ELVOTE requires access to your location solely to verify your presence at your assigned polling station on polling day. Your location is not used for routine field activities or advertising purposes.",
     "gateWhen": "{{name}} · {{from}} to {{to}}",
     "servicesOff": "Location is switched off on this phone. Turn it on in your phone settings.",
     "blocked": "Location is blocked for ElVote. Open settings, tap Location, and choose “Allow all the time”.",
@@ -1217,14 +1228,19 @@
     "a11y": "Team QR code. Code {{code}}",
     "codeLabel": "Team code",
     "howTo": "Volunteers open ElVote → Join your team → Scan team QR code, or type this code.",
-    "none": "No team code on this phone yet.",
-    "noneHint": "Create a code to show or share. A new code replaces the old one.",
+    "none": "No team code yet.",
+    "noneHint": "Create the team code once. It stays the same for every admin and phone.",
     "share": "Share code",
     "shareText": "Join {{team}} on ElVote. Team code: {{code}}\n{{link}}",
     "newCode": "New code",
     "create": "Create team code",
     "newTitle": "Make a new team code?",
-    "newBody": "The old code and any printed QR stop working. Volunteers already in the team are not affected."
+    "newBody": "The old code and any printed QR stop working. Volunteers already in the team are not affected.",
+    "pdf": "Save as PDF",
+    "replace": "Replace team code",
+    "lostTitle": "The team code is not saved on the server yet.",
+    "lost": "Open this page on the phone that made the code, or ask the super-admin for a new team code.",
+    "lostSup": "Nobody has the old code on this server. Replace it to make a new one."
   },
   "join": {
     "sub": "Scan the team QR code or type the code your admin gave you.",
@@ -1251,6 +1267,10 @@
     "notChosen": "Not chosen"
   },
   "asur": {
+    "zone": "Zone",
+    "assembly": "Whole assembly",
+    "show": "Show",
+    "booth": "Booth",
     "title": "Surnames",
     "rowSub": "Voter count for every surname",
     "requests": "Volunteer requests",
@@ -1262,7 +1282,14 @@
     "most": "Most voters",
     "az": "A–Z",
     "a11y": "{{name}}: {{n}} voters, {{met}}% met, {{our}}% our",
-    "line": "{{met}}% met · {{our}}% our · {{target}} swing · {{opp}} opp."
+    "line": "{{met}}% met · {{our}}% our · {{target}} target · {{opp}} opp.",
+    "noSurname": "No surname",
+    "pick": "Pick places",
+    "allPlaces": "Whole assembly",
+    "inBooths": "In each booth",
+    "totalN": "Total {{n}}",
+    "boothRow": "{{n}} voters · {{met}}% met · {{our}}% Ours",
+    "tapHint": "Tap a surname to see it booth by booth"
   },
   "asAdmin": {
     "strip": "Super-admin · {{team}}",
@@ -1270,12 +1297,9 @@
     "open": "Open as admin"
   },
   "trend": {
-    "title": "Map & Trend",
+    "title": "Trend",
     "menuSub": "Past elections: vote share, swing, booths",
     "none": "No past results yet. The super-admin loads them.",
-    "levelLabel": "Show by",
-    "byZone": "Zone / booth",
-    "byVillage": "Village",
     "byYear": "Vote share by year",
     "sample": "Sample data for the demo.",
     "source": "Past results are loaded by the super-admin. Admins can only view.",
@@ -1284,7 +1308,6 @@
     "closeSub": "Easiest to win · see on map",
     "children": {
       "assembly": "Zones · tap for zone trend",
-      "villages": "Villages · tap for village trend",
       "booths": "Booths · tap for booth trend"
     },
     "wonBy": "won by {{n}}",
@@ -1306,12 +1329,32 @@
     "estimated_one": "estimated",
     "estimated_other": "{{count}} booths estimated",
     "shareChart": "Vote share by party, {{year}}",
-    "overYears": "Our share vs main rival over the years"
+    "overYears": "Our share vs main rival over the years",
+    "show": "Show",
+    "kind": {
+      "assembly": "Whole assembly",
+      "zone": "Zone",
+      "block": "Block",
+      "area": "Area",
+      "booth": "Booth"
+    },
+    "pick": {
+      "zone": "Pick a zone",
+      "block": "Pick a block",
+      "area": "Pick an area",
+      "booth": "Pick a booth"
+    },
+    "noZone": "No zone",
+    "combined": "{{count}} places: {{names}}",
+    "all": "All",
+    "strengthPick": "Pick all {{label}} booths, {{count}}",
+    "strengthTitle": "{{label}} booths ({{count}})",
+    "strengthFor": "{{label}} for {{party}}"
   },
   "results": {
     "title": "Past results",
     "titleYear": "{{year}} results",
-    "sub": "Coloured for {{party}}",
+    "sub": "Election results per booth for Trend",
     "colourBy": "Colour by",
     "whoWon": "Who won",
     "ourShare": "Our share",
@@ -1340,7 +1383,7 @@
     "tough": "Tough",
     "safeDo": "Won by 100+ · keep ours voting.",
     "swingDo": "Within 100 votes · win these first.",
-    "toughDo": "Lost by 100+ · find swing voters.",
+    "toughDo": "Lost by 100+ · find target voters.",
     "booth": "Booth {{no}}",
     "noVolunteer": "No volunteer",
     "empty": "None"
@@ -1449,7 +1492,8 @@
     "zoneSetup": "Zone setup",
     "signOut": "Sign out",
     "profile": "My profile",
-    "settings": "Settings"
+    "settings": "Settings",
+    "issues": "Issues"
   },
   "tips": {
     "label": "How to use the app",
@@ -1518,7 +1562,9 @@
       "contacted": "% contacted",
       "strength": "Booth strength",
       "result": "Last result",
-      "volunteers": "Volunteers"
+      "volunteers": "Volunteers",
+      "winner": "Who won",
+      "meetings": "Meetings"
     },
     "wonBy": "Won by {{n}}+",
     "lostBy": "Lost by {{n}}+",
@@ -1527,7 +1573,25 @@
     "wonWord": "won",
     "lostWord": "lost",
     "lastTitle": "Last election",
-    "lastA11y": "{{year}}: {{party}} {{ours}}%, {{rival}} {{rivalPct}}%, {{won}} by {{n}} votes"
+    "lastA11y": "{{year}}: {{party}} {{ours}}%, {{rival}} {{rivalPct}}%, {{won}} by {{n}} votes",
+    "myLoc": "My location",
+    "locWhyTitle": "Show where you are?",
+    "locWhy": "ELVOTE uses your location only to show where you are on this map. It is read when you tap My location, never in the background, and it is not saved or sent anywhere.",
+    "locContinue": "Continue",
+    "locNotNow": "Not now",
+    "locShown": "Your location is shown only on this phone.",
+    "locOff": "Location permission is off. Allow it in phone settings.",
+    "meetGood": "Top {{n}} · up to 30% fewer",
+    "meetMid": "30–50% fewer",
+    "meetLow": "Over 50% fewer or none",
+    "meetNone": "No completed meetings yet",
+    "meetLowest": "Fewest completed meetings first",
+    "meetN_one": "1 meeting",
+    "meetN_other": "{{count}} meetings",
+    "meetWhich": "Which meetings",
+    "meetNextN_one": "1 coming up",
+    "meetNextN_other": "{{count}} coming up",
+    "meetNoneNext": "No meetings coming up"
   },
   "allb": {
     "open": "All booths",
@@ -1542,19 +1606,19 @@
     "noVillage": "No village",
     "overall": "Whole assembly",
     "groups": "By {{what}}",
-    "foot": "Bar: Our · Swing · Opp · Not met.",
+    "foot": "Bar: Our · Target · Opp · Not met.",
     "booths": "booths",
     "met": "met",
     "focus": {
       "our": "Our",
-      "target": "Swing",
+      "target": "Target",
       "opp": "Opposition",
       "notMet": "Not met"
     }
   },
   "steam": {
     "views": "Admin can view by",
-    "viewsHint": "Zones are made by the admin. Area and village come from the booth table (fix them on Booths).",
+    "viewsHint": "Zones are made by the admin. Area comes from the booth table (fix it on Booths).",
     "oneView": "Keep at least one.",
     "volunteers": "Volunteers",
     "none": "Nobody yet",
@@ -1575,7 +1639,8 @@
   "mr": {
     "label": "Close-contest margin (votes)",
     "hint": "Won by more = strong / green, lost by more = weak / red, within = close / orange. Used by the map, booth strength and the win plan.",
-    "range": "10 to 2,000 votes"
+    "range": "10 to 2,000 votes",
+    "search": "Booth no., name or area"
   },
   "zez": {
     "auto": "Make zones automatically",
@@ -1622,7 +1687,7 @@
     "showN": "Show {{n}}",
     "all": "All",
     "listen": "Listen",
-    "firstVote": "First vote",
+    "firstVote": "First time voter",
     "needsHelp": "Needs help to vote",
     "needsHelpOn": "Needs help ✓",
     "voted": "Voted",
@@ -1630,20 +1695,20 @@
     "phone": "Phone",
     "markOff": "Marking voters is switched off for you. Ask your admin.",
     "addPhone": "Add phone",
-    "slip": "Slip on WhatsApp",
+    "slip": "Send voter slip",
     "livesHere": "Living here?",
     "allVoters": "All voters",
     "allHouses": "All houses",
     "notVisited": "Not visited",
     "houses": {
       "our": "Our houses",
-      "target": "Swing houses",
+      "target": "Target houses",
       "opp": "Opposition houses"
     },
     "f": {
       "withPhone": "With phone",
       "noPhone": "No phone",
-      "a1": "First vote 18–20",
+      "a1": "First time voter 18–22",
       "a2": "Young 18–34",
       "a3": "Middle 35–59",
       "a4": "60 and above",
@@ -1660,6 +1725,7 @@
       "house": "House number"
     },
     "hsort": {
+      "sno": "Serial number",
       "house": "House number",
       "most": "Most voters first",
       "left": "Most not met first"
@@ -1674,11 +1740,13 @@
       "houseColour": "House colour",
       "lead": "Who leads",
       "met": "Voters met",
-      "team": "Team"
+      "team": "Team",
+      "vol": "Volunteers",
+      "str": "Strength"
     },
     "say": {
       "home": "This is your booth. Press the big blue button to go to a house. The coloured boxes show your numbers. Press a box to see those voters.",
-      "list": "These are voters. Green is ours, yellow is swing, red is opposition, white is not met. Press a voter to mark. Press Filter to choose who to see.",
+      "list": "These are voters. Green is ours, yellow is target, red is opposition, white is not met. Press a voter to mark. Press Filter to choose who to see.",
       "dash": "This is your dashboard. Pick a zone, an area or a booth at the top. Press any box or bar to see that list.",
       "reports": "These are reports. Press a report to open it. Every bar and number can be pressed.",
       "poll": "This is polling day. The numbers show who has voted. Press a box to see who has not voted yet."
@@ -1708,7 +1776,7 @@
     "goToHouse": "Go to a house",
     "lastHouse": "Open last house: {{no}}",
     "oursVoters": "Our voters",
-    "swingVoters": "Swing voters",
+    "swingVoters": "Target voters",
     "phones": "Phone numbers",
     "ourWithPhone": "Ours with phone",
     "notLiving": "Not living here",
@@ -1718,11 +1786,13 @@
     "groupBy": "Group by",
     "view": {
       "zone": "Zone",
-      "area": "Area"
+      "area": "Area",
+      "block": "Block"
     },
     "pick": {
       "zone": "Pick a zone",
-      "area": "Pick an area"
+      "area": "Pick an area",
+      "block": "Pick a block"
     },
     "boothNo": "Booth {{no}}",
     "boothSec": "Booth {{no}} · Locality {{sec}}",
@@ -1751,7 +1821,9 @@
       "team": "Team",
       "last": "Last election",
       "age": "Age wise",
-      "gender": "Gender wise"
+      "gender": "Gender wise",
+      "houseSize": "Houses by size",
+      "booths": "Booths"
     },
     "age": "Age",
     "boothsHere": "Booths here · {{n}}",
@@ -1807,7 +1879,6 @@
     "number": "Number",
     "total": "Total",
     "pickTable": "Polling stations in the table",
-    "allBooths": "All booths",
     "allGroups": "All groups",
     "dailySub": "Tap a day to see that day.",
     "metThatDay": "{{n}} voters met",
@@ -1877,7 +1948,7 @@
         "poll": "Polling day marks"
       },
       "abSub": {
-        "mark": "Ours / Swing / Opposition, needs help, living",
+        "mark": "Ours / Target / Opposition, needs help, living",
         "phones": "Off: numbers show as 98xxxxx210",
         "addPhone": "Save a voter’s phone",
         "poll": "Mark voted on polling day"
@@ -1885,30 +1956,43 @@
     },
     "sameAddress": "Same address voters ({{n}})",
     "matrixMax": "Up to {{n}} booths in one table",
-    "firstN": "First {{n}}"
+    "firstN": "First {{n}}",
+    "whatsapp": "WhatsApp",
+    "blockName": "Block: {{name}}",
+    "bandVoters_one": "1 voter",
+    "bandVoters_other": "{{n}} voters",
+    "targetWithPhone": "Target with phone",
+    "oppWithPhone": "Opposition with phone",
+    "bt": {
+      "withVol": "With volunteer",
+      "noVol": "No volunteer",
+      "S": "Strong",
+      "M": "Moderate",
+      "W": "Weak"
+    }
   },
   "em": {
     "m": {
       "voted": "Voted",
       "ourNotVoted": "Ours not voted",
-      "targetNotVoted": "Swing not voted",
+      "targetNotVoted": "Target not voted",
       "oppNotVoted": "Opposition not voted",
       "helpNotVoted": "Needs help, not voted",
       "total": "All voters",
       "our": "Ours",
-      "target": "Swing",
+      "target": "Target",
       "opp": "Opposition",
       "notMet": "Not met",
       "metPct": "Met %",
       "houses": "All houses",
       "ourHouses": "Our houses",
-      "targetHouses": "Swing houses",
+      "targetHouses": "Target houses",
       "oppHouses": "Opposition houses",
       "leftHouses": "Not visited",
       "withMobile": "With phone",
       "withoutMobile": "No phone",
       "ourMobile": "Ours with phone",
-      "firstTime": "First vote 18–20",
+      "firstTime": "First time voter 18–22",
       "young": "Young 18–34",
       "mid": "Middle 35–59",
       "senior": "60 and above",
@@ -1921,7 +2005,13 @@
       "notFound": "Not found",
       "volunteers": "Volunteers",
       "metToday": "Met today",
-      "lastMargin": "2022 result (votes)"
+      "lastMargin": "2022 result (votes)",
+      "housesXl": "10+ voters",
+      "housesL": "5–9 voters",
+      "housesM": "3–4 voters",
+      "housesS": "1–2 voters",
+      "targetMobile": "Target with phone",
+      "oppMobile": "Opposition with phone"
     }
   },
   "asearch": {
@@ -1960,6 +2050,368 @@
     "row": "{{booths}} booths · {{voters}} voters · {{pct}}% met",
     "noZone": "Without a zone",
     "search": "Search by name or number",
-    "empty": "Nothing here yet. Make zones in Zone setup."
+    "empty": "Nothing here yet. Make zones in Zone setup.",
+    "blocks": "Blocks",
+    "noBlock": "Without a block"
+  },
+  "issues": {
+    "title": "Issues",
+    "sub": "Booth {{no}}",
+    "subAll": "All booths of the assembly",
+    "report": "Report issue",
+    "new": "New issue",
+    "booth": "Booth",
+    "category": "Type of issue",
+    "titleLabel": "What is the problem?",
+    "titleHint": "Short, e.g. Hand pump broken near school",
+    "details": "More details (optional)",
+    "save": "Save",
+    "saved": "Issue saved",
+    "waiting": "Waiting to send",
+    "empty": "No issues here yet.",
+    "all": "All",
+    "tooShort": "Write at least 3 letters.",
+    "pickCategory": "Choose the type of issue.",
+    "more": "Show more",
+    "problemTitle": "Could not send",
+    "dismiss": "Remove",
+    "retry": "Try again",
+    "allBooths": "All booths",
+    "allTypes": "All types",
+    "status": {
+      "open": "Open",
+      "in_progress": "In progress",
+      "resolved": "Fixed"
+    },
+    "cat": {
+      "road": "Road",
+      "water": "Water",
+      "electricity": "Electricity",
+      "sanitation": "Drain / cleanliness",
+      "health": "Health",
+      "welfare": "Ration / pension",
+      "other": "Other"
+    },
+    "role": {
+      "volunteer": "Volunteer",
+      "admin": "Admin",
+      "super_admin": "Provider"
+    },
+    "by": "{{name}} ({{role}}) · {{when}}",
+    "edit": "Edit",
+    "delete": "Delete",
+    "deleteTitle": "Delete this issue?",
+    "deleteText": "It will be removed for everyone in your team.",
+    "setStatus": "Status",
+    "count": "{{n}} issues",
+    "statusA11y": "{{status}}, {{n}} issues",
+    "reportHere": "Report issue for this booth",
+    "changedBy": "{{status}} · changed by {{name}}, {{when}}",
+    "cardA11y": "Issues in {{booth}}: {{open}} open, {{prog}} in progress, {{fixed}} fixed",
+    "inBooth": "Issues in this booth",
+    "seeAll": "See all",
+    "noneOpenHere": "No open issues in this booth.",
+    "addHere": "Add issue"
+  },
+  "dv": {
+    "disable": "Disable",
+    "enable": "Enable",
+    "disabled": "Disabled",
+    "access": "Access",
+    "confirmTitle": "Disable {{name}}?",
+    "confirmText": "They will not be able to use the app for this team until you enable them again. Changes still on their phone will not be saved."
+  },
+  "bnd": {
+    "title": "Assembly boundaries",
+    "sub": "Outlines shown on each admin’s map (own assembly only)",
+    "upload": "Upload outlines",
+    "format": "GeoJSON FeatureCollection; each feature needs AC_NO (AC_NAME optional). Each assembly in the file replaces its outline.",
+    "choose": "Choose .geojson file",
+    "send": "Upload",
+    "uploading": "Uploading…",
+    "done": "Saved outlines for {{n}} assemblies.",
+    "loaded": "Loaded ({{n}})",
+    "none": "No outlines yet.",
+    "points": "{{n}} points"
+  },
+  "pcol": {
+    "pick": "Party colour (used in trend charts and maps)",
+    "used": "used by another party",
+    "hex": "Or type a colour code",
+    "bad": "Write a colour like #FF9933",
+    "a11y": "Colour {{c}}",
+    "none": "No colour set"
+  },
+  "events": {
+    "title": "Meetings & Events",
+    "subAdmin": "Meetings and events of your team",
+    "subVol": "Events in your area",
+    "schedule": "Schedule",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "nEvents_one": "{{count}} event",
+    "nEvents_other": "{{count}} events",
+    "noneDay": "No events on this day.",
+    "upcoming": "Coming up",
+    "atBooth": "Booth {{b}}",
+    "atZone": "Zone {{z}}",
+    "place": {
+      "assembly": "Whole assembly",
+      "zone": "Zone",
+      "booth": "Booth",
+      "block": "Block",
+      "area": "Area"
+    },
+    "kind": {
+      "personal": "Personal meeting",
+      "outreach": "Outreach event",
+      "rally": "Rally",
+      "door_to_door": "Door-to-door",
+      "other": "Other"
+    },
+    "remind": {
+      "0": "No reminder",
+      "15": "15 min before",
+      "60": "1 hour before",
+      "1440": "1 day before"
+    },
+    "call": "Call {{name}}",
+    "whatsapp": "WhatsApp",
+    "edit": "Edit event",
+    "cancel": "Cancel event",
+    "cancelTitle": "Cancel this event?",
+    "cancelText": "It is removed from everyone's Meetings & Events and no reminder is sent.",
+    "new": "Schedule event / meeting",
+    "type": "Type",
+    "titleLabel": "What is it?",
+    "titleHint": "For example: Ward 3 meeting",
+    "date": "Date",
+    "start": "Start",
+    "end": "End",
+    "where": "Where",
+    "contact": "Point of contact",
+    "contactName": "Name",
+    "contactPhone": "Mobile number",
+    "remindLabel": "Reminder",
+    "notes": "Notes (optional)",
+    "save": "Save",
+    "needNet": "No internet. Connect and try again.",
+    "err": {
+      "title": "Write at least 3 letters.",
+      "end": "End time must be after the start time.",
+      "place": "Pick the place.",
+      "contactName": "Write the contact name.",
+      "phone": "Enter a 10-digit mobile number."
+    },
+    "today": "Today {{time}}: {{kind}} — {{title}} · {{place}}",
+    "pick": {
+      "zone": "Which zone",
+      "block": "Which block",
+      "area": "Which area",
+      "booth": "Which booth"
+    },
+    "atBlock": "Block {{v}}",
+    "atArea": "Area {{v}}",
+    "delete": "Delete",
+    "deleteTitle": "Delete this meeting?",
+    "deleteText": "It will be removed from the calendar, the lists and the counts.",
+    "remindAt": "Reminder at {{time}}, {{day}}",
+    "remindGone": "That reminder time has already passed, so no reminder will be sent. Pick a shorter one."
+  },
+  "hsize": {
+    "cat": "House size",
+    "band": {
+      "xl": "House 10+ voters",
+      "l": "House 5–9 voters",
+      "m": "House 3–4 voters",
+      "s": "House 1–2 voters"
+    }
+  },
+  "meet": {
+    "title": "Meetings & Events",
+    "scheduled": "Scheduled",
+    "completed": "Completed",
+    "cancelled": "Cancelled",
+    "none": "No meetings yet",
+    "empty": "No meetings here.",
+    "max": "Showing the latest 200.",
+    "actText": "Cancel keeps it in the count under Cancelled. Delete removes it from every list and count."
+  },
+  "notif": {
+    "title": "Notifications",
+    "open": "Notifications",
+    "unread_one": "Notifications, {{count}} unread",
+    "unread_other": "Notifications, {{count}} unread",
+    "empty": "No notifications yet",
+    "more": "Show older",
+    "now": "now",
+    "min": "{{n}} min ago",
+    "h": "{{n}} h ago",
+    "d": "{{n}} d ago"
+  },
+  "tmsg": {
+    "button": "Send message",
+    "title": "Message to team",
+    "to": "Send to",
+    "kind": {
+      "all": "Whole team",
+      "zones": "Zones",
+      "blocks": "Blocks",
+      "areas": "Areas",
+      "booths": "Booths",
+      "people": "Volunteers"
+    },
+    "pick": "Choose",
+    "picked": "{{n}} chosen",
+    "goes_one": "Goes to {{count}} volunteer",
+    "goes_other": "Goes to {{count}} volunteers",
+    "message": "Message",
+    "own": "Write my own",
+    "ownLabel": "Your message",
+    "chars": "{{n}} / 300",
+    "send": "Send",
+    "confirm_one": "Send to {{count}} volunteer?",
+    "confirm_other": "Send to {{count}} volunteers?",
+    "confirmText": "They get it on their phone and in Notifications. This cannot be taken back.",
+    "sent_one": "Sent to {{count}} volunteer",
+    "sent_other": "Sent to {{count}} volunteers",
+    "left": "{{n}} messages left today",
+    "none": "No volunteers here",
+    "search": "Search",
+    "paused": "Paused volunteers are left out.",
+    "tpl": {
+      "meet_voters": "Please meet the voters in your booth today 🙏",
+      "team_meeting": "Team meeting today. Please come on time.",
+      "send_work": "Please open the app with internet on, so your saved work is sent.",
+      "thanks": "Thank you for your hard work! 💪"
+    }
+  },
+  "mv": {
+    "title": "Message volunteers",
+    "open": "Message volunteers",
+    "who": "Who gets it",
+    "what": "What to say",
+    "preview": "What they will see",
+    "previewTitle": "📣 Message from your team",
+    "selectAll": "Select all",
+    "clear": "Clear",
+    "chip": {
+      "all": "All",
+      "quiet": "Quiet only",
+      "zone": "Zone",
+      "block": "Block",
+      "area": "Area"
+    },
+    "quietDays_one": "Quiet {{count}} day",
+    "quietDays_other": "Quiet {{count}} days",
+    "never": "Never worked",
+    "noBooth": "No booth",
+    "ticked": "{{n}} of {{total}} ticked",
+    "send_one": "Send to {{count}} volunteer",
+    "send_other": "Send to {{count}} volunteers",
+    "why": {
+      "pick": "Choose who gets it",
+      "write": "Write your message",
+      "long": "Message is longer than 300 letters",
+      "limit": "Today's 10 messages are used. Try tomorrow.",
+      "recent": "Everyone ticked got a message in the last 12 hours"
+    },
+    "recent_one": "{{count}} got a message in the last 12 hours and will be skipped",
+    "recent_other": "{{count}} got a message in the last 12 hours and will be skipped",
+    "done": "Done",
+    "again": "Send another",
+    "skipped": "Skipped (got a message in the last 12 hours): {{names}}",
+    "noneShown": "No volunteers here",
+    "empty": "No volunteers in this team yet",
+    "tpl": {
+      "booth_needs_you": "Booth needs you today",
+      "days_left": "Few days left",
+      "call_me": "Call me if you need help",
+      "team_meeting": "Team meeting today",
+      "send_work": "Send your saved work",
+      "thanks": "Thank you"
+    },
+    "full": {
+      "booth_needs_you": "Your booth needs you today 🙏 Please start meeting voters.",
+      "days_left": "Few days left. Let us meet everyone, every vote counts.",
+      "call_me": "Call me if you need help: {{who}}"
+    },
+    "sendTo": "Send to",
+    "kind": {
+      "all": "Whole assembly",
+      "blocks": "Blocks",
+      "zones": "Zones",
+      "booths": "Booths",
+      "people": "Volunteers"
+    },
+    "which": {
+      "blocks": "Which blocks",
+      "zones": "Which zones",
+      "booths": "Which booths",
+      "people": "Which volunteers"
+    },
+    "tapToChoose": "Tap to choose",
+    "quietOnly": "Only quiet volunteers (no work for 3+ days)",
+    "goes_one": "Goes to {{count}} volunteer",
+    "goes_other": "Goes to {{count}} volunteers",
+    "doneN": "Done · {{n}} chosen",
+    "more": "+{{n}} more",
+    "optSub": "{{booths}} booths · {{vols}} volunteers",
+    "everyone": "Everyone in the assembly"
+  },
+  "vsum": {
+    "call": "Call",
+    "callName": "Call {{name}}",
+    "disabled": "Disabled in this team",
+    "range": "Period",
+    "today": "Today",
+    "d7": "7 days",
+    "d30": "30 days",
+    "all": "All",
+    "rank": "Rank {{position}} of {{of}} in the team",
+    "lastActive": "Last saved a change: {{time}}",
+    "lastActiveNever": "No changes saved yet",
+    "now": "just now",
+    "agoMin": "{{n}} min ago",
+    "agoH": "{{n}} h ago",
+    "agoD": "{{n}} days ago",
+    "work": "Field work",
+    "voters": "Voters met",
+    "houses": "Houses covered",
+    "our": "Marked Our",
+    "target": "Marked Target",
+    "opp": "Marked Opposition",
+    "phones": "Phone numbers added",
+    "moved": "Moved",
+    "died": "Died",
+    "notFound": "Not found",
+    "needsHelp": "Needs help",
+    "noWork": "No work yet in this period",
+    "chart": "Last 14 days",
+    "chartA11y": "Voters met per day, last 14 days",
+    "booths": "Booth coverage",
+    "boothLine": "Booth {{no}}",
+    "metOf": "{{met}} of {{total}}",
+    "tasks": "Tasks",
+    "tasksDone": "Tasks: {{pct}}% done",
+    "noTasks": "No tasks for this volunteer",
+    "ended": "Ended",
+    "starts": "Starts {{date}}",
+    "daysLeft_one": "{{count}} day left",
+    "daysLeft_other": "{{count}} days left",
+    "lastDay": "Last day",
+    "issues": "Issues reported",
+    "issueLine": "{{open}} open · {{inProgress}} in progress · {{resolved}} fixed",
+    "pollDay": "Polling day",
+    "marked": "Votes marked",
+    "left": "Left the booth",
+    "stillAway": "Still away alerts",
+    "locationOff": "Location turned off",
+    "reliability": "Sync and contact",
+    "lastSync": "Last sync",
+    "never": "Never",
+    "unsent": "Changes not sent yet",
+    "lastMessaged": "Last message from the team",
+    "joined": "Joined the team"
   }
 }

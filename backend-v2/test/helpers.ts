@@ -32,3 +32,12 @@ export async function membership(token: string, pred: (m: { role: string; acNo: 
   if (!m) throw new Error('membership not found');
   return m.id as string;
 }
+
+/** spec booth-issues-events-colours A4: the team code is fixed once made — read it, or make it the first time. */
+export async function teamCode(c: ReturnType<typeof call>, mid: string): Promise<string> {
+  const cur = (await c.get(`/v1/m/${mid}/join-code`)).json();
+  if (cur.code) return cur.code as string;
+  const r = await c.post(`/v1/m/${mid}/join-code`);
+  if (r.statusCode !== 200) throw new Error(`join-code ${r.statusCode}: ${r.body}`);
+  return r.json().code as string;
+}

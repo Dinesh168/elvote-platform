@@ -71,20 +71,35 @@ export async function fieldRoutes(app: FastifyInstance) {
         const conds: string[] = [];
         const add = (v: unknown) => { params.push(v); return `$${params.length}`; };
         if (q.epic) conds.push(`v.epic = ${add(q.epic)}`);
-        if (q.name) {
-          const p = add(`%${q.name.replace(/[%_\\]/g, '\\$&')}%`);
-          conds.push(`(v.name ILIKE ${p} OR v.name_local ILIKE ${p})`);
-        }
         if (q.address) {
           const h = add(q.address);
           const p = add(`%${q.address.replace(/[%_\\]/g, '\\$&')}%`);
           conds.push(`(v.house_no = ${h} OR v.section ILIKE ${p} OR v.section_local ILIKE ${p})`);
         }
         if (q.age) conds.push(`v.age BETWEEN ${add(q.age - 2)} AND ${add(q.age + 2)}`);
-        const r = await c.query<VoterRow>(
-          `${VOTER_SELECT} WHERE v.ac_no = $3 AND ($4::boolean OR v.part_no = ANY($5::smallint[])) AND v.${VISIBLE} AND ${conds.join(' AND ')}
-           ORDER BY v.part_no, v.sno LIMIT 51`, params);
+        const other = [...conds];
+        const otherParams = [...params];
+        let order = 'v.part_no, v.sno';
+        if (q.name) {
+          // spec phones-meetings-search A8: name starts with → a word starts with → contains
+          const esc = q.name.replace(/[%_\\]/g, '\\$&');
+          const p = add(`%${esc}%`), st = add(`${esc}%`), wd = add(`% ${esc}%`);
+          conds.push(`(v.name ILIKE ${p} OR v.name_local ILIKE ${p})`);
+          order = `CASE WHEN v.name ILIKE ${st} OR v.name_local ILIKE ${st} THEN 0 WHEN v.name ILIKE ${wd} OR v.name_local ILIKE ${wd} THEN 1 ELSE 2 END, v.part_no, v.sno`;
+        }
+        const scope = `v.ac_no = $3 AND ($4::boolean OR v.part_no = ANY($5::smallint[])) AND v.${VISIBLE}`;
+        const r = await c.query<VoterRow>(`${VOTER_SELECT} WHERE ${scope} AND ${conds.join(' AND ')} ORDER BY ${order} LIMIT 51`, params);
         const items = r.rows.slice(0, 50).map(voterFor(m.deny)).map((v) => ({ ...v, mobile: undefined }));
+        // A8: few hits for an English name → close spellings (pg_trgm, index voters_name_trgm), marked close.
+        if (q.name && items.length < 5 && /^[A-Za-z][A-Za-z .'-]{2,}$/.test(q.name)) {
+          await c.query(`SELECT set_config('pg_trgm.word_similarity_threshold', '0.5', true)`);
+          const np = [...otherParams, q.name, r.rows.map((x) => x.id)];
+          const n = `$${otherParams.length + 1}`;
+          const near = await c.query<VoterRow>(
+            `${VOTER_SELECT} WHERE ${scope} AND ${[...other, `${n} <% v.name`, `NOT (v.id = ANY($${otherParams.length + 2}::bigint[]))`].join(' AND ')}
+             ORDER BY word_similarity(${n}, v.name) DESC, v.part_no, v.sno LIMIT 20`, np);
+          return { items: [...items, ...near.rows.map(voterFor(m.deny)).map((v) => ({ ...v, mobile: undefined, close: true }))], more: r.rows.length > 50 };
+        }
         return { items, more: r.rows.length > 50 };
       });
     }
@@ -92,18 +107,37 @@ export async function fieldRoutes(app: FastifyInstance) {
     return inParty(pool, m.partyId, async (c) => {
       const el = (await currentElectionId(c)) ?? '00000000-0000-0000-0000-000000000000';
       const params: unknown[] = [m.partyId, el, m.acNo, m.role === 'admin', m.booths];
+      const scope = `v.ac_no = $3 AND ($4::boolean OR v.part_no = ANY($5::smallint[])) AND v.${VISIBLE}`;
       let cond: string;
-      if (/^\d{1,3}$/.test(text)) { params.push(Number(text)); params.push(text); cond = `(v.age = $6 OR v.house_no = $7)`; }
-      else if (/^[A-Za-z]{2,4}\d{3,}/.test(text)) { params.push(text.toUpperCase() + '%'); cond = `v.epic LIKE $6`; }
+      let order = 'v.part_no, v.sno';
+      const named = !/^\d{1,3}$/.test(text) && !/^[A-Za-z]{2,4}\d{3,}/.test(text);
+      if (/^\d{1,3}$/.test(text)) {
+        // house number: exact first, then numbers that start with it (spec phones-meetings-search A8)
+        params.push(Number(text), text, `${text}%`);
+        cond = `(v.age = $6 OR v.house_no = $7 OR v.house_no LIKE $8)`;
+        order = `(v.house_no = $7) DESC, v.part_no, v.sno`;
+      } else if (/^[A-Za-z]{2,4}\d{3,}/.test(text)) { params.push(text.toUpperCase() + '%'); cond = `v.epic LIKE $6`; }
       else {
-        // L3: English or regional name, or relative's name
-        params.push(`%${text.replace(/[%_\\]/g, '\\$&')}%`);
+        // L3: English or regional name, or relative's name. A8: name starts with → a word starts with → relative → contains.
+        const esc = text.replace(/[%_\\]/g, '\\$&');
+        params.push(`%${esc}%`, `${esc}%`, `% ${esc}%`);
         cond = `(v.name ILIKE $6 OR v.name_local ILIKE $6 OR v.relative_name ILIKE $6 OR v.relative_name_local ILIKE $6)`;
+        order = `CASE WHEN v.name ILIKE $7 OR v.name_local ILIKE $7 THEN 0 WHEN v.name ILIKE $8 OR v.name_local ILIKE $8 THEN 1
+                      WHEN v.relative_name ILIKE $7 OR v.relative_name_local ILIKE $7 OR v.relative_name ILIKE $8 OR v.relative_name_local ILIKE $8 THEN 2
+                      ELSE 3 END, v.part_no, v.sno`;
       }
-      const r = await c.query<VoterRow>(
-        `${VOTER_SELECT} WHERE v.ac_no = $3 AND ($4::boolean OR v.part_no = ANY($5::smallint[])) AND v.${VISIBLE} AND ${cond}
-         ORDER BY v.part_no, v.sno LIMIT 100`, params);
-      return r.rows.map(voterFor(m.deny));
+      const r = await c.query<VoterRow>(`${VOTER_SELECT} WHERE ${scope} AND ${cond} ORDER BY ${order} LIMIT 100`, params);
+      const out = r.rows.map(voterFor(m.deny));
+      // A8: few or no hits for an English name → add close spellings (pg_trgm, index voters_name_trgm), marked close.
+      if (named && out.length < 5 && /^[A-Za-z][A-Za-z .'-]{2,}$/.test(text)) {
+        await c.query(`SELECT set_config('pg_trgm.word_similarity_threshold', '0.5', true)`);
+        const near = await c.query<VoterRow>(
+          `${VOTER_SELECT} WHERE ${scope} AND $6 <% v.name AND NOT (v.id = ANY($7::bigint[]))
+           ORDER BY word_similarity($6, v.name) DESC, v.part_no, v.sno LIMIT 20`,
+          [...params.slice(0, 5), text, r.rows.map((x) => x.id)]);
+        return [...out, ...near.rows.map(voterFor(m.deny)).map((v) => ({ ...v, close: true }))];
+      }
+      return out;
     });
   });
 

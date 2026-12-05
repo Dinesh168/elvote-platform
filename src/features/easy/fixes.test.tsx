@@ -1,5 +1,5 @@
 /** TC-AF-U1 … TC-AF-U8 (docs/test-cases/admin-fixes-r1.md). */
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -103,5 +103,59 @@ describe('older server fallback (A9)', () => {
     expect(all.booths.map((b) => b.zoneId)).toEqual(['z-1', 'z-2']);
     expect(fallbackStats(table as never, zones, 'z-2').booths.map((b) => b.no)).toEqual([2]);
     expect(fallbackStats(table as never, zones, undefined, 'North').booths.map((b) => b.no)).toEqual([2]);
+  });
+});
+
+describe('copy EPIC and leaving hint (voter-surname-epic V1, V2)', () => {
+  const v: Voter = {
+    id: 'v1', booth: 112, sno: 239, name: 'Manpreet Kaur', relation: 'W/o', relative: 'Balwinder Singh', age: 41, gender: 'F',
+    house: '12', ward: '1', village: 'Gandhi Nagar', epic: 'PBX2034813', residence: 'here', needsHelp: false, group: 'our',
+  };
+  const noop = () => undefined;
+  const shareSpy = () => {
+    const { Share } = jest.requireActual<typeof import('react-native')>('react-native');
+    return jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+  };
+  it('TC-VSE-5 a single tap on the EPIC copies nothing and toggles the card once, after a short wait', async () => {
+    jest.useFakeTimers();
+    const share = shareSpy();
+    const toggle = jest.fn();
+    await render(wrap(<VoterRow voter={v} open={false} onToggle={toggle} onGroup={noop} onPatch={noop} />));
+    await fireEvent.press(screen.getByLabelText('Copy EPIC PBX2034813'));
+    expect(toggle).not.toHaveBeenCalled();
+    await act(async () => { jest.advanceTimersByTime(400); });
+    expect(toggle).toHaveBeenCalledTimes(1);
+    expect(share).not.toHaveBeenCalled();
+    share.mockRestore();
+    jest.useRealTimers();
+  });
+  it('TC-VSE-5b long-press or double tap copies and never opens or closes the card', async () => {
+    jest.useFakeTimers();
+    const share = shareSpy();
+    const toggle = jest.fn();
+    await render(wrap(<VoterRow voter={v} open={false} onToggle={toggle} onGroup={noop} onPatch={noop} />));
+    const epic = screen.getByLabelText('Copy EPIC PBX2034813');
+    await fireEvent(epic, 'pressIn');
+    await fireEvent(epic, 'longPress');
+    await fireEvent(epic, 'pressOut');
+    expect(share).toHaveBeenCalledWith({ message: 'PBX2034813' });
+    share.mockClear();
+    await fireEvent.press(epic);
+    await fireEvent.press(epic);
+    expect(share).toHaveBeenCalledWith({ message: 'PBX2034813' });
+    await act(async () => { jest.advanceTimersByTime(1000); });
+    expect(toggle).not.toHaveBeenCalled();
+    share.mockRestore();
+    jest.useRealTimers();
+  });
+  it('TC-VSE-5d a tap elsewhere on the card still opens it at once', async () => {
+    const toggle = jest.fn();
+    await render(wrap(<VoterRow voter={v} open={false} onToggle={toggle} onGroup={noop} onPatch={noop} />));
+    await fireEvent.press(screen.getByText('Manpreet Kaur'));
+    expect(toggle).toHaveBeenCalledTimes(1);
+  });
+  it('TC-VSE-8 the open card says it will leave the list', async () => {
+    await render(wrap(<VoterRow voter={v} open leaving onToggle={noop} onGroup={noop} onPatch={noop} />));
+    expect(screen.getByText(/will leave this list/)).toBeTruthy();
   });
 });

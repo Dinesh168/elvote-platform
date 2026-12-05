@@ -40,13 +40,14 @@ describe('booth strength worked out per party (B3)', () => {
     expect(await row(101)).toEqual(expect.objectContaining({ strength: 'S', strengthSource: 'auto' }));
   });
 
-  it('TC-RD-4 swing booth is Moderate, lost by 200 is Weak', async () => {
+  // spec strength-by-share B1: by our 2022 share — 112: 320/700 = 45.7 % Strong; 113: 150/600 = 25 % Moderate.
+  it('TC-RD-4 strength follows our vote share, not the margin', async () => {
     await adm.del(`/v1/m/${amid}/booths/112/strength`);
     await adm.del(`/v1/m/${amid}/booths/113/strength`);
-    expect((await row(112)).strength).toBe('M');
-    expect((await row(113)).strength).toBe('W');
+    expect((await row(112)).strength).toBe('S');
+    expect((await row(113)).strength).toBe('M');
     const map = (await adm.get(`/v1/m/${amid}/map`)).json() as Row[];
-    expect(map.find((b) => b.no === 113)!.strength).toBe('W');
+    expect(map.find((b) => b.no === 113)!.strength).toBe('M');
   });
 
   it('TC-RD-5 volunteers cannot reset', async () => {
@@ -92,11 +93,12 @@ describe('booth map data', () => {
 
 /** spec map-results TC-MR-1/2: the super-admin's close-contest margin drives strength and the map's last-election data. */
 describe('team margin', () => {
-  it('TC-MR-1 a larger margin turns a won-by-100+ booth into Moderate; back to 100 restores it', async () => {
+  // spec strength-by-share B1: the margin no longer changes strength (it still drives the Win plan groups).
+  it('TC-MR-1 a larger margin leaves strength as it is; the margin is still validated', async () => {
     const id = ((await sup.get('/v1/admin/customers')).json() as { id: string; partyName: string; acNo: number }[]).find((c) => c.partyName === 'Jan Vikas Party' && c.acNo === 66)!.id;
     await adm.del(`/v1/m/${amid}/booths/101/strength`);
     expect((await sup.patch(`/v1/admin/customers/${id}`, { resultMargin: 2000 })).json().resultMargin).toBe(2000);
-    expect(await row(101)).toEqual(expect.objectContaining({ strength: 'M', strengthSource: 'auto' }));
+    expect(await row(101)).toEqual(expect.objectContaining({ strength: 'S', strengthSource: 'auto' }));
     expect((await sup.patch(`/v1/admin/customers/${id}`, { resultMargin: 5 })).statusCode).toBe(422);
     await sup.patch(`/v1/admin/customers/${id}`, { resultMargin: 100 });
     expect(await row(101)).toEqual(expect.objectContaining({ strength: 'S' }));

@@ -45,7 +45,7 @@ export type Who = 'all' | 'admin' | 'volunteer';
 export const ABILITIES = ['mark', 'phones', 'addPhone', 'poll'] as const;
 export type Ability = (typeof ABILITIES)[number];
 
-export const FEATURE_KEYS = ['map', 'poll', 'zones', 'tasks', 'slip', 'surnames', 'help', 'boothGps', 'voice', 'reports', 'trend', 'addPhone', 'residence', 'tips'] as const;
+export const FEATURE_KEYS = ['map', 'poll', 'zones', 'tasks', 'slip', 'surnames', 'help', 'boothGps', 'voice', 'reports', 'trend', 'addPhone', 'residence', 'tips', 'issues'] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 export type Features = Record<FeatureKey, boolean>;
 export interface Look {
@@ -145,7 +145,7 @@ export async function requireMembership(userId: string, membershipId: string, ro
   const m = r.rows[0] && map(r.rows[0]);
   if (!m || m.status !== 'approved') throw forbidden();
   if (role === 'admin' && m.role !== 'admin') throw forbidden();
-  if (m.paused) throw new ApiError(403, 'paused', 'Your access to this team is paused. Contact your provider.');
+  if (m.paused) throw new ApiError(403, 'paused', 'Your access to this team is paused. Contact your admin.');
   if (!m.active) throw new ApiError(403, 'subscription_ended', 'This team’s subscription has ended. Contact your provider.');
   return m;
 }

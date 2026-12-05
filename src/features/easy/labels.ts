@@ -13,6 +13,7 @@ export function filterWord(t: TFunction, k: FilterKey, v: string): string {
     case 'res': return t(`voters.res.${v}`);
     case 'help': return t('easy.needsHelp');
     case 'voted': return v === 'yes' ? t('easy.voted') : t('easy.f.notVoted');
+    case 'hs': return t(`hsize.band.${v}`);
   }
 }
 /** "Ours + With phone" (first two), for titles and the path line. */
@@ -32,7 +33,7 @@ const PRESET_F: Record<Preset, VoterFilters> = {
   needsHelp: { help: 'yes', voted: 'no' }, notVoted: { voted: 'no' }, ourNotVoted: { grp: 'our', voted: 'no' },
   targetNotVoted: { grp: 'target', voted: 'no' }, oppNotVoted: { grp: 'opp', voted: 'no' },
 };
-export function filtersFromParams(p: { f?: string; chip?: string; preset?: string }): VoterFilters {
+export function filtersFromParams(p: { f?: string; chip?: string; preset?: string; hs?: string }): VoterFilters {
   if (p.f) {
     try { return JSON.parse(p.f) as VoterFilters; } catch { /* bad link: no filter */ }
   }
@@ -40,6 +41,7 @@ export function filtersFromParams(p: { f?: string; chip?: string; preset?: strin
   if (p.chip === 'todo') out.grp = 'none';
   else if (p.chip === 'our' || p.chip === 'target' || p.chip === 'opp') out.grp = p.chip;
   if (isPreset(p.preset)) Object.assign(out, PRESET_F[p.preset]);
+  if (p.hs === 'xl' || p.hs === 'l' || p.hs === 'm' || p.hs === 's') out.hs = p.hs; // spec house-size A1
   return out;
 }
 

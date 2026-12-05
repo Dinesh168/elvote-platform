@@ -20,9 +20,12 @@ import { usePrefs } from '@/stores/prefs';
 // Defines the polling-day background location task at start-up (the phone may wake the app just for it).
 import '@/features/pollingDay/tracker';
 import { listenPushTaps } from '@/features/pollingDay/push';
+import { activeMembership } from '@/stores/session';
 import { goLanding } from '@/features/session/session';
 import { useTrackHistory } from '@/features/shell/navHistory';
 import { NotoSansDevanagari_400Regular, NotoSansDevanagari_600SemiBold, NotoSansDevanagari_700Bold } from '@expo-google-fonts/noto-sans-devanagari';
+/** spec booth-issues-events-colours O1: an event reminder opens the admin calendar for admins. */
+const calendarFor = (url: string) => (url === '/calendar' && activeMembership()?.role === 'admin' ? '/admin/calendar' : url);
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -89,7 +92,7 @@ export default function RootLayout() {
   }, []);
 
   // spec accounts-access AC11: a tapped notification opens its page (approval → the app's start page).
-  useEffect(() => listenPushTaps((url) => (url === '/' || url === '/waiting' ? void goLanding().catch(() => undefined) : router.push(url as never))), []);
+  useEffect(() => listenPushTaps((url) => (url === '/' || url === '/waiting' ? void goLanding().catch(() => undefined) : router.push(calendarFor(url) as never))), []);
 
   const ready = fontsLoaded && i18nReady && restored;
   useEffect(() => {

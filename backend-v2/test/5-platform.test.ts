@@ -63,7 +63,7 @@ describe('B11 super-admin', () => {
   });
 
   it('create a party, give it an AC, add its admin', async () => {
-    const p = await sup.post('/v1/admin/parties', { name: 'Test Party', shortName: 'TP' });
+    const p = await sup.post('/v1/admin/parties', { name: 'Test Party', shortName: 'TP', colour: '#123456' });
     expect(p.statusCode).toBe(200);
     const pa = await sup.post('/v1/admin/party-acs', { partyId: p.json().id, stateCode: 'HR', acNo: 12, maxZones: 6 });
     expect(pa.statusCode).toBe(200);

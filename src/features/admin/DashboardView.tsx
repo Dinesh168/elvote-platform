@@ -1,3 +1,4 @@
+import { useBoothText } from '@/features/data';
 import { useQuery } from '@tanstack/react-query';
 import { themed } from '@/design/theme';
 import { router } from 'expo-router';
@@ -24,6 +25,7 @@ const pct = (n: number, of: number) => (of ? Math.round((n / of) * 100) : 0);
 
 /** Admin dashboard (A-DASH-1…6). With `booth`, the same numbers for one booth. */
 export function DashboardView({ booth }: { booth?: number }) {
+  const { boothText, boothLabel } = useBoothText();
   const { t } = useTranslation();
   const m = useActiveMembership();
   const me = useSession((s) => s.me);
@@ -214,10 +216,10 @@ export function DashboardView({ booth }: { booth?: number }) {
                 rowKey={(b) => String(b.no)}
                 initialSort={{ key: 'no', dir: 'asc' }}
                 onRowPress={(b) => router.push({ pathname: '/admin/booth', params: { no: String(b.no) } })}
-                rowA11y={(b) => `${t('common.booth', { no: b.no })}, ${b.name}, ${pct(b.met, b.total)}%`}
+                rowA11y={(b) => `${t('common.booth', { no: b.no })}, ${boothText(b.no, b.name)}, ${pct(b.met, b.total)}%`}
                 columns={[
                   { key: 'no', label: t('admin.col.booth'), value: (b) => b.no, flex: 0.6 },
-                  { key: 'name', label: t('admin.col.name'), value: (b) => b.name, flex: 2.4 },
+                  { key: 'name', label: t('admin.col.name'), value: (b) => boothText(b.no, b.name), flex: 2.4 },
                   { key: 'zone', label: t('admin.col.zone'), value: (b) => b.zone ?? t('admin.noZone'), flex: 1 },
                   { key: 'met', label: t('admin.col.met'), value: (b) => b.met, render: (b) => <AppText variant="callout" tabular>{fmt(b.met)}</AppText>, align: 'right', flex: 0.9 },
                   { key: 'total', label: t('admin.col.total'), value: (b) => b.total, render: (b) => <AppText variant="callout" tabular>{fmt(b.total)}</AppText>, align: 'right', flex: 0.9 },
@@ -233,7 +235,7 @@ export function DashboardView({ booth }: { booth?: number }) {
               {tableQ.data.map((b, i) => (
                 <Row
                   key={b.no}
-                  title={`${b.no} · ${b.name}`}
+                  title={boothLabel(b.no, b.name)}
                   subtitle={`${b.zone ?? t('admin.noZone')} · ${t('admin.boothRow', { pct: pct(b.met, b.total), workers: b.workers })}`}
                   value={`${fmt(b.met)}/${fmt(b.total)}`}
                   chevron

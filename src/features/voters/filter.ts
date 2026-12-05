@@ -10,7 +10,7 @@ export const PRESETS = {
   ourMobile: (v: Voter) => v.group === 'our' && !!v.mobile,
   targetMobile: (v: Voter) => v.group === 'target' && !!v.mobile,
   oppMobile: (v: Voter) => v.group === 'opp' && !!v.mobile,
-  ageFirst: (v: Voter) => v.age <= 20,
+  ageFirst: (v: Voter) => v.age <= 22,
   ageYoung: (v: Voter) => v.age >= 21 && v.age <= 35,
   ageMid: (v: Voter) => v.age >= 36 && v.age <= 60,
   ageSenior: (v: Voter) => v.age >= 61,

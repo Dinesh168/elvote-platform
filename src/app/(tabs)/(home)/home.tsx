@@ -12,7 +12,9 @@ import { colors, easy, spacing } from '@/design/tokens';
 import { CandidateBanner } from '@/features/customers/BrandPreview';
 import { QueryState } from '@/features/common/QueryState';
 import { useVoters } from '@/features/data';
-import { HOUSE_SHORTCUT, SHORTCUT_FILTER, shortcutCounts, type ShortcutKey } from '@/features/easy/logic';
+import {
+  bandVoterPct, HOUSE_SHORTCUT, houseBandCounts, houseBandVoters, houseList, SHORTCUT_FILTER, shortcutCounts, voterHouseKeys, type ShortcutKey,
+} from '@/features/easy/logic';
 import { useLastHouse } from '@/features/easy/lastHouse';
 import { inWhere, useWhereFor, WhereBar } from '@/features/easy/WhereBar';
 import { ProgressCard } from '@/features/home/Progress';
@@ -23,6 +25,7 @@ import { TeamBar } from '@/features/shell/TeamBar';
 import { SyncBadge } from '@/features/sync/SyncBadge';
 import { usePrefs } from '@/stores/prefs';
 import { useActiveMembership } from '@/stores/session';
+import { BoothIssuesCard } from '@/features/issues/BoothIssuesCard';
 
 const fmt = (n: number) => n.toLocaleString('en-IN');
 
@@ -37,8 +40,11 @@ export default function HomeScreen() {
   const where = useWhereFor(booth);
   const lastHouse = useLastHouse((s) => s.byBooth[booth]);
   const all = useMemo(() => (votersQ.data ?? []).filter((v) => v.booth === booth), [votersQ.data, booth]);
-  const scoped = useMemo(() => all.filter((v) => inWhere(v, where)), [all, where]);
+  const hkeys = useMemo(() => voterHouseKeys(all), [all]);
+  const scoped = useMemo(() => all.filter((v) => inWhere(v, where, hkeys)), [all, where, hkeys]);
   const c = useMemo(() => shortcutCounts(scoped), [scoped]);
+  // spec phones-meetings-search A7: houses by size (houses, voters in them, % of these voters)
+  const bands = useMemo(() => { const hs = houseList(scoped, hkeys); return { n: houseBandCounts(hs), v: houseBandVoters(hs) }; }, [scoped, hkeys]);
   const from = t('tabs.home');
 
   const open = (k: ShortcutKey) => {
@@ -60,6 +66,7 @@ export default function HomeScreen() {
       <Tips />
       <WhereBar voters={all} />
       <ProgressCard booth={booth} />
+      {/* spec phones-meetings-search A5: no team meetings for volunteers (was: today's event) */}
 
       <View style={s.actions}>
         <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/h-list', params: { mode: 'houses', from } })} style={({ pressed }) => [s.big, pressed && { opacity: 0.85 }]}>
@@ -91,8 +98,16 @@ export default function HomeScreen() {
             {[tile('houses', 'home', t('easy.allHouses')), tile('ourHouses', 'home', t('easy.houses.our'), 'our'), tile('targetHouses', 'home', t('easy.houses.target'), 'target'),
               tile('oppHouses', 'home', t('easy.houses.opp'), 'opp'), tile('leftHouses', 'enter-outline', t('easy.notVisited'), 'grey')]}
           </TileGroup>
+          <TileGroup title={t('easy.g.houseSize')} icon="business" cols={2}>
+            {(['xl', 'l', 'm', 's'] as const).map((b) => (
+              <ShortcutTile key={b} icon={BAND_ICON[b]} num={fmt(bands.n[b])} word={t(`em.m.${BAND_KEY[b]}`)}
+                pct={bandVoterPct(bands.v[b], scoped.length)} sub={t('easy.bandVoters', { count: bands.v[b], n: fmt(bands.v[b]) })}
+                onPress={() => router.push({ pathname: '/h-list', params: { mode: 'houses', hs: b, from } })} />
+            ))}
+          </TileGroup>
           <TileGroup title={t('easy.phones')} icon="call">
-            {[tile('withPhone', 'call', t('easy.f.withPhone')), tile('noPhone', 'call-outline', t('easy.f.noPhone'), 'grey'), tile('ourWithPhone', 'call', t('easy.ourWithPhone'), 'our')]}
+            {[tile('withPhone', 'call', t('easy.f.withPhone')), tile('noPhone', 'call-outline', t('easy.f.noPhone'), 'grey'), tile('ourWithPhone', 'call', t('easy.ourWithPhone'), 'our'),
+              tile('targetWithPhone', 'call', t('easy.targetWithPhone'), 'target'), tile('oppWithPhone', 'call', t('easy.oppWithPhone'), 'opp')]}
           </TileGroup>
           <TileGroup title={t('easy.g.age')} icon="calendar">
             {[tile('a1', 'star', t('easy.f.a1')), tile('a2', 'person', t('easy.f.a2')), tile('a3', 'person', t('easy.f.a3')), tile('a4', 'person', t('easy.f.a4'))]}
@@ -106,6 +121,9 @@ export default function HomeScreen() {
         </>
       )}
 
+      {/* spec booth-issues-events-colours V1: this booth's issues */}
+      <BoothIssuesCard booth={booth} who="volunteer" />
+
       {tasksOn || surnamesOn ? (
         <Group style={{ marginTop: spacing.lg }}>
           {tasksOn ? <Row title={t('home2.allTasks')} leading={<IconSquare name="flag" bg={colors.iconTask} />} chevron onPress={() => router.push('/tasks')} last={!surnamesOn} /> : null}
@@ -115,6 +133,10 @@ export default function HomeScreen() {
     </Screen>
   );
 }
+
+/** Same icons and labels as the admin "Houses by size" tiles (METRICS housesXl…). */
+const BAND_KEY = { xl: 'housesXl', l: 'housesL', m: 'housesM', s: 'housesS' } as const;
+const BAND_ICON = { xl: 'business', l: 'home', m: 'home-outline', s: 'person' } as const;
 
 const s = themed(() => StyleSheet.create({
   actions: { paddingHorizontal: spacing.lg, gap: spacing.sm, marginTop: spacing.md },

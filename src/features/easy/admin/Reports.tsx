@@ -2,12 +2,14 @@
  * spec easy-redesign A4/A8: the Reports tab — a summary donut and six reports. Every bar, legend row and table cell
  * opens its list; every chart also shows its numbers as text.
  */
+import { useBoothText, useRegionalData } from '@/features/data';
 import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { adminApi } from '@/api/adminApi';
+import { adminApi, type TeamMember } from '@/api/adminApi';
+import { VolunteerSummarySheet } from '@/features/team/VolunteerSummary';
 import {
   AppText, BarLine, Card, ChipRow, ChoiceRow, DayBars, Donut, Icon, Screen, SearchBox, Sheet, ToolRow,
 } from '@/design/components';
@@ -21,6 +23,7 @@ import { defaultMatrixBooths, GROUP_ORDER, last14Days, MATRIX_MAX, leadOf, matri
 import { AdminPath } from './AdminScreens';
 import { Legend, useMetricGo } from './PlaceView';
 import { scopeFromParams, scopeName, scopeParams, useAdminRoutes, useAllBoothStats, useBoothStats, type Scope, type ScopeParams } from './scope';
+import { searchAll } from '@/lib/search';
 
 const fmt = (n: number) => Math.round(n).toLocaleString('en-IN');
 const show = (mt: Metric, v: number) => (mt.kind === 'pct' ? `${v}%` : mt.kind === 'last' ? `${v > 0 ? '+' : ''}${fmt(v)}` : fmt(v));
@@ -70,10 +73,12 @@ export function ReportsHub() {
 
 // ---------- Complete data ----------
 export function MatrixReport() {
+  const { boothText } = useBoothText();
   const { t } = useTranslation();
   const scope = useScopeParam();
   const all = useAllBoothStats();
   const allRows = all.data?.booths ?? [];
+  const regional = useRegionalData(); // spec block-ac50-meta K2
   const { rows: scopeRows } = useScopeRows(scope);
   const go = useMetricGo(scope);
   const pollOn = !!useActiveMembership()?.pollingDay;
@@ -152,13 +157,13 @@ export function MatrixReport() {
         <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }}>
           <ChipRow chips={[
             { key: 'all', label: t('easy.firstN', { n: MATRIX_MAX }), selected: false, onPress: () => setPicked(allRows.slice(0, MATRIX_MAX).map((b) => b.no)) },
-            { key: 'scope', label: scopeName(t, scope, allRows), selected: false, onPress: () => setPicked(scopeRows.slice(0, MATRIX_MAX).map((b) => b.no)) },
+            { key: 'scope', label: scopeName(t, scope, allRows, regional), selected: false, onPress: () => setPicked(scopeRows.slice(0, MATRIX_MAX).map((b) => b.no)) },
             { key: 'clear', label: t('easy.clearAll'), selected: false, onPress: () => setPicked([]) },
           ]} />
         </View>
-        {allRows.filter((b) => !pq.trim() || String(b.no).startsWith(pq.trim()) || b.name.toLowerCase().includes(pq.trim().toLowerCase())).map((b) => {
+        {searchAll(allRows, pq, (b) => [b.name, b.area], (b) => [b.no]).map((b) => {
           const on = nos.includes(b.no);
-          return <ChoiceRow key={b.no} title={t('easy.boothNo', { no: b.no })} subtitle={b.name} selected={on} onPress={() => setPicked(on ? nos.filter((x) => x !== b.no) : nos.length >= MATRIX_MAX ? nos : [...nos, b.no])} />;
+          return <ChoiceRow key={b.no} title={t('easy.boothNo', { no: b.no })} subtitle={boothText(b.no, b.name)} selected={on} onPress={() => setPicked(on ? nos.filter((x) => x !== b.no) : nos.length >= MATRIX_MAX ? nos : [...nos, b.no])} />;
         })}
       </Sheet>
       <Sheet visible={sheet === 'sort'} title={t('easy.sort')} onClose={() => setSheet(null)}>
@@ -171,6 +176,7 @@ export function MatrixReport() {
 // ---------- Compare booths ----------
 const CMP = ['groups', 'metPct', 'our', 'target', 'opp', 'notMet', 'withMobile', 'firstTime', 'died', 'metToday'];
 export function CompareReport() {
+  const { boothLabel } = useBoothText();
   const { t } = useTranslation();
   const scope = useScopeParam();
   const routes = useAdminRoutes();
@@ -180,7 +186,7 @@ export function CompareReport() {
   const [sort, setSort] = useState<'high' | 'low' | 'no'>('high');
   const [sheet, setSheet] = useState(false);
   const mt = metricOf(k === 'groups' ? 'our' : k)!;
-  const list = rows.filter((b) => !qq.trim() || String(b.no).startsWith(qq.trim()) || b.name.toLowerCase().includes(qq.trim().toLowerCase()))
+  const list = searchAll(rows, qq, (b) => [b.name, b.area], (b) => [b.no])
     .sort((a, b) => (sort === 'no' ? a.no - b.no : sort === 'low' ? mt.value(a) - mt.value(b) : mt.value(b) - mt.value(a)));
   const max = Math.max(1, ...list.map((b) => mt.value(b)));
   const title = t('easy.r.compare');
@@ -201,7 +207,7 @@ export function CompareReport() {
             const v = mt.value(b);
             const p = (n: number) => (b.total ? (n / b.total) * 100 : 0);
             return (
-              <BarLine key={b.no} label={`${b.no} · ${b.name}`} value={k === 'groups' ? `${Math.round(p(b.our))}% ${t('groups.our')}` : show(mt, v)}
+              <BarLine key={b.no} label={boothLabel(b.no, b.name)} value={k === 'groups' ? `${Math.round(p(b.our))}% ${t('groups.our')}` : show(mt, v)}
                 segs={k === 'groups' ? [{ pct: p(b.our), color: chart.our }, { pct: p(b.target), color: chart.target }, { pct: p(b.opp), color: chart.opp }] : undefined}
                 pct={(v / max) * 100} color={mt.tone && mt.tone !== 'grey' ? chart[mt.tone] : chart.series}
                 onPress={() => router.push({ pathname: routes.place as never, params: { ...scopeParams({ ...scope, booth: b.no }), from: title } })} />
@@ -218,6 +224,7 @@ export function CompareReport() {
 
 // ---------- Daily work ----------
 export function DailyReport() {
+  const { boothLabel } = useBoothText();
   const { t, i18n } = useTranslation();
   const scope = useScopeParam();
   const routes = useAdminRoutes();
@@ -247,7 +254,7 @@ export function DailyReport() {
               const b = rows.find((r) => r.no === d.booth);
               return (
                 <Pressable key={d.booth} accessibilityRole="button" onPress={() => router.push({ pathname: routes.place as never, params: { ...scopeParams({ ...scope, booth: d.booth }), from: title } })} style={({ pressed }) => [s.listRow, pressed && { opacity: 0.8 }]}>
-                  <AppText variant="body" weight="semibold" style={{ flex: 1 }} numberOfLines={1}>{`${d.booth} · ${b?.name ?? ''}`}</AppText>
+                  <AppText variant="body" weight="semibold" style={{ flex: 1 }} numberOfLines={1}>{boothLabel(d.booth, b?.name ?? '')}</AppText>
                   <AppText variant="body" weight="bold" tabular>{d.contacted}</AppText>
                   <Icon name="chevron-forward" size={18} color={colors.textSecondary} />
                 </Pressable>
@@ -270,8 +277,10 @@ export function VolunteerWork() {
   const [qq, setQq] = useState('');
   const [sort, setSort] = useState<'high' | 'low' | 'name'>('high');
   const [sheet, setSheet] = useState(false);
+  // spec volunteer-summary: a volunteer opens their summary (it used to open the Team tab).
+  const [summary, setSummary] = useState<TeamMember | null>(null);
   const nos = new Set(rows.map((r) => r.no));
-  const list = (q.data ?? []).filter((v) => v.role === 'volunteer' && v.booths.some((b) => nos.has(b)) && (!qq.trim() || v.name.toLowerCase().includes(qq.trim().toLowerCase()) || v.booths.map(String).includes(qq.trim())))
+  const list = searchAll((q.data ?? []).filter((v) => v.role === 'volunteer' && v.booths.some((b) => nos.has(b))), qq, (v) => [v.name], (v) => v.booths)
     .sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : sort === 'low' ? a.contactedTotal - b.contactedTotal : b.contactedTotal - a.contactedTotal));
   const max = Math.max(1, ...list.map((v) => v.contactedTotal));
   return (
@@ -285,7 +294,7 @@ export function VolunteerWork() {
         <Card>
           {list.map((v) => (
             <BarLine key={v.membershipId} label={`${v.name} · ${v.booths.join(', ')}`} value={fmt(v.contactedTotal)} sub={t('easy.todayN', { n: v.contactedToday })}
-              pct={(v.contactedTotal / max) * 100} color={v.contactedToday ? chart.our : chart.opp} onPress={() => router.push('/admin/team')} />
+              pct={(v.contactedTotal / max) * 100} color={v.contactedToday ? chart.our : chart.opp} onPress={() => setSummary(v)} />
           ))}
           {!list.length ? <AppText variant="callout" color={colors.textSecondary}>{t('voters.empty')}</AppText> : null}
         </Card>
@@ -293,6 +302,7 @@ export function VolunteerWork() {
       <Sheet visible={sheet} title={t('easy.sort')} onClose={() => setSheet(false)}>
         {(['high', 'low', 'name'] as const).map((x, i) => <ChoiceRow key={x} title={t(`easy.vsort.${x}`)} selected={sort === x} last={i === 2} onPress={() => { setSort(x); setSheet(false); }} />)}
       </Sheet>
+      {summary ? <VolunteerSummarySheet person={summary} onClose={() => setSummary(null)} /> : null}
     </Screen>
   );
 }
@@ -331,6 +341,7 @@ export function PeopleReport() {
 
 // ---------- Not living here ----------
 export function LivingReport() {
+  const { boothLabel } = useBoothText();
   const { t } = useTranslation();
   const scope = useScopeParam();
   const { q, rows } = useScopeRows(scope);
@@ -339,7 +350,7 @@ export function LivingReport() {
   const [sort, setSort] = useState<'high' | 'low' | 'no'>('high');
   const [sheet, setSheet] = useState(false);
   const lt = (b: BoothStatRow) => b.moved + b.died + b.notFound;
-  const list = rows.filter((b) => !qq.trim() || String(b.no).startsWith(qq.trim()) || b.name.toLowerCase().includes(qq.trim().toLowerCase()))
+  const list = searchAll(rows, qq, (b) => [b.name, b.area], (b) => [b.no])
     .sort((a, b) => (sort === 'no' ? a.no - b.no : sort === 'low' ? lt(a) - lt(b) : lt(b) - lt(a)));
   return (
     <Screen>
@@ -350,7 +361,7 @@ export function LivingReport() {
       </View>
       {!q.data ? <QueryState loading={q.isLoading} error={q.isError} err={q.error} onRetry={() => void q.refetch()} /> : list.map((b) => (
         <View key={b.no} style={s.living}>
-          <View style={s.row}><AppText variant="headline" style={{ flex: 1 }} numberOfLines={1}>{`${b.no} · ${b.name}`}</AppText><AppText variant="headline" tabular>{lt(b)}</AppText></View>
+          <View style={s.row}><AppText variant="headline" style={{ flex: 1 }} numberOfLines={1}>{boothLabel(b.no, b.name)}</AppText><AppText variant="headline" tabular>{lt(b)}</AppText></View>
           <View style={s.row}>
             {(['moved', 'died', 'notFound'] as const).map((k) => (
               <Pressable key={k} accessibilityRole="button" accessibilityLabel={`${t(`em.m.${k}`)} ${b[k]}`} onPress={() => go(metricOf(k)!, b.no)} style={({ pressed }) => [s.livCell, pressed && { opacity: 0.7 }]}>

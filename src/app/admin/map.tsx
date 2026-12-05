@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import * as Location from 'expo-location';
+import { useBoothText } from '@/features/data';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -10,18 +10,30 @@ import { themed } from '@/design/theme';
 import { chart, colors, fonts, mapColors, radius, spacing } from '@/design/tokens';
 import { QueryState } from '@/features/common/QueryState';
 import { MapView, type MapHandle } from '@/features/map/MapView';
+import { myLocationAllowed, readMyLocation } from '@/features/map/myLocation';
+import { ConfirmDialog } from '@/design/components/ConfirmDialog';
 import { LastResult } from '@/features/map/LastResult';
 import type { MapMsgOut, MapPin } from '@/features/map/mapHtml';
 import { TeamBar } from '@/features/shell/TeamBar';
 import { SyncBadge } from '@/features/sync/SyncBadge';
 import { useActiveMembership } from '@/stores/session';
+import { DEFAULT_MAP_MODE, MAP_MODES, type MapMode } from '@/features/map/modes';
+import { meetingTone } from '@/features/events/logic';
+import { searchAll } from '@/lib/search';
 
-type Mode = 'contacted' | 'strength' | 'result' | 'volunteers';
+type Mode = MapMode; // spec map-no-winner R1
 type Located = MapBooth & { lat: number; lng: number };
 const ALL = '__all__';
+/** spec phones-meetings-search A2: Meetings mode shows completed or upcoming booth meetings. */
+type Which = 'done' | 'next';
+const meetN = (b: MapBooth, w: Which) => (w === 'next' ? b.meetingsNext : b.meetingsDone) ?? 0;
 
 /** Colour and legend key of a booth in each mode (one hue per meaning; text labels always shown in the legend). */
-function paint(b: MapBooth, mode: Mode): { key: string; color: string; dark: boolean } {
+function paint(b: MapBooth, mode: Mode, top = 0, which: Which = 'done'): { key: string; color: string; dark: boolean } {
+  if (mode === 'meetings') { // spec trend-meetings-places A8
+    const k = meetingTone(meetN(b, which), top);
+    return k === 'good' ? { key: k, color: chart.our, dark: true } : k === 'mid' ? { key: k, color: chart.target, dark: false } : k === 'low' ? { key: k, color: chart.opp, dark: true } : { key: k, color: chart.none, dark: false };
+  }
   if (mode === 'contacted') {
     const i = b.pct < 25 ? 0 : b.pct <= 50 ? 1 : 2;
     return { key: ['low', 'mid', 'high'][i], color: chart.seq[i], dark: i === 2 };
@@ -39,6 +51,7 @@ function paint(b: MapBooth, mode: Mode): { key: string; color: string; dark: boo
  * loads once and only re-draws pins when the data, colour mode or zone change.
  */
 export default function MapScreen() {
+  const { boothText, boothLabel } = useBoothText();
   const { t } = useTranslation();
   const m = useActiveMembership();
   const mid = m?.id ?? '';
@@ -49,8 +62,9 @@ export default function MapScreen() {
   const [view, setView] = useState<'map' | 'list'>('map');
   const params = useLocalSearchParams<{ mode?: string }>();
   // spec map-results M1: the map opens coloured by the last election (green won / orange close / red lost).
-  const [mode, setMode] = useState<Mode>(params.mode === 'contacted' ? 'contacted' : 'result');
+  const [mode, setMode] = useState<Mode>(params.mode === 'contacted' ? 'contacted' : DEFAULT_MAP_MODE);
   const [zone, setZone] = useState<string>(ALL);
+  const [which, setWhich] = useState<Which>('done');
   const [find, setFind] = useState('');
   const [sel, setSel] = useState<number | null>(null);
   const [sat, setSat] = useState(false);
@@ -66,21 +80,25 @@ export default function MapScreen() {
   const shown = useMemo(() => data.filter((b) => zone === ALL || b.zone === zone), [data, zone]);
   const located = useMemo(() => shown.filter((b): b is Located => b.lat != null && b.lng != null), [shown]);
   const missing = useMemo(() => data.filter((b) => b.lat == null || b.lng == null), [data]);
+  const top = useMemo(() => Math.max(0, ...shown.map((b) => meetN(b, which))), [shown, which]);
   const legend = useMemo(() => {
     const n = new Map<string, number>();
-    for (const b of shown) { const k = paint(b, mode).key; n.set(k, (n.get(k) ?? 0) + 1); }
+    for (const b of shown) { const k = paint(b, mode, top, which).key; n.set(k, (n.get(k) ?? 0) + 1); }
     return n;
-  }, [shown, mode]);
+  }, [shown, mode, top, which]);
 
   // Pins go to the map only when something they show changes (no work while the map is idle).
   useEffect(() => {
     if (!ready || view !== 'map') return;
-    const pins: MapPin[] = located.map((b) => ({ no: b.no, lat: b.lat, lng: b.lng, ...paint(b, mode), ...(b.last ? { o: b.last.oursVotes, r: b.last.rivalVotes } : {}) }));
+    const pins: MapPin[] = located.map((b) => ({ no: b.no, lat: b.lat, lng: b.lng, ...paint(b, mode, top, which), ...(b.last ? { o: b.last.oursVotes, r: b.last.rivalVotes } : {}) }));
     const cluster = mode === 'result' ? { margin: m?.resultMargin ?? 100, won: chart.our, close: chart.target, lost: chart.opp } : null;
     map.current?.post({ type: 'set', pins, fit: !fitted.current || zone !== ALL, cluster });
     fitted.current = true;
-  }, [ready, located, mode, zone, view, m?.resultMargin]);
+  }, [ready, located, mode, zone, view, m?.resultMargin, top, which]);
   useEffect(() => { if (ready) map.current?.post({ type: 'layer', satellite: sat }); }, [ready, sat]);
+  // spec assembly-boundary M1: the team's own assembly outline (none loaded → nothing drawn, no message).
+  const outline = useQuery({ queryKey: ['boundary', m?.id], queryFn: () => adminApi.boundary(m!.id), enabled: !!m?.id && m.role === 'admin', retry: false, staleTime: 24 * 3600_000 });
+  useEffect(() => { if (ready && outline.data) map.current?.post({ type: 'boundary', geometry: outline.data.geometry }); }, [ready, outline.data]);
 
   const onMessage = useCallback((x: MapMsgOut) => {
     if (x.type === 'ready') { fitted.current = false; setReady(true); }
@@ -92,18 +110,23 @@ export default function MapScreen() {
   const search = () => {
     const s = find.trim().toLowerCase();
     if (!s) return;
-    const b = data.find((x) => String(x.no) === s) ?? data.find((x) => x.name.toLowerCase().includes(s));
+    const b = searchAll(data, s, (x) => [x.name, boothText(x.no)], (x) => [x.no])[0]; // spec phones-meetings-search A8
     if (!b) return setMsg(t('bmap.notFound'));
     setMsg(null);
     if (b.lat == null) { setPlacing(b); setPicked(null); map.current?.post({ type: 'pick', on: true }); return; }
     goTo(b.no);
   };
-  const locateMe = async () => {
-    const p = await Location.requestForegroundPermissionsAsync();
-    if (p.status !== 'granted') return setMsg(t('bmap.noPermission'));
-    const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-    map.current?.post({ type: 'me', lat: pos.coords.latitude, lng: pos.coords.longitude });
+  // spec whatsapp-mylocation M1: My location — in-app explanation first (until allowed), then one read, shown only here.
+  const [locAsk, setLocAsk] = useState(false);
+  const [locNote, setLocNote] = useState<string | null>(null);
+  const showMe = async () => {
+    const r = await readMyLocation();
+    if (!r.ok) { setLocNote(r.reason === 'denied' ? t('bmap.locOff') : t('common.loadError')); return; }
+    setView('map');
+    map.current?.post({ type: 'me', lat: r.lat, lng: r.lng });
+    setLocNote(t('bmap.locShown'));
   };
+  const myLocation = async () => { if (await myLocationAllowed()) void showMe(); else setLocAsk(true); };
   const startPlace = (b: MapBooth) => { setMissingOpen(false); setView('map'); setPlacing(b); setPicked(null); map.current?.post({ type: 'pick', on: true }); };
   const stopPlace = () => { setPlacing(null); setPicked(null); map.current?.post({ type: 'pick', on: false }); };
   const savePlace = async () => {
@@ -121,8 +144,11 @@ export default function MapScreen() {
     strength: [['S', t('bmap.strong')], ['M', t('bmap.moderate')], ['W', t('bmap.weak')]],
     result: [['S', t('bmap.wonBy', { n: m?.resultMargin ?? 100 })], ['M', t('bmap.close')], ['W', t('bmap.lostBy', { n: m?.resultMargin ?? 100 })], ['na', t('bmap.noResult')]],
     volunteers: [['has', t('bmap.hasVol')], ['none', t('bmap.noVol')]],
+    meetings: top ? [['good', t('bmap.meetGood', { n: top })], ['mid', t('bmap.meetMid')], ['low', t('bmap.meetLow')]] : [['na', t(which === 'next' ? 'bmap.meetNoneNext' : 'bmap.meetNone')]],
   };
-  const keyColor = (k: string) => paint({ pct: k === 'low' ? 0 : k === 'mid' ? 30 : 80, workers: k === 'has' ? 1 : 0, strength: k, result: k } as MapBooth, mode).color;
+  const keyColor = (k: string) => (mode === 'meetings'
+    ? paint({ meetingsDone: k === 'good' ? 10 : k === 'mid' ? 6 : 0 } as MapBooth, mode, k === 'na' ? 0 : 10).color
+    : paint({ pct: k === 'low' ? 0 : k === 'mid' ? 30 : 80, workers: k === 'has' ? 1 : 0, strength: k, result: k } as MapBooth, mode).color);
 
   return (
     <Screen scroll={false} header={<TeamBar trailing={<SyncBadge />} />}>
@@ -137,7 +163,7 @@ export default function MapScreen() {
             options={[{ value: 'map', label: t('bmap.map') }, { value: 'list', label: t('bmap.list') }]} />
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
-          {(['contacted', 'strength', 'result', 'volunteers'] as Mode[]).map((k) => (
+          {MAP_MODES.map((k) => (
             <Pressable key={k} accessibilityRole="radio" accessibilityState={{ selected: mode === k }} onPress={() => setMode(k)} style={[s.chip, mode === k && s.chipOn]}>
               <AppText variant="footnote" weight="semibold" color={mode === k ? colors.textOnAccent : colors.text}>{t(`bmap.mode.${k}`)}</AppText>
             </Pressable>
@@ -149,7 +175,12 @@ export default function MapScreen() {
             </Pressable>
           ) : null}
         </ScrollView>
+        {mode === 'meetings' ? (
+          <SegmentedControl<Which> label={t('bmap.meetWhich')} value={which} onChange={setWhich}
+            options={[{ value: 'done', label: t('meet.completed') }, { value: 'next', label: t('meet.scheduled') }]} />
+        ) : null}
         {msg ? <AppText variant="footnote" color={colors.textSecondary}>{msg}</AppText> : null}
+        {locNote ? <AppText variant="footnote" color={colors.textSecondary} accessibilityLiveRegion="polite">{locNote}</AppText> : null}
       </View>
 
       {!q.data ? (
@@ -160,7 +191,7 @@ export default function MapScreen() {
             <MapView ref={map} onMessage={onMessage} />
             <View style={s.fabs}>
               <Fab icon="scan-outline" label={t('bmap.fit')} onPress={() => map.current?.post({ type: 'fit' })} />
-              <Fab icon="locate" label={t('bmap.me')} onPress={() => void locateMe()} />
+              <Fab icon="locate" label={t('bmap.myLoc')} onPress={() => void myLocation()} />
               <Fab icon={sat ? 'map-outline' : 'earth'} label={sat ? t('bmap.street') : t('bmap.satellite')} onPress={() => setSat((x) => !x)} />
             </View>
             <View style={s.legend} accessible accessibilityLabel={legendItems[mode].map(([k, l]) => `${l} ${legend.get(k) ?? 0}`).join(', ')}>
@@ -192,10 +223,10 @@ export default function MapScreen() {
           </View>
           {view === 'list' ? (
             <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxxl }}>
-              <Group header={t('admin.boothsLowest')}>
-                {[...shown].sort((a, c) => a.pct - c.pct).map((x, i, arr) => (
-                  <Row key={x.no} title={`${x.no} · ${x.name}`} subtitle={`${x.zone ?? t('admin.noZone')} · ${t('admin.metOf', { met: x.met, total: x.total })}`}
-                    value={`${x.pct}%`} chevron onPress={() => (x.lat == null ? startPlace(x) : goTo(x.no))} last={i === arr.length - 1} />
+              <Group header={mode === 'meetings' ? t('bmap.meetLowest') : t('admin.boothsLowest')}>
+                {[...shown].sort((a, c) => (mode === 'meetings' ? meetN(a, which) - meetN(c, which) : a.pct - c.pct)).map((x, i, arr) => (
+                  <Row key={x.no} title={boothLabel(x.no, x.name)} subtitle={`${x.zone ?? t('admin.noZone')} · ${t('admin.metOf', { met: x.met, total: x.total })}`}
+                    value={mode === 'meetings' ? t(which === 'next' ? 'bmap.meetNextN' : 'bmap.meetN', { count: meetN(x, which) }) : `${x.pct}%`} chevron onPress={() => (x.lat == null ? startPlace(x) : goTo(x.no))} last={i === arr.length - 1} />
                 ))}
               </Group>
             </ScrollView>
@@ -213,10 +244,12 @@ export default function MapScreen() {
       <Sheet visible={missingOpen} title={t('bmap.missingTitle')} onClose={() => setMissingOpen(false)} footer={t('bmap.missingFoot')} scroll={false}>
         <ScrollView style={{ maxHeight: 420 }}>
           {missing.map((x, i) => (
-            <Row key={x.no} title={`${x.no} · ${x.name}`} value={t('bmap.setLocation')} chevron onPress={() => startPlace(x)} last={i === missing.length - 1} />
+            <Row key={x.no} title={boothLabel(x.no, x.name)} value={t('bmap.setLocation')} chevron onPress={() => startPlace(x)} last={i === missing.length - 1} />
           ))}
         </ScrollView>
       </Sheet>
+      <ConfirmDialog visible={locAsk} title={t('bmap.locWhyTitle')} message={t('bmap.locWhy')} onDismiss={() => setLocAsk(false)}
+        actions={[{ label: t('bmap.locNotNow'), style: 'cancel', onPress: () => setLocAsk(false) }, { label: t('bmap.locContinue'), onPress: () => { setLocAsk(false); void showMe(); } }]} />
     </Screen>
   );
 }
@@ -231,13 +264,14 @@ function Fab({ icon, label, onPress }: { icon: string; label: string; onPress: (
 
 /** M4: the tapped booth with its numbers and the three things an admin does next. */
 function BoothCard({ b, onClose }: { b: MapBooth; onClose: () => void }) {
+  const { boothLabel } = useBoothText();
   const { t } = useTranslation();
   const call = b.contact?.mobile;
   return (
     <View style={s.card} accessibilityLiveRegion="polite">
       <View style={s.cardTop}>
         <View style={{ flex: 1 }}>
-          <AppText variant="headline" numberOfLines={1}>{`${b.no} · ${b.name}`}</AppText>
+          <AppText variant="headline" numberOfLines={1}>{boothLabel(b.no, b.name)}</AppText>
           <AppText variant="footnote" color={colors.textSecondary}>{`${b.zone ?? t('admin.noZone')} · ${t('admin.metOf', { met: b.met, total: b.total })} · ${b.pct}%`}</AppText>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={onClose} hitSlop={10}><Icon name="close" size={22} color={colors.textSecondary} /></Pressable>

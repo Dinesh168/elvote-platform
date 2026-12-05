@@ -72,10 +72,14 @@ export default function SearchVoter() {
             {q.data.items.length ? t('asearch.count', { n: q.data.items.length }) : t('asearch.none')}
           </AppText>
           {q.data.more ? <AppText variant="footnote" color={colors.textSecondary} style={s.pad}>{t('asearch.more')}</AppText> : null}
-          {q.data.items.map((v) => {
+          {q.data.items.map((v, i, all) => {
             const tone = group[v.group ?? 'none'];
+            // spec phones-meetings-search A8: close spellings follow a "Did you mean" line
+            const firstClose = v.close && !all[i - 1]?.close;
             return (
-              <Pressable key={v.id} accessibilityRole="button" accessibilityLabel={`${v.name}, EPIC ${v.epic}, ${t('asearch.line', { booth: v.booth, house: v.house || '—' })}`}
+              <View key={v.id} style={{ gap: spacing.sm }}>
+              {firstClose ? <AppText variant="callout" weight="bold" color={colors.textSecondary} style={s.pad}>{t('common.didYouMean')}</AppText> : null}
+              <Pressable accessibilityRole="button" accessibilityLabel={`${v.name}, EPIC ${v.epic}, ${t('asearch.line', { booth: v.booth, house: v.house || '—' })}`}
                 onPress={() => open(v)} style={({ pressed }) => [s.card, { backgroundColor: tone.card, borderColor: tone.strong }, pressed && { opacity: 0.8 }]}>
                 <View style={{ flex: 1, gap: 2 }}>
                   <AppText variant="headline">{v.name}</AppText>
@@ -85,6 +89,7 @@ export default function SearchVoter() {
                 </View>
                 <Icon name="chevron-forward" size={20} color={colors.textSecondary} />
               </Pressable>
+              </View>
             );
           })}
         </View>

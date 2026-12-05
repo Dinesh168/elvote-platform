@@ -110,7 +110,7 @@ export default function DeleteAccount() {
         <Field label={t('del.typeLabel')} value={word} onChangeText={setWord} autoCapitalize="characters" autoCorrect={false} maxLength={10} />
         {fb ? (
           method === 'password' ? (
-            <Field label={t('del.passwordLabel')} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete="current-password" />
+            <Field label={t('del.passwordLabel')} value={password} onChangeText={setPassword} secureTextEntry reveal={{ show: t('auth.showPassword'), hide: t('auth.hidePassword') }} autoCapitalize="none" autoComplete="current-password" />
           ) : (
             <AppText variant="callout" color={colors.textSecondary}>{t('del.googleAgain')}</AppText>
           )

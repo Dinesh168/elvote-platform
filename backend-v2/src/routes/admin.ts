@@ -1,5 +1,4 @@
 /** Party admin routes (one party × AC). Every number comes from the pre-computed counters. */
-import { randomBytes } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
@@ -9,15 +8,19 @@ import { traceVoter } from '../lib/trace.js';
 import { actorRole, audit, checkLimit, requireFeature, requireMembership, type FeatureKey, type Membership } from '../lib/access.js';
 import { sha256 } from '../lib/auth.js';
 import { saveImage } from '../lib/images.js';
-import { invalid, notFound } from '../lib/errors.js';
+import { ApiError, conflict, invalid, notFound } from '../lib/errors.js';
+import { newCode, openCode, sealCode } from '../lib/joinCode.js';
 import { DateStr, parse, PartNo, Uuid } from '../lib/http.js';
 import { DRIVE_NAMES, DRIVE_SEGMENTS, segmentSql, type Segment } from '../lib/voters.js';
 import { areaYear, autoStrength, loadAc, pickParty } from '../lib/pastResults.js';
 import { teamParty } from './results.js';
+import { areaCols, type AreaCols } from '../lib/places.js';
+import { RANGES, volunteerSummary } from '../lib/volunteerSummary.js';
+import { PLACE_KINDS, partsOf, surnameBooths, surnameList, surnamePlaces, type PlaceKind } from '../lib/surnames.js';
 
 const Mid = z.object({ mid: Uuid });
 const COUNTER_COLS = ['total', 'met', 'our', 'target', 'opp', 'moved', 'with_mobile', 'our_mobile', 'target_mobile', 'opp_mobile', 'houses', 'houses_visited',
-  'houses_with_mobile', 'our_houses', 'target_houses', 'opp_houses', 'first_time', 'young', 'mid', 'senior', 'male', 'female', 'third', 'help_needed',
+  'houses_with_mobile', 'our_houses', 'target_houses', 'opp_houses', 'houses_xl', 'houses_l', 'houses_m', 'houses_s', 'house_voters_xl', 'house_voters_l', 'house_voters_m', 'house_voters_s', 'first_time', 'young', 'mid', 'senior', 'male', 'female', 'third', 'help_needed',
   'voted', 'our_voted', 'target_voted', 'opp_voted', 'help_voted', 'died', 'not_found'] as const;
 type Counters = Record<(typeof COUNTER_COLS)[number], number>;
 const SUMS = COUNTER_COLS.map((c) => `COALESCE(sum(s.${c}), 0)::int AS ${c}`).join(', ');
@@ -32,11 +35,13 @@ async function admin(req: { userId: string; params: unknown }, feature?: Feature
 }
 
 /** Booth filter for a dashboard scope (zone or single booth) → SQL on alias `s` (stats_booth). */
-function scopeSql(params: unknown[], zone?: string, booth?: number, area?: string) {
+function scopeSql(params: unknown[], zone?: string, booth?: number, area?: string, block?: string, areaCol: AreaCols['en'] = 'area') {
   let sql = '';
   if (zone) { params.push(zone); sql += ` AND s.booth_id IN (SELECT booth_id FROM zone_booths WHERE zone_id = $${params.length})`; }
-  // spec easy-redesign B2: area (tehsil / ward) set by the super-admin per booth
-  if (area) { params.push(area); sql += ` AND s.booth_id IN (SELECT id FROM booths WHERE area = $${params.length})`; }
+  // spec easy-redesign B2 / trend-meetings-places P1: area = booths.area, or the village when the AC has no real areas
+  if (area) { params.push(area); sql += ` AND s.booth_id IN (SELECT id FROM booths WHERE ${areaCol} = $${params.length})`; }
+  // spec block-ac50-meta K1: block (a group of booths set from the booth data)
+  if (block) { params.push(block); sql += ` AND s.booth_id IN (SELECT id FROM booths WHERE block = $${params.length})`; }
   if (booth) { params.push(booth); sql += ` AND s.part_no = $${params.length}`; }
   return sql;
 }
@@ -45,7 +50,7 @@ function scopeSql(params: unknown[], zone?: string, booth?: number, area?: strin
 async function strengthOf(pool: pg.Pool, m: Membership) {
   const res = await loadAc(pool, m.acNo);
   const party = pickParty(res, undefined, await teamParty(m));
-  const auto = autoStrength(res, party, m.resultMargin);
+  const auto = autoStrength(res, party);
   const fn = (part: number, set: string | null) => (set ? { strength: set, strengthSource: 'admin' as const } : { strength: auto.get(part) ?? 'M', strengthSource: 'auto' as const });
   // spec map-results M3: last election per booth for this team's party (year, our %, main rival, margin, votes).
   const year = [...res.keys()].sort((a, b) => a - b).at(-1);
@@ -84,13 +89,14 @@ async function workersByBooth(m: Membership): Promise<Map<number, number>> {
 export async function adminRoutes(app: FastifyInstance) {
   app.get('/v1/m/:mid/dashboard', async (req) => {
     const { m, pool } = await admin(req);
-    const q = parse(z.object({ zone: Uuid.optional(), booth: PartNo.optional(), area: z.string().trim().min(1).max(80).optional() }), req.query);
+    const q = parse(z.object({ zone: Uuid.optional(), booth: PartNo.optional(), area: z.string().trim().min(1).max(80).optional(), block: z.string().trim().min(1).max(80).optional() }), req.query);
     const workers = await workersByBooth(m);
     const sOf = await strengthOf(pool, m);
+    const ac = await areaCols(pool, m.acNo);
     return inParty(pool, m.partyId, async (c) => {
       const params: unknown[] = [m.partyId, m.acNo];
-      const scope = scopeSql(params, q.zone, q.booth, q.area);
-      const tot = (await c.query<Counters>(`SELECT ${SUMS} FROM stats_booth s WHERE s.party_id = $1 AND s.ac_no = $2${scope}`, params)).rows[0];
+      const scope = scopeSql(params, q.zone, q.booth, q.area, q.block, ac.en);
+      const tot =(await c.query<Counters>(`SELECT ${SUMS} FROM stats_booth s WHERE s.party_id = $1 AND s.ac_no = $2${scope}`, params)).rows[0];
 
       const booths = await c.query<{ part_no: number; strength: string | null; total: number; met: number }>(
         `SELECT s.part_no, bp.strength, s.total, s.met FROM stats_booth s LEFT JOIN booth_party_info bp ON bp.party_id = s.party_id AND bp.booth_id = s.booth_id
@@ -109,7 +115,7 @@ export async function adminRoutes(app: FastifyInstance) {
           WHERE z.party_id = $1 AND z.ac_no = $2 GROUP BY z.id ORDER BY z.number`, [m.partyId, m.acNo]);
 
       const tParams: unknown[] = [m.partyId, m.acNo];
-      const tScope = scopeSql(tParams, q.zone, q.booth, q.area).replaceAll('s.part_no', 'b.part_no').replaceAll('s.booth_id', 'b.id');
+      const tScope = scopeSql(tParams, q.zone, q.booth, q.area, q.block, ac.en).replaceAll('s.part_no', 'b.part_no').replaceAll('s.booth_id', 'b.id');
       const trend = await c.query<{ day: string; contacted: number }>(
         `SELECT to_char(d.day, 'YYYY-MM-DD') AS day, COALESCE(sum(s.contacted), 0)::int AS contacted
            FROM generate_series(current_date - 6, current_date, interval '1 day') AS d(day)
@@ -176,21 +182,23 @@ export async function adminRoutes(app: FastifyInstance) {
    */
   app.get('/v1/m/:mid/booth-stats', async (req) => {
     const { m, pool } = await admin(req);
-    const q = parse(z.object({ zone: Uuid.optional(), area: z.string().trim().min(1).max(80).optional(), booth: PartNo.optional() }), req.query);
+    const q = parse(z.object({ zone: Uuid.optional(), area: z.string().trim().min(1).max(80).optional(), block: z.string().trim().min(1).max(80).optional(), booth: PartNo.optional() }), req.query);
     const team = await core.query<{ part_no: number; vols: number }>(
       `SELECT mb.part_no, count(DISTINCT ms.id)::int AS vols FROM memberships ms JOIN membership_booths mb ON mb.membership_id = ms.id
         WHERE ms.party_constituency_id = $1 AND ms.status = 'approved' AND ms.role = 'volunteer' AND NOT mb.requested GROUP BY mb.part_no`, [m.partyAcId]);
     const vols = new Map(team.rows.map((x) => [x.part_no, x.vols]));
     const sOf = await strengthOf(pool, m);
+    const ac = await areaCols(pool, m.acNo);
     return inParty(pool, m.partyId, async (c) => {
       const params: unknown[] = [m.partyId, m.acNo];
-      const scope = scopeSql(params, q.zone, q.booth, q.area);
-      const r = await c.query<Counters & { part_no: number; name: string; area: string | null; zone_id: string | null; zone: string | null; lat: string | null; lng: string | null }>(
-        `SELECT s.*, b.name, b.area, b.lat, b.lng, z.id AS zone_id, z.name AS zone FROM stats_booth s JOIN booths b ON b.id = s.booth_id
+      const scope = scopeSql(params, q.zone, q.booth, q.area, q.block, ac.en);
+      const r = await c.query<Counters & { part_no: number; name: string; strength_set: string | null; area: string | null; area_local: string | null; block: string | null; block_local: string | null; zone_id: string | null; zone: string | null; lat: string | null; lng: string | null }>(
+        `SELECT s.*, b.name, b.${ac.en} AS area, b.${ac.local} AS area_local, b.block, b.block_local, b.lat, b.lng, z.id AS zone_id, z.name AS zone, bp.strength AS strength_set FROM stats_booth s JOIN booths b ON b.id = s.booth_id
+           LEFT JOIN booth_party_info bp ON bp.party_id = s.party_id AND bp.booth_id = s.booth_id
            LEFT JOIN zone_booths zb ON zb.party_id = s.party_id AND zb.booth_id = s.booth_id LEFT JOIN zones z ON z.id = zb.zone_id
           WHERE s.party_id = $1 AND s.ac_no = $2${scope} ORDER BY s.part_no`, params);
       const dParams: unknown[] = [m.partyId, m.acNo];
-      const dScope = scopeSql(dParams, q.zone, q.booth, q.area).replaceAll('s.part_no', 'b.part_no');
+      const dScope = scopeSql(dParams, q.zone, q.booth, q.area, q.block, ac.en).replaceAll('s.part_no', 'b.part_no');
       const days = await c.query<{ part_no: number; day: string; contacted: number }>(
         `SELECT b.part_no, to_char(s.day, 'YYYY-MM-DD') AS day, s.contacted FROM stats_booth_daily s JOIN booths b ON b.id = s.booth_id
           WHERE s.party_id = $1 AND s.ac_no = $2 AND s.day > current_date - 14${dScope}`, dParams);
@@ -202,8 +210,10 @@ export async function adminRoutes(app: FastifyInstance) {
         const counters = Object.fromEntries(COUNTER_COLS.map((k) => [camel(k), b[k]]));
         const last = sOf.last.get(b.part_no);
         return {
-          no: b.part_no, name: b.name, area: b.area, zoneId: b.zone_id, zone: b.zone, lat: b.lat ? Number(b.lat) : null, lng: b.lng ? Number(b.lng) : null,
+          no: b.part_no, name: b.name, area: b.area, areaLocal: b.area_local, block: b.block, blockLocal: b.block_local, zoneId: b.zone_id, zone: b.zone, lat: b.lat ? Number(b.lat) : null, lng: b.lng ? Number(b.lng) : null,
           ...counters, volunteers: vols.get(b.part_no) ?? 0, metToday: todayOf.get(b.part_no) ?? 0, lastMargin: last ? last.margin : null,
+          // spec dash-menu-text D2: the Map's Strong / Moderate / Weak (admin setting, else worked out).
+          strength: sOf(b.part_no, b.strength_set).strength,
         };
       });
       return { booths: out, days: days.rows.map((d) => ({ booth: d.part_no, day: d.day, contacted: d.contacted })) };
@@ -215,16 +225,17 @@ export async function adminRoutes(app: FastifyInstance) {
     const q = parse(z.object({ zone: Uuid.optional() }), req.query);
     const workers = await workersByBooth(m);
     const sOf = await strengthOf(pool, m);
+    const ac = await areaCols(pool, m.acNo);
     return inParty(pool, m.partyId, async (c) => {
       const params: unknown[] = [m.partyId, m.acNo];
       const scope = scopeSql(params, q.zone);
-      const r = await c.query<Counters & { part_no: number; name: string; strength: string | null; zone: string | null; area: string | null; village: string | null }>(
-        `SELECT s.*, b.name, b.area, b.locality AS village, bp.strength, z.name AS zone FROM stats_booth s JOIN booths b ON b.id = s.booth_id
+      const r = await c.query<Counters & { part_no: number; name: string; strength: string | null; zone: string | null; area: string | null; block: string | null; village: string | null }>(
+        `SELECT s.*, b.name, b.${ac.en} AS area, b.block, b.locality AS village, bp.strength, z.name AS zone FROM stats_booth s JOIN booths b ON b.id = s.booth_id
            LEFT JOIN booth_party_info bp ON bp.party_id = s.party_id AND bp.booth_id = s.booth_id
            LEFT JOIN zone_booths zb ON zb.party_id = s.party_id AND zb.booth_id = s.booth_id LEFT JOIN zones z ON z.id = zb.zone_id
           WHERE s.party_id = $1 AND s.ac_no = $2${scope} ORDER BY s.part_no`, params);
       return r.rows.map((b) => ({
-        no: b.part_no, name: b.name, zone: b.zone, area: b.area, village: b.village, ...sOf(b.part_no, b.strength), workers: workers.get(b.part_no) ?? 0,
+        no: b.part_no, name: b.name, zone: b.zone, area: b.area, block: b.block, village: b.village, ...sOf(b.part_no, b.strength), workers: workers.get(b.part_no) ?? 0,
         total: b.total, met: b.met, houses: b.houses, housesVisited: b.houses_visited, withMobile: b.with_mobile, our: b.our, target: b.target, opp: b.opp,
       }));
     });
@@ -377,8 +388,8 @@ export async function adminRoutes(app: FastifyInstance) {
     const params: unknown[] = [m.partyAcId, q.status];
     let search = '';
     if (q.q) { params.push(`%${q.q.replace(/[%_\\]/g, '\\$&')}%`); search = ` AND (u.name ILIKE $3 OR u.mobile LIKE $3)`; }
-    const r = await core.query<{ id: string; user_id: string; name: string; mobile: string; epic: string | null; role: string; status: string; requested_at: Date; reject_reason: string | null; booths: number[]; last_sync_at: Date | null; unsent: number | null }>(
-      `SELECT ms.id, u.id AS user_id, u.name, u.mobile, u.epic, ms.role, ms.status, ms.requested_at, ms.reject_reason, ms.last_sync_at, ms.unsent,
+    const r = await core.query<{ id: string; user_id: string; name: string; mobile: string; epic: string | null; role: string; status: string; requested_at: Date; reject_reason: string | null; booths: number[]; last_sync_at: Date | null; unsent: number | null; paused: boolean; paused_by: string | null }>(
+      `SELECT ms.id, u.id AS user_id, u.name, u.mobile, u.epic, ms.role, ms.status, ms.requested_at, ms.reject_reason, ms.last_sync_at, ms.unsent, ms.paused, ms.paused_by,
               COALESCE(array_agg(mb.part_no ORDER BY mb.part_no) FILTER (WHERE mb.part_no IS NOT NULL), '{}') AS booths
          FROM memberships ms JOIN users u ON u.id = ms.user_id LEFT JOIN membership_booths mb ON mb.membership_id = ms.id
         WHERE ms.party_constituency_id = $1 AND ms.status = $2${search}
@@ -394,7 +405,16 @@ export async function adminRoutes(app: FastifyInstance) {
       requestedAt: x.requested_at, rejectReason: x.reject_reason, booths: x.booths,
       contactedToday: act.get(x.user_id)?.today ?? 0, contactedTotal: act.get(x.user_id)?.total ?? 0,
       lastSyncAt: x.last_sync_at ? x.last_sync_at.toISOString() : null, unsent: x.unsent ?? 0,
+      paused: x.paused, pausedBy: x.paused ? x.paused_by : null,
     }));
+  });
+
+  /** spec volunteer-summary B1: what one approved member of this team has done (counts only). */
+  app.get('/v1/m/:mid/team/:membershipId/summary', async (req) => {
+    const { m, pool } = await admin(req);
+    const { membershipId } = parse(z.object({ mid: Uuid, membershipId: Uuid }), req.params);
+    const q = parse(z.object({ range: z.enum(RANGES).default('7d') }), req.query);
+    return volunteerSummary(pool, m, membershipId, q.range);
   });
 
   app.post('/v1/m/:mid/team/:membershipId/approve', async (req) => {
@@ -411,6 +431,23 @@ export async function adminRoutes(app: FastifyInstance) {
     const b = parse(z.object({ reason: z.string().trim().min(2).max(200) }), req.body);
     await rejectVolunteer(m, membershipId, b.reason, { userId: m.userId, role: actorRole(m) });
     return { ok: true };
+  });
+
+  /** spec disable-volunteer D1/D2: disable / enable a volunteer of this team. */
+  app.patch('/v1/m/:mid/team/:membershipId/access', async (req) => {
+    const { m } = await admin(req);
+    const { membershipId } = parse(z.object({ mid: Uuid, membershipId: Uuid }), req.params);
+    const b = parse(z.object({ paused: z.boolean() }).strict(), req.body);
+    const by = actorRole(m);
+    const cur = await core.query<{ role: string; paused: boolean; paused_by: string | null }>(
+      'SELECT role, paused, paused_by FROM memberships WHERE id = $1 AND party_constituency_id = $2', [membershipId, m.partyAcId]);
+    const t = cur.rows[0];
+    if (!t) throw notFound();
+    if (t.role !== 'volunteer') throw new ApiError(403, 'volunteers_only', 'Only volunteers can be disabled here.');
+    if (t.paused && t.paused_by === 'super_admin' && by !== 'super_admin') throw new ApiError(403, 'paused_by_provider', 'Your provider disabled this volunteer. Contact your provider.');
+    await core.query(`UPDATE memberships SET paused = $2, paused_by = CASE WHEN $2 THEN $3 END, updated_at = now() WHERE id = $1`, [membershipId, b.paused, by]);
+    await audit({ actor: m.userId, role: by, action: b.paused ? 'member.pause' : 'member.unpause', partyId: m.partyId, stateCode: m.stateCode, acNo: m.acNo, entity: 'membership', entityId: membershipId });
+    return { paused: b.paused, pausedBy: b.paused ? by : null };
   });
 
   // ---------- Home banner (spec onboarding-branding OB8) ----------
@@ -430,13 +467,52 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   // ---------- Join code ----------
+  // spec booth-issues-events-colours A4/B1: one fixed code per team, readable by every admin; only the super-admin replaces it.
+  const activeCode = `SELECT id, code_hash, code_enc FROM join_codes
+                       WHERE party_constituency_id = $1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())
+                       ORDER BY created_at DESC LIMIT 1`;
+  app.get('/v1/m/:mid/join-code', async (req) => {
+    const { m } = await admin(req);
+    const r = await core.query<{ code_enc: string | null }>(activeCode, [m.partyAcId]);
+    const x = r.rows[0];
+    return { code: x ? openCode(x.code_enc) : null, exists: !!x };
+  });
+
   app.post('/v1/m/:mid/join-code', async (req) => {
     const { m } = await admin(req);
-    const code = randomBytes(6).toString('base64url').replace(/[^A-Za-z0-9]/g, '').slice(0, 8).toUpperCase().padEnd(8, '7');
-    await core.query('UPDATE join_codes SET revoked_at = now() WHERE party_constituency_id = $1 AND revoked_at IS NULL', [m.partyAcId]);
-    await core.query('INSERT INTO join_codes (party_constituency_id, code_hash, hint, created_by) VALUES ($1,$2,$3,$4)', [m.partyAcId, sha256(code), code.slice(-2), m.userId]);
-    await audit({ actor: m.userId, role: actorRole(m), action: 'joincode.new', partyId: m.partyId, stateCode: m.stateCode, acNo: m.acNo });
-    return { code }; // shown once; only the hash is stored
+    const code = newCode();
+    const c = await core.connect();
+    let replaced = false;
+    try {
+      await c.query('BEGIN');
+      await c.query('SELECT 1 FROM party_constituencies WHERE id = $1 FOR UPDATE', [m.partyAcId]); // one writer per team
+      const cur = await c.query(activeCode, [m.partyAcId]);
+      if (cur.rowCount && !m.asSuperAdmin) throw conflict('code_exists', 'Only the super-admin can change the team code.');
+      replaced = !!cur.rowCount;
+      await c.query('UPDATE join_codes SET revoked_at = now() WHERE party_constituency_id = $1 AND revoked_at IS NULL', [m.partyAcId]);
+      await c.query('INSERT INTO join_codes (party_constituency_id, code_hash, code_enc, hint, created_by) VALUES ($1,$2,$3,$4,$5)',
+        [m.partyAcId, sha256(code), sealCode(code), code.slice(-2), m.userId]);
+      await c.query('COMMIT');
+    } catch (e) {
+      await c.query('ROLLBACK').catch(() => undefined);
+      throw e;
+    } finally {
+      c.release();
+    }
+    await audit({ actor: m.userId, role: actorRole(m), action: replaced ? 'joincode.replace' : 'joincode.new', partyId: m.partyId, stateCode: m.stateCode, acNo: m.acNo });
+    return { code };
+  });
+
+  // B1: a code made before codes were kept: the phone that made it sends it once; stored only if the hash matches.
+  app.put('/v1/m/:mid/join-code', async (req) => {
+    const { m } = await admin(req);
+    const b = parse(z.object({ code: z.string().trim().min(4).max(20) }).strict(), req.body);
+    const code = b.code.toUpperCase();
+    const r = await core.query<{ id: string; code_hash: string; code_enc: string | null }>(activeCode, [m.partyAcId]);
+    const x = r.rows[0];
+    if (!x || x.code_hash !== sha256(code)) throw conflict('code_mismatch', 'This is not the team code.');
+    if (!x.code_enc) await core.query('UPDATE join_codes SET code_enc = $2 WHERE id = $1 AND code_enc IS NULL', [x.id, sealCode(code)]);
+    return { code };
   });
 
   // ---------- Drives ----------
@@ -521,6 +597,13 @@ export async function adminRoutes(app: FastifyInstance) {
     const sOf = await strengthOf(pool, m);
     const vols = await volunteersByBooth(m);
     return inParty(pool, m.partyId, async (c) => {
+      // spec trend-meetings-places B5: completed meetings set for each booth (end time passed, not cancelled).
+      // spec phones-meetings-search A2: + upcoming (end not passed); cancelled / deleted never count.
+      const met = await c.query<{ part_no: number; done: number; next: number }>(
+        `SELECT part_no, count(*) FILTER (WHERE ends_at <= now())::int AS done, count(*) FILTER (WHERE ends_at > now())::int AS next
+           FROM team_events WHERE party_ac_id = $1 AND place_level = 'booth' AND deleted_at IS NULL AND removed_at IS NULL GROUP BY part_no`, [m.partyAcId]);
+      const done = new Map(met.rows.map((x) => [x.part_no, x.done]));
+      const next = new Map(met.rows.map((x) => [x.part_no, x.next]));
       const r = await c.query<{ part_no: number; name: string; lat: string | null; lng: string | null; total: number; met: number; our: number; target: number; opp: number; strength: string | null; zone: string | null }>(
         `SELECT b.part_no, b.name, b.lat, b.lng, COALESCE(s.total, 0) AS total, COALESCE(s.met, 0) AS met, COALESCE(s.our, 0) AS our, COALESCE(s.target, 0) AS target, COALESCE(s.opp, 0) AS opp,
                 bp.strength, z.name AS zone
@@ -535,7 +618,7 @@ export async function adminRoutes(app: FastifyInstance) {
           no: b.part_no, name: b.name, lat: b.lat ? Number(b.lat) : null, lng: b.lng ? Number(b.lng) : null, total: b.total, met: b.met, our: b.our, target: b.target, opp: b.opp,
           ...sOf(b.part_no, b.strength), zone: b.zone, pct: b.total ? Math.round((b.met / b.total) * 1000) / 10 : 0,
           workers: v?.n ?? 0, contact: v ? { name: v.name, mobile: v.mobile } : null, result: sOf.auto.get(b.part_no) ?? null,
-          last: sOf.last.get(b.part_no) ?? null,
+          last: sOf.last.get(b.part_no) ?? null, meetingsDone: done.get(b.part_no) ?? 0, meetingsNext: next.get(b.part_no) ?? 0,
         };
       });
     });
@@ -553,27 +636,35 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   /** spec bilingual-roll U6/U9: the roll in use, new voters, and voters not in the latest roll. */
-  // spec usability-r2 A2: surnames of the assembly (last word of the name) with counts. Aggregates only.
+  // spec usability-r2 A2 + surnames-places: surnames with counts for the whole assembly or several places of one kind.
+  // Aggregates only. The list stops at 3,000 surnames; `voters` counts everyone in the place.
+  const SurnamePlace = z.object({
+    kind: z.enum(PLACE_KINDS).optional(),
+    keys: z.union([z.string().trim().max(120), z.array(z.string().trim().max(120)).max(500)]).optional(),
+    zone: Uuid.optional(), booth: PartNo.optional(), // app versions before surnames-places
+  });
+  const placeOf = (q: z.infer<typeof SurnamePlace>): { kind?: PlaceKind; keys: string[] } => {
+    if (q.kind) return { kind: q.kind, keys: (Array.isArray(q.keys) ? q.keys : q.keys ? [q.keys] : []).filter(Boolean) };
+    if (q.booth) return { kind: 'booth', keys: [String(q.booth)] };
+    if (q.zone) return { kind: 'zone', keys: [q.zone] };
+    return { keys: [] };
+  };
   app.get('/v1/m/:mid/surnames', async (req) => {
     const { m, pool } = await admin(req);
-    const q = parse(z.object({ zone: Uuid.optional(), booth: PartNo.optional() }), req.query);
-    const params: unknown[] = [m.partyId, m.acNo];
-    let where = '';
-    if (q.booth) { params.push(q.booth); where += ` AND v.part_no = $${params.length}`; }
-    if (q.zone) { params.push(q.zone); where += ` AND v.booth_id IN (SELECT booth_id FROM zone_booths WHERE party_id = $1 AND zone_id = $${params.length})`; }
-    return inParty(pool, m.partyId, async (c) => {
-      const r = await c.query<{ surname: string; total: number; met: number; our: number; target: number; opp: number }>(
-        `SELECT regexp_replace(trim(v.name), '^.*\\s', '') AS surname, count(*)::int AS total,
-                count(*) FILTER (WHERE c.first_contacted_at IS NOT NULL OR c.group_code IS NOT NULL)::int AS met,
-                count(*) FILTER (WHERE c.group_code = 'our')::int AS our,
-                count(*) FILTER (WHERE c.group_code = 'target')::int AS target,
-                count(*) FILTER (WHERE c.group_code = 'opp')::int AS opp
-           FROM voters v LEFT JOIN voter_contacts c ON c.party_id = $1 AND c.ac_no = v.ac_no AND c.voter_id = v.id
-          WHERE v.ac_no = $2 AND v.status IN ('active','added')${where}
-          GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 3000`, params);
-      const voters = r.rows.reduce((a, x) => a + x.total, 0);
-      return { voters, surnames: r.rows.map((x) => ({ surname: x.surname, total: x.total, met: x.met, our: x.our, target: x.target, opp: x.opp })) };
-    });
+    const place = placeOf(parse(SurnamePlace, req.query));
+    const parts = await partsOf(pool, m, place.kind, place.keys);
+    const list = await inParty(pool, m.partyId, (c) => surnameList(c, m, parts));
+    return { ...list, places: await surnamePlaces(pool, m) };
+  });
+
+  // spec surnames-places A3: one surname (or none=1 for "No surname") booth by booth inside the place.
+  app.get('/v1/m/:mid/surnames/booths', async (req) => {
+    const { m, pool } = await admin(req);
+    const q = parse(SurnamePlace.extend({ surname: z.string().trim().min(2).max(80).optional(), none: z.enum(['1', 'true']).optional() })
+      .refine((x) => !!x.surname !== !!x.none, 'Give a surname or none=1'), req.query);
+    const place = placeOf(q);
+    const parts = await partsOf(pool, m, place.kind, place.keys);
+    return inParty(pool, m.partyId, (c) => surnameBooths(c, m, parts, q.none ? null : q.surname!));
   });
 
   app.get('/v1/m/:mid/roll', async (req) => {

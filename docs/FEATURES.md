@@ -196,3 +196,85 @@ API: `POST/DELETE /v1/m/:mid/banner`; `POST /v1/admin/customers/:id/upload?kind=
 - Dashboard / place pages / volunteer Home: Voters group has Needs help to vote + Migrants; Age wise and Gender wise groups (no "People"); no Polling day group. Zone | Area switch when areas exist.
 - Complete data opens with 10 booths, max 25. Every sheet scrolls. Errors say "No internet" only without a connection.
 - Volunteer: banner at the top of Home; "Section" is "Locality"; voter card "Same address voters (n)" opens the house.
+
+## Surnames by booth, copy EPIC, marked voter stays (spec voter-surname-epic, 2026-11-26)
+- Admin → Dashboard → Surnames: **Booth** picker under the zone chips (limited to the chosen zone). Surname = last word of the name.
+- Voter card: tap or long-press the **EPIC** to copy (web: clipboard; phones: share sheet with Copy).
+- Voters list: a voter marked out of the current filter stays with the card open ("will leave this list") until the card closes, another voter opens, or the filter / search changes.
+
+## Booth issues (spec issues, 2026-11-29)
+- Volunteer ☰ → **Issues** (`/issues`): issues of the chosen booth (own booths only), + Report issue (category, title, details; no photos, no location), works offline.
+- Admin ☰ → Today → **Issues** (`/admin/issues`): every booth of the team's assembly, Open / In progress / Resolved tiles, filters (status, booth, category), detail sheet with status, edit, delete. Super-admin gets the same page inside an opened team.
+- Feature key `issues` (on by default, with "who gets it").
+- Admin Map draws the team's own assembly outline (spec assembly-boundary). Super-admin → Platform → **Assembly boundaries** uploads a state's GeoJSON.
+- Admin Team → Approved → **Disable / Enable** a volunteer (spec disable-volunteer).
+- Location is asked only on the volunteer polling-day page (spec location-consent); admin map "where am I" and "use my location" removed.
+
+## Booth issues flow, fixed team code, team calendar, party colours (spec booth-issues-events-colours, 2026-12-03)
+- **Booth issues on the booth page:** admin booth page and volunteer Home show an Issues card (Open / In progress / Fixed
+  counts, 3 newest not fixed, See all, + Add issue with the booth already set). Volunteers can now set the status of issues
+  in their own booths. "Resolved" is now shown as **Fixed**.
+- **Team QR code:** one fixed code per team, the same on every admin's phone; admins cannot change it, only the super-admin
+  (inside the team) can replace it. **Save as PDF** prints the QR page.
+- **House drop-down:** shows the house number and voter count, no family name.
+- **Meetings & Events (was "Team calendar", renamed 2026-12-03):** admin ☰ → Meetings & Events (`/admin/calendar`): month view, schedule personal meetings / outreach / rallies
+  / door-to-door at the whole assembly, a zone, a booth or a village, with a point of contact (name + mobile) and a
+  reminder; edit / cancel. Volunteers ☰ → Meetings & Events (`/calendar`, read only, their area) and a "Today" line on Home.
+  Reminders are pushed to the admins and the volunteers of that place.
+- **Party colours:** super-admin sets each party's colour (real colours pre-set); Trend charts, party chips and the map's
+  new **Who won** mode use them.
+
+## Houses by size (spec house-size, 2026-12-03)
+- Admin Dashboard and place pages: **Houses by size** tiles (10+, 5–9, 3–4, 1–2). Tap → booths ranked by that count → tap a booth → its Houses list filtered to that size → voters.
+- Admin + volunteer voter / house lists: **House size** filter; voters without a usable house number appear as **NA-01, NA-02 …** family groups (no names), also in the house picker and house page.
+
+## Block (spec block-ac50-meta, 2026-12-03)
+Admin Dashboard switch **Zone · Block · Area** (Block/Area appear when the booth data has them), All booths page by Block,
+block and area shown on booth headers and booth lists, in Punjabi when the app is in Punjabi. AC 50 (Punjab) booth names, area,
+block and locations loaded from the owner's sheet.
+
+## Trend places, meetings summary, house voter %, map meetings (2026-12-04, spec docs/specs/trend-meetings-places.md)
+- Tab "Map & Trend" is now **Trend**. On the tab: **Show** drop-down (Whole assembly / Zone / Block / Area / Booth, only those with data) + a searchable second drop-down; the page updates in place. Booth rows read "23 · polling station name". The Zone/Village switch is gone.
+- **Dashboard / place pages:** Meetings card — Scheduled / Completed (automatic when the end time passes) / Cancelled for the selected place; tap → `/admin/meetings` with a status switch.
+- **Schedule event form:** Where (Assembly / Zone / Block / Area / Booth) → Which one → Type → Title → Date → Start / End → Point of contact → Save. Village is not offered.
+- **Houses by size:** each band shows houses, voters in them and % of the place's voters.
+- **Map:** "Meetings" colour mode — green ≥ 70% of the top booth's completed meetings, orange 50–70%, red under 50%; list view sorts fewest first.
+- "Village" is no longer shown; Area uses the village when an assembly has no real areas (UP 361 until its areas are uploaded).
+
+## 2026-12-04: phones, map scheduled meetings, delete meetings, volunteer visibility, smart search (spec phones-meetings-search)
+- Phones group: Our / Swing / Opposition with mobile (admin dashboard, place pages, volunteer Home).
+- Map Meetings mode: Completed | Scheduled switch.
+- Delete meeting (admin): calendar sheet and Meetings & Events list. Dashboard card title "Meetings & Events".
+- Volunteers: no Calendar row, no Today meeting on Home, no meeting reminders; admin-reported issues hidden.
+- Volunteer Home: Houses by size (houses, voters, %).
+- Search everywhere (`src/lib/search.ts`): word starts ("am" finds "Plata, Amister"), numbers from the start, spelling variants, "Did you mean" close spellings.
+
+## 2026-12-04: schedule form calendar + reminder line (spec schedule-date-remind)
+- Schedule a meeting: Date opens a month calendar (today circled; past and > 62 days ahead greyed). Reminder is a drop-down with "Reminder at {time}, {day}"; a time already passed shows in red and is not sent.
+
+## 2026-12-04: notifications (spec notifications)
+- 🔔 bell with unread count in the top bar (admins and volunteers) → Notifications page (newest first, unread bold; opening marks read; tap opens the screen). Kept 90 days.
+- Team → Send message (admins): whole team / zones / blocks / areas / booths / volunteers, "Goes to N", 4 ready-made messages (each volunteer's language) or own text ≤ 300, confirm, max 10 a day. Paused volunteers left out.
+- Polling-day presence alerts are not stored (own screen, location data).
+
+## 2026-12-04: one "Message volunteers" page (spec message-volunteers)
+- Team → Send message, Dashboard / place page → Quiet volunteers, and place pages → Message volunteers all open the same page.
+- Tick list grouped by booth (booth heading ticks all), Quiet N days tags, chips All · Quiet only · Zone · Block · Area, search, Select all / Clear.
+- Pre-ticked by where it was opened (team = everyone, quiet = quiet ones, place = that place). 6 ready-made messages or own text, preview, fixed "Send to N" button, ✓ screen.
+
+- **Trend multi-select** (spec trend-multi): tick several zones, blocks, areas or booths for one combined result; "No zone" is offered when booths are unzoned.
+
+## 2026-12-05: volunteer summary (spec volunteer-summary)
+- Admin → Team → Approved: tapping a person opens their summary (Call button first; Today · 7 days · 30 days · All): voters met, houses, Ours / Swing / Opposition marked, phones added, moved / died / not found, needs help, last active, last 14 days chart, booth coverage, tasks with % done, issues reported, rank in the team, polling day (votes marked, left booth, location off), last sync, unsent, last messaged, joined.
+- Each approved row keeps one-tap calling (phone button; "Call" column on the wide table). The booth page's "Volunteers here" and Reports → Volunteer work open the same summary.
+
+## 2026-12-05: surnames by place (spec surnames-places)
+- Admin → Surnames: Show = Whole assembly or tick several zones / blocks / areas / booths; tap a surname → its count in each booth of that place. "No surname" row (one-word or junk names) is always last.
+- Surname rule everywhere (admin and volunteer Surnames): the last real word of a name with at least two real words; capitals merged ("SANDHU" = "Sandhu").
+
+## 2026-12-05: dashboard, meetings, menus, wording (spec dash-menu-text)
+- Dashboard "Voters by group": total as a heading + one long bar (no circle), same tappable rows.
+- Dashboard / place pages: new **Booths** tiles (With volunteer, No volunteer, Strong, Moderate, Weak) → booth list with that filter; booth list Filter has Volunteers and Strength. "Not living here" tiles removed from the dashboard (Reports keeps it).
+- Schedule meeting → Where: Area (2+ areas) or Booth; older meetings keep their own place when edited.
+- Voter group wording: "Target" (Hindi टारगेट, Punjabi ਟਾਰਗੇਟ) instead of "Swing"; election "swing booths" unchanged.
+- Admin Settings = Zones set-up, overview, banner, language, team code, account; side menu no longer repeats Zone setup / Team QR / Banner, Settings no longer repeats Polling day / Poll / Trend / Win plan / Trace.

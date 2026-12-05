@@ -5,9 +5,62 @@
 import { core } from '../db/pools.js';
 import { sendPush, type PushMessage } from './push.js';
 
-export type NoticeType = 'volunteer_request' | 'admin_request' | 'approved' | 'rejected' | 'removed' | 'remind_booth' | 'remind_days' | 'remind_call';
+export type NoticeType = 'volunteer_request' | 'admin_request' | 'approved' | 'rejected' | 'removed' | 'remind_booth' | 'remind_days' | 'remind_call' | 'event_reminder' | 'team_message';
 type Lang = 'en' | 'hi' | 'pa';
 type P = Record<string, string>;
+
+const WHEN: Record<Lang, Record<string, string>> = {
+  en: { '15': 'In 15 minutes', '60': 'In 1 hour', '1440': 'Tomorrow' },
+  hi: { '15': '15 मिनट में', '60': '1 घंटे में', '1440': 'कल' },
+  pa: { '15': '15 ਮਿੰਟ ਵਿੱਚ', '60': '1 ਘੰਟੇ ਵਿੱਚ', '1440': 'ਕੱਲ੍ਹ' },
+};
+const when = (l: Lang, m: string) => WHEN[l][m] ?? WHEN[l]['60'];
+
+/** spec notifications N3: ready-made team messages, delivered in each volunteer's language. */
+// spec message-volunteers M4: the three quiet-volunteer alerts are on the same page ({who} = admin's name and mobile).
+export const TEAM_TEMPLATES = ['booth_needs_you', 'days_left', 'call_me', 'meet_voters', 'team_meeting', 'send_work', 'thanks'] as const;
+export type TeamTemplate = (typeof TEAM_TEMPLATES)[number];
+const TEAM_TEXT: Record<TeamTemplate, Record<Lang, string>> = {
+  booth_needs_you: {
+    en: 'Your booth needs you today 🙏 Please start meeting voters.',
+    hi: 'आज आपके बूथ को आपकी ज़रूरत है 🙏 कृपया मतदाताओं से मिलना शुरू करें।',
+    pa: 'ਅੱਜ ਤੁਹਾਡੇ ਬੂਥ ਨੂੰ ਤੁਹਾਡੀ ਲੋੜ ਹੈ 🙏 ਕਿਰਪਾ ਕਰਕੇ ਵੋਟਰਾਂ ਨੂੰ ਮਿਲਣਾ ਸ਼ੁਰੂ ਕਰੋ।',
+  },
+  days_left: {
+    en: 'Few days left. Let us meet everyone, every vote counts.',
+    hi: 'कुछ ही दिन बाकी हैं। सबसे मिलें, हर वोट ज़रूरी है।',
+    pa: 'ਕੁਝ ਦਿਨ ਬਾਕੀ ਹਨ। ਸਭ ਨੂੰ ਮਿਲੋ, ਹਰ ਵੋਟ ਜ਼ਰੂਰੀ ਹੈ।',
+  },
+  call_me: {
+    en: 'Call me if you need help: {who}',
+    hi: 'मदद चाहिए तो मुझे कॉल करें: {who}',
+    pa: 'ਮਦਦ ਚਾਹੀਦੀ ਹੋਵੇ ਤਾਂ ਮੈਨੂੰ ਕਾਲ ਕਰੋ: {who}',
+  },
+  meet_voters: {
+    en: 'Please meet the voters in your booth today 🙏',
+    hi: 'कृपया आज अपने बूथ के मतदाताओं से मिलें 🙏',
+    pa: 'ਕਿਰਪਾ ਕਰਕੇ ਅੱਜ ਆਪਣੇ ਬੂਥ ਦੇ ਵੋਟਰਾਂ ਨੂੰ ਮਿਲੋ 🙏',
+  },
+  team_meeting: {
+    en: 'Team meeting today. Please come on time.',
+    hi: 'आज टीम मीटिंग है। कृपया समय पर आएँ।',
+    pa: 'ਅੱਜ ਟੀਮ ਮੀਟਿੰਗ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਸਮੇਂ ਸਿਰ ਆਓ।',
+  },
+  send_work: {
+    en: 'Please open the app with internet on, so your saved work is sent.',
+    hi: 'कृपया इंटरनेट चालू करके ऐप खोलें, ताकि आपका सहेजा काम भेजा जा सके।',
+    pa: 'ਕਿਰਪਾ ਕਰਕੇ ਇੰਟਰਨੈੱਟ ਚਾਲੂ ਕਰਕੇ ਐਪ ਖੋਲ੍ਹੋ, ਤਾਂ ਜੋ ਤੁਹਾਡਾ ਸੰਭਾਲਿਆ ਕੰਮ ਭੇਜਿਆ ਜਾਵੇ।',
+  },
+  thanks: {
+    en: 'Thank you for your hard work! 💪',
+    hi: 'आपकी मेहनत के लिए धन्यवाद! 💪',
+    pa: 'ਤੁਹਾਡੀ ਮਿਹਨਤ ਲਈ ਧੰਨਵਾਦ! 💪',
+  },
+};
+/** Own text (params.text) is sent exactly as written; a template (params.template) is shown in each person's language. */
+const teamBody = (l: Lang, p: P) => (p.template
+  ? (TEAM_TEXT[p.template as TeamTemplate]?.[l] ?? p.template).replace('{who}', [p.name, p.mobile ? `+91 ${p.mobile}` : ''].filter(Boolean).join(' '))
+  : p.text);
 
 const T: Record<NoticeType, Record<Lang, { title: string; body: (p: P) => string }>> = {
   volunteer_request: {
@@ -45,6 +98,17 @@ const T: Record<NoticeType, Record<Lang, { title: string; body: (p: P) => string
     hi: { title: 'मदद चाहिए तो मुझे कॉल करें', body: (p) => `${p.name} · ${p.party} · ${p.area}` },
     pa: { title: 'ਮਦਦ ਚਾਹੀਦੀ ਹੋਵੇ ਤਾਂ ਮੈਨੂੰ ਕਾਲ ਕਰੋ', body: (p) => `${p.name} · ${p.party} · ${p.area}` },
   },
+  // spec booth-issues-events-colours O1
+  event_reminder: {
+    en: { title: '📅 Team event', body: (p) => `${when('en', p.remind)}: ${p.title} · ${p.time} · Contact ${p.contact}` },
+    hi: { title: '📅 टीम कार्यक्रम', body: (p) => `${when('hi', p.remind)}: ${p.title} · ${p.time} · संपर्क ${p.contact}` },
+    pa: { title: '📅 ਟੀਮ ਪ੍ਰੋਗਰਾਮ', body: (p) => `${when('pa', p.remind)}: ${p.title} · ${p.time} · ਸੰਪਰਕ ${p.contact}` },
+  },
+  team_message: {
+    en: { title: '📣 Message from your team', body: (p) => teamBody('en', p) },
+    hi: { title: '📣 आपकी टीम का संदेश', body: (p) => teamBody('hi', p) },
+    pa: { title: '📣 ਤੁਹਾਡੀ ਟੀਮ ਦਾ ਸੁਨੇਹਾ', body: (p) => teamBody('pa', p) },
+  },
   removed: {
     en: { title: 'Access removed', body: (p) => `Your access to ${p.party} · ${p.area} was removed.` },
     hi: { title: 'पहुँच हटा दी गई', body: (p) => `${p.party} · ${p.area} की आपकी पहुँच हटा दी गई।` },
@@ -62,6 +126,8 @@ const URL: Record<NoticeType, string> = {
   remind_booth: '/',
   remind_days: '/',
   remind_call: '/',
+  event_reminder: '/calendar',
+  team_message: '/notifications',
 };
 
 let log: (e: Error) => void = () => undefined;
@@ -69,26 +135,49 @@ export function setNotifyLog(l: (e: Error) => void) {
   log = l;
 }
 
-/** Sends one notice to these users (all their phones and browsers). */
-export async function notify(userIds: string[], type: NoticeType, params: P) {
+/**
+ * Sends one notice to these users (all their phones and browsers) and keeps a copy for each of them (spec notifications N1)
+ * so it can be read again in the app. `partyAcId`: the team it is about, when there is one.
+ */
+export async function notify(userIds: string[], type: NoticeType, params: P, partyAcId?: string | null) {
   if (!userIds.length) return;
   try {
-    await send(userIds, type, params);
+    await send(userIds, type, params, partyAcId ?? null);
   } catch (e) {
     log(e as Error); // never fail the request because a notification could not be prepared
   }
 }
 
-async function send(userIds: string[], type: NoticeType, params: P) {
+const langOf = (l: string) => (['en', 'hi', 'pa'].includes(l) ? l : 'en') as Lang;
+
+async function send(userIds: string[], type: NoticeType, params: P, partyAcId: string | null) {
+  const people = await core.query<{ id: string; lang: string }>(
+    `SELECT id, lang FROM users WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL AND status = 'active'`, [userIds]);
+  if (people.rows.length) {
+    const texts = people.rows.map((u) => {
+      const t = T[type][langOf(u.lang)];
+      return { title: t.title, body: t.body(params) };
+    });
+    await core.query(
+      `INSERT INTO notifications (user_id, party_constituency_id, type, title, body, url)
+       SELECT u, $1, $2, t, b, $3 FROM unnest($4::uuid[], $5::text[], $6::text[]) AS x(u, t, b)`,
+      [partyAcId, type, URL[type], people.rows.map((u) => u.id), texts.map((x) => x.title), texts.map((x) => x.body)]);
+  }
   const r = await core.query<{ token: string; platform: string; lang: string }>(
     `SELECT t.token, t.platform, u.lang FROM push_tokens t JOIN users u ON u.id = t.user_id
       WHERE t.user_id = ANY($1::uuid[]) AND u.deleted_at IS NULL AND u.status = 'active'`, [userIds]);
   const msgs: PushMessage[] = r.rows.map((x) => {
-    const lang = (['en', 'hi', 'pa'].includes(x.lang) ? x.lang : 'en') as Lang;
-    const t = T[type][lang];
+    const t = T[type][langOf(x.lang)];
     return { to: x.token, title: t.title, body: t.body(params), data: { type, url: URL[type], platform: x.platform } };
   });
   await sendPush(msgs, log);
+}
+
+/** spec notifications N1: kept 90 days. Returns how many were deleted. */
+export async function purgeOldNotifications(): Promise<number> {
+  const r = await core.query(`DELETE FROM notifications WHERE created_at < now() - interval '90 days'`);
+  await core.query(`DELETE FROM team_messages WHERE created_at < now() - interval '90 days'`);
+  return r.rowCount ?? 0;
 }
 
 /** Approved admins of one customer (assembly). */

@@ -3,7 +3,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { superUrl } from '../src/config.js';
 import { closeAll } from '../src/db/pools.js';
-import { app, call, login, membership, start } from './helpers.js';
+import { app, call, login, membership, start, teamCode } from './helpers.js';
 
 let core: pg.Client;
 let adm: ReturnType<typeof call>;
@@ -36,7 +36,7 @@ afterAll(async () => {
 
 describe('one role per account (R1)', () => {
   it('TC-R2-3 an admin cannot join a team as a volunteer', async () => {
-    const { code } = (await adm.post(`/v1/m/${amid}/join-code`)).json();
+    const code = await teamCode(adm, amid);
     const check = await adm.post('/v1/join/check', { code });
     expect(check.statusCode).toBe(409);
     expect(check.json().error).toBe('role_conflict');
@@ -58,7 +58,7 @@ describe('admin surnames (A2)', () => {
     expect(r.statusCode).toBe(200);
     const b = r.json() as { voters: number; surnames: { surname: string; total: number; met: number; our: number; target: number; opp: number }[] };
     expect(b.surnames.length).toBeGreaterThan(0);
-    expect(b.surnames.reduce((a, x) => a + x.total, 0)).toBe(b.voters);
+    expect(b.surnames.reduce((a, x) => a + x.total, 0)).toBeLessThanOrEqual(b.voters); // list stops at 3,000 surnames; voters = everyone in scope
     for (const x of b.surnames) {
       expect(x.surname).not.toMatch(/\s/);
       expect(x.met).toBeLessThanOrEqual(x.total);
@@ -74,7 +74,7 @@ describe('admin surnames (A2)', () => {
 
 describe('super-admin (S1, S2)', () => {
   it('TC-R2-19 sees volunteer requests of every team and approves one', async () => {
-    const { code } = (await adm.post(`/v1/m/${amid}/join-code`)).json();
+    const code = await teamCode(adm, amid);
     const newbie = call((await login('9000000777')).token);
     expect((await newbie.post('/v1/join', { code, name: 'Usability Joiner', booths: [101] })).statusCode).toBe(200);
     const list = await sup.get('/v1/admin/volunteer-requests');
@@ -101,7 +101,7 @@ describe('super-admin (S1, S2)', () => {
     expect((await sup.get(`/v1/m/${partyAcId}/team`)).statusCode).toBe(200);
     expect((await sup.post(`/v1/m/${partyAcId}/join-code`)).statusCode).toBe(200);
     const log = await core.query<{ actor_user_id: string; actor_role: string }>(
-      `SELECT actor_user_id, actor_role FROM audit_log WHERE action = 'joincode.new' ORDER BY at DESC LIMIT 1`);
+      `SELECT actor_user_id, actor_role FROM audit_log WHERE action IN ('joincode.new', 'joincode.replace') ORDER BY at DESC LIMIT 1`); // spec booth-issues-events-colours A4
     expect(log.rows[0]).toEqual({ actor_user_id: supId, actor_role: 'super_admin' });
     // not for normal admins
     expect((await adm.get(`/v1/admin/customers/${partyAcId}/as-admin`)).statusCode).toBe(403);

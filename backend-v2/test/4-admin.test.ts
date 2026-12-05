@@ -140,8 +140,11 @@ describe('B8 team', () => {
     expect(team.some((x: { contactedTotal: number }) => x.contactedTotal > 0)).toBe(true);
   });
 
-  it('new join code works once generated; old one stops', async () => {
-    const r = (await adm.post(`/v1/m/${mid}/join-code`)).json();
+  // spec booth-issues-events-colours A4: the admin cannot change the code; the super-admin replaces it.
+  it('admin cannot replace the code; super-admin can and the old one stops', async () => {
+    expect((await adm.post(`/v1/m/${mid}/join-code`)).statusCode).toBe(409);
+    const pac = (await adm.get('/v1/me')).json().memberships.find((m: { id: string }) => m.id === mid).partyAcId;
+    const r = (await call((await login('9000000001')).token).post(`/v1/m/${pac}/join-code`)).json();
     const t = (await login('9876522222')).token;
     expect((await call(t).post('/v1/join/check', { code: r.code })).statusCode).toBe(200);
     expect((await call(t).post('/v1/join/check', { code: 'RAMPUR24' })).statusCode).toBe(422);

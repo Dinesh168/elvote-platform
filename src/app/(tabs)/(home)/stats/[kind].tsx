@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Group, LargeTitle, Row, Screen } from '@/design/components';
 import { colors, group } from '@/design/tokens';
 import { QueryState } from '@/features/common/QueryState';
-import { useBooths, useVoters } from '@/features/data';
+import { useBooths, useVoters, useBoothText } from '@/features/data';
 import { selectBoothStats, type BoothStats } from '@/features/stats/selectors';
 import type { Preset } from '@/features/voters/filter';
 import { usePrefs } from '@/stores/prefs';
@@ -59,6 +59,7 @@ const LABEL: Partial<Record<keyof BoothStats, string>> = { houses: 'stats.totalH
 const dotColor = (tone: Tone) => (tone === 'brand' ? colors.accent : tone === 'none' ? colors.notMetDot : group[tone].strong);
 
 export default function StatsDetail() {
+  const { boothText } = useBoothText();
   const { t } = useTranslation();
   const { kind } = useLocalSearchParams<{ kind: string }>();
   const def = KINDS[kind ?? ''] ?? KINDS.mobile;
@@ -69,7 +70,7 @@ export default function StatsDetail() {
 
   return (
     <Screen back={t('tabs.home')}>
-      <LargeTitle title={t(def.title)} subtitle={`${t('common.booth', { no: booth })} · ${boothInfo?.name ?? ''}`} />
+      <LargeTitle title={t(def.title)} subtitle={`${t('common.booth', { no: booth })} · ${boothText(booth, boothInfo?.name ?? '')}`} />
       {!stats ? (
         <QueryState loading={q.isLoading} error={q.isError} err={q.error} onRetry={() => void q.refetch()} />
       ) : (

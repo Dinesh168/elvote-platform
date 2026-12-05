@@ -35,11 +35,11 @@ describe('voter card (V1)', () => {
     expect(bg).toBe(group.our.card);
   });
 
-  it('TC-ER-UI2 open card: tap Swing → onGroup(voter, "target")', async () => {
+  it('TC-ER-UI2 open card: tap Target (was Swing, spec dash-menu-text T1) → onGroup(voter, "target")', async () => {
     const onGroup = jest.fn();
     await render(wrap(<VoterRow voter={{ ...v, group: undefined }} open onToggle={noop} onGroup={onGroup} onPatch={noop} />));
     expect(screen.getByText(/Now marking/)).toBeTruthy();
-    await fireEvent.press(screen.getByRole('radio', { name: 'Swing' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Target' }));
     expect(onGroup).toHaveBeenCalledWith(expect.objectContaining({ id: 'v1' }), 'target');
   });
 });

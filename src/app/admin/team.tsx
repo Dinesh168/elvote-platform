@@ -1,17 +1,20 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useBoothText } from '@/features/data';
 import { themed } from '@/design/theme';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { ConfirmDialog } from '@/design/components/ConfirmDialog';
 import { adminApi, type TeamMember } from '@/api/adminApi';
-import { AppText, Button, ChipRow, ChoiceRow, DataTable, Field, Group, LargeTitle, Row, Screen, SegmentedControl, Sheet, ToolRow, type Column } from '@/design/components';
+import { AppText, Button, ChipRow, ChoiceRow, DataTable, Field, Group, Icon, LargeTitle, Row, Screen, SegmentedControl, Sheet, ToolRow, type Column } from '@/design/components';
 import { useWide } from '@/design/layout';
 import { colors, radius, spacing } from '@/design/tokens';
 import { QueryState } from '@/features/common/QueryState';
 import { useActiveMembership } from '@/stores/session';
 import { TeamBar } from '@/features/shell/TeamBar';
 import { SyncBadge } from '@/features/sync/SyncBadge';
+import { VolunteerSummarySheet } from '@/features/team/VolunteerSummary';
 
 type Tab = 'pending' | 'approved' | 'rejected';
 
@@ -39,6 +42,27 @@ export default function Team() {
   const [act, setAct] = useState<'all' | 'out' | 'quiet'>('all');
   const [sortSheet, setSortSheet] = useState(false);
   const [open, setOpen] = useState<TeamMember | null>(null);
+  // spec volunteer-summary A1: an approved person opens their summary; calling stays one tap on the row.
+  const [summary, setSummary] = useState<TeamMember | null>(null);
+  const dial = (p: TeamMember) => void Linking.openURL(`tel:${p.mobile}`);
+  const callButton = (p: TeamMember) => (p.mobile ? (
+    <Button kind="plain" compact icon={<Icon name="call" size={18} color={colors.accent} />} label={t('vsum.call')} a11yLabel={t('vsum.callName', { name: p.name })} onPress={() => dial(p)} />
+  ) : null);
+  // spec disable-volunteer D1: disable (after confirm) / enable a volunteer.
+  const [disabling, setDisabling] = useState<TeamMember | null>(null);
+  const [pauseErr, setPauseErr] = useState<string | null>(null);
+  const setPaused = (p: TeamMember, paused: boolean) => {
+    setPauseErr(null);
+    void adminApi.setPaused(mid, p.membershipId, paused).then(
+      () => qc.invalidateQueries({ queryKey: ['team', mid] }),
+      (e: Error) => setPauseErr(e.message),
+    );
+  };
+  const pauseButton = (p: TeamMember) => (p.role !== 'volunteer' ? null : p.paused ? (
+    <Button kind="success" compact label={t('dv.enable')} a11yLabel={`${t('dv.enable')} ${p.name}`} onPress={() => setPaused(p, false)} />
+  ) : (
+    <Button kind="plain" compact label={t('dv.disable')} a11yLabel={`${t('dv.disable')} ${p.name}`} onPress={() => setDisabling(p)} />
+  ));
   const q = useQuery({ queryKey: ['team', mid, tab, search], queryFn: () => adminApi.team(mid, tab, search || undefined), enabled: !!mid });
   const pendingQ = useQuery({ queryKey: ['team', mid, 'pending', ''], queryFn: () => adminApi.team(mid, 'pending'), enabled: !!mid });
   const pendingN = pendingQ.data?.length ?? 0;
@@ -46,7 +70,7 @@ export default function Team() {
     .filter((p) => (!boothNo || p.booths.includes(boothNo)) && (tab !== 'approved' || act === 'all' || (act === 'out' ? p.contactedToday > 0 : p.contactedToday === 0)))
     .sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : sort === 'booth' ? (a.booths[0] ?? 0) - (b.booths[0] ?? 0) : sort === 'least' ? a.contactedTotal - b.contactedTotal : b.contactedToday - a.contactedToday || b.contactedTotal - a.contactedTotal));
   const wide = useWide();
-  const press = (p: TeamMember) => (tab === 'pending' ? setOpen(p) : p.mobile ? void Linking.openURL(`tel:${p.mobile}`) : undefined);
+  const press = (p: TeamMember) => (tab === 'pending' ? setOpen(p) : tab === 'approved' ? setSummary(p) : p.mobile ? dial(p) : undefined);
   const cols: Column<TeamMember>[] = [
     { key: 'name', label: t('admin.col.name'), value: (p) => p.name, flex: 2 },
     { key: 'mobile', label: t('admin.col.mobile'), value: (p) => (p.mobile ? `+91 ${p.mobile}` : '—'), flex: 1.4 },
@@ -58,6 +82,8 @@ export default function Team() {
           // Sync-modes S9: last sync and changes still on the volunteer's phone (as reported at their last sync).
           { key: 'sync', label: t('admin.col.lastSync'), flex: 1.3, value: (p: TeamMember) => p.lastSyncAt ?? '', render: (p: TeamMember) => <AppText variant="callout" tabular>{p.lastSyncAt ? ago(p.lastSyncAt) : t('admin.col.neverSynced')}</AppText> },
           { key: 'unsent', label: t('admin.col.unsent'), value: (p: TeamMember) => p.unsent ?? 0, align: 'right' as const, render: (p: TeamMember) => <AppText variant="callout" tabular color={p.unsent ? colors.warning : colors.text}>{String(p.unsent ?? 0)}</AppText> },
+          { key: 'access', label: t('dv.access'), sortable: false, flex: 1.2, value: (p: TeamMember) => (p.paused ? 1 : 0), render: (p: TeamMember) => pauseButton(p) },
+          { key: 'call', label: t('vsum.call'), sortable: false, flex: 1, value: () => '', render: (p: TeamMember) => callButton(p) },
         ]
       : tab === 'rejected'
         ? [{ key: 'reason', label: t('admin.rejectReason'), value: (p: TeamMember) => p.rejectReason ?? '—', flex: 2 }]
@@ -68,6 +94,8 @@ export default function Team() {
     <Screen header={<TeamBar trailing={<SyncBadge />} />}>
       <LargeTitle title={t('admin.tabs.team')} subtitle={m ? t('admin.acTitle', { no: m.acNo, name: m.acName }) : undefined} />
       <View style={s.pad}>
+        {/* spec notifications N3 */}
+        <Button kind="tinted" icon={<Icon name="megaphone" size={20} color={colors.accent} />} label={t('tmsg.button')} onPress={() => router.push('/admin/message')} />
         <SegmentedControl<Tab>
           label={t('admin.tabs.team')}
           value={tab}
@@ -85,6 +113,7 @@ export default function Team() {
         ) : null}
       </View>
       {tab === 'approved' ? <ToolRow sortWord={t(`easy.tsort.${sort}`)} onSort={() => setSortSheet(true)} /> : null}
+      {pauseErr ? <AppText variant="callout" color={colors.danger} style={s.pad} accessibilityRole="alert">{pauseErr}</AppText> : null}
       {boothNo ? <AppText variant="callout" weight="bold" color={colors.textSecondary} style={s.pad}>{t('easy.boothNo', { no: boothNo })}</AppText> : null}
       {!q.data ? (
         <QueryState loading={q.isLoading} error={q.isError} err={q.error} onRetry={() => void q.refetch()} />
@@ -99,7 +128,7 @@ export default function Team() {
           {rows.map((p, i) => (
             <Row
               key={p.membershipId}
-              title={p.name}
+              title={p.paused ? `${p.name} · ${t('dv.disabled')}` : p.name}
               subtitle={tab === 'approved'
                 ? `${t('common.booth', { no: p.booths.join(', ') })} · ${t('admin.todayTotal', { today: p.contactedToday, total: p.contactedTotal })}\n${t('admin.col.syncLine', { time: p.lastSyncAt ? ago(p.lastSyncAt) : t('admin.col.neverSynced'), n: p.unsent ?? 0 })}`
                 : [p.mobile ? `+91 ${p.mobile}` : null, t('common.booth', { no: p.booths.join(', ') }), p.rejectReason].filter(Boolean).join(' · ')}
@@ -112,8 +141,8 @@ export default function Team() {
                       onPress={() => void adminApi.approve(mid, p.membershipId, p.booths).then(() => qc.invalidateQueries({ queryKey: ['team', mid] }))} />
                   ) : null}
                 </View>
-              ) : undefined}
-              onPress={tab === 'pending' || !p.mobile ? undefined : () => void Linking.openURL(`tel:${p.mobile}`)}
+              ) : tab === 'approved' ? <View style={s.acts}>{callButton(p)}{pauseButton(p)}</View> : undefined}
+              onPress={tab === 'pending' ? undefined : tab === 'approved' ? () => setSummary(p) : p.mobile ? () => dial(p) : undefined}
               last={i === rows.length - 1}
             />
           ))}
@@ -122,6 +151,17 @@ export default function Team() {
       <Sheet visible={sortSheet} title={t('easy.sort')} onClose={() => setSortSheet(false)}>
         {(['today', 'least', 'name', 'booth'] as const).map((x, i) => <ChoiceRow key={x} title={t(`easy.tsort.${x}`)} selected={sort === x} last={i === 3} onPress={() => { setSort(x); setSortSheet(false); }} />)}
       </Sheet>
+      <ConfirmDialog
+        visible={!!disabling}
+        title={t('dv.confirmTitle', { name: disabling?.name ?? '' })}
+        message={t('dv.confirmText')}
+        onDismiss={() => setDisabling(null)}
+        actions={[
+          { label: t('common.cancel'), style: 'cancel', onPress: () => setDisabling(null) },
+          { label: t('dv.disable'), style: 'destructive', onPress: () => { if (disabling) setPaused(disabling, true); setDisabling(null); } },
+        ]}
+      />
+      {summary ? <VolunteerSummarySheet person={summary} onClose={() => setSummary(null)} /> : null}
       {open ? (
         <ApproveSheet
           mid={mid}
@@ -138,6 +178,7 @@ export default function Team() {
 }
 
 function ApproveSheet({ mid, member, onDone }: { mid: string; member: TeamMember; acBooths: number[]; onDone: () => void }) {
+  const { boothLabel } = useBoothText();
   const { t } = useTranslation();
   const boothsQ = useQuery({ queryKey: ['acBooths', mid], queryFn: () => adminApi.map(mid) });
   const [booths, setBooths] = useState<number[]>(member.booths);
@@ -154,7 +195,7 @@ function ApproveSheet({ mid, member, onDone }: { mid: string; member: TeamMember
           {(boothsQ.data ?? []).map((b) => {
             const on = booths.includes(b.no);
             return (
-              <Pressable key={b.no} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={`${b.no}, ${b.name}`} onPress={() => toggle(b.no)} style={[s.chip, on && s.chipOn]}>
+              <Pressable key={b.no} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={boothLabel(b.no, b.name)} onPress={() => toggle(b.no)} style={[s.chip, on && s.chipOn]}>
                 <AppText variant="callout" weight="semibold" color={on ? colors.textOnAccent : colors.text}>{`${on ? '✓ ' : ''}${b.no}`}</AppText>
               </Pressable>
             );

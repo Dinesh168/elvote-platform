@@ -131,6 +131,7 @@ function FirebaseLogin() {
             value={password}
             onChangeText={setPassword}
             secureTextEntry
+            reveal={{ show: t('auth.showPassword'), hide: t('auth.hidePassword') }}
             autoCapitalize="none"
             autoComplete={isCreate ? 'new-password' : 'current-password'}
             textContentType={isCreate ? 'newPassword' : 'password'}
