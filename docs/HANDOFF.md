@@ -304,3 +304,5 @@ tsc / eslint / jest / vitest → deploy demo → `eas update` + new APK only if 
 - Deploy: backup /root/backups/elvote-v2-demo-api-20261205-0912.tgz; admin.ts md5-checked; pm2 restarted, /health 200. OTA 24e573d4-3073-4744-996b-dd09d1e790ac.
   Website swapped (backup web-elvote-v2-prod-20261205-0917.tgz, previous at .prev). No DB change.
 - Not done: screen checks (TC-DM-10, and earlier TC-VS-16..19, TC-SP-9..10).
+
+- 2026-12-05: all work above marked "NOT committed" (12-04 notifications onward and the 12-05 releases) is in commit 7d5f3c2 on branch `feature/dec-releases`, pushed to `platform` (Dinesh168/elvote-platform). No PR opened; `main` not changed.
