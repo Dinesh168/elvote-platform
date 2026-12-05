@@ -24,6 +24,7 @@ import { SyncBadge } from '@/features/sync/SyncBadge';
 import { usePrefs } from '@/stores/prefs';
 import { BoothIssuesCard } from '@/features/issues/BoothIssuesCard';
 import { useActiveMembership, type FeatureKey } from '@/stores/session';
+import { DirectionsButton } from '@/features/easy/Directions';
 
 const fmt = (n: number) => n.toLocaleString('en-IN');
 
@@ -65,6 +66,8 @@ export default function HomeScreen() {
       ) : null}
       {/* spec web-house-task-ist H1 (owner 2026-12-05): no tip card or button at the top of Home. */}
       <WhereBar voters={all} />
+      {/* spec dec06-fixes I4: directions to the booth (pick one if several) */}
+      <DirectionsButton />
       <ProgressCard booth={booth} />
       {/* spec phones-meetings-search A5: no team meetings for volunteers (was: today's event) */}
 

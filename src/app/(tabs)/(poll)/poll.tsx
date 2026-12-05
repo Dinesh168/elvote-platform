@@ -18,6 +18,7 @@ import { usePrefs } from '@/stores/prefs';
 import { relText } from '@/features/voters/rel';
 import { FindVoter } from '@/features/poll/FindVoter';
 import { PollLocation } from '@/features/easy/PollLocation';
+import { DirectionsButton } from '@/features/easy/Directions';
 
 const KEYS: (Key | 'ok')[] = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'back', '0', 'ok'];
 const R = 19;
@@ -112,6 +113,8 @@ export default function PollScreen() {
       <PollLocation>
       <ScrollView ref={scroller} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
       {wide ? <LargeTitle title={t('poll.title')} subtitle={t('poll.keyboardHint')} /> : null}
+      {/* spec dec06-fixes I4: directions to the booth */}
+      <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.sm, alignItems: 'flex-start' }}><DirectionsButton compact /></View>
       {!left ? (
         <QueryState loading={q.isLoading} error={q.isError} err={q.error} onRetry={() => void q.refetch()} />
       ) : (

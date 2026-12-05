@@ -2502,5 +2502,10 @@
     "block": "Blocks",
     "area": "Areas",
     "booth": "Booths"
+  },
+  "dir": {
+    "button": "Directions to booth",
+    "which": "Directions to which booth?",
+    "noLocation": "No location for this booth yet"
   }
 }

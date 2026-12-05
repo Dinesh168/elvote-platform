@@ -73,3 +73,18 @@ describe('I9 phones collected', () => {
     expect(src('src/app/(tabs)/(home)/home.tsx')).toContain("tile('phoneAdded'");
   });
 });
+
+describe('I4 directions to the booth', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { directionsPlan, directionsUrl } = require('./Directions') as typeof import('./Directions');
+  it('TC-I4-1 one booth opens Maps; several ask which; none located → nothing to open', () => {
+    expect(directionsUrl(30.97, 76.52)).toBe('https://www.google.com/maps/dir/?api=1&destination=30.97,76.52');
+    expect(directionsPlan([{ no: 1, name: 'A', lat: 30.97, lng: 76.52 }])).toEqual({ kind: 'open', url: directionsUrl(30.97, 76.52) });
+    expect(directionsPlan([{ no: 1, name: 'A', lat: 30.97, lng: 76.52 }, { no: 2, name: 'B', lat: null, lng: null }])).toEqual({ kind: 'pick' });
+    expect(directionsPlan([{ no: 1, name: 'A' }])).toEqual({ kind: 'none' });
+  });
+  it('TC-I4-2 the button is on volunteer Home and the Polling day page', () => {
+    expect(src('src/app/(tabs)/(home)/home.tsx')).toContain('<DirectionsButton />');
+    expect(src('src/app/(tabs)/(poll)/poll.tsx')).toContain('<DirectionsButton compact />');
+  });
+});
