@@ -15,6 +15,8 @@ import { DRIVE_NAMES, DRIVE_SEGMENTS, segmentSql, type Segment } from '../lib/vo
 import { areaYear, autoStrength, loadAc, pickParty } from '../lib/pastResults.js';
 import { teamParty } from './results.js';
 import { areaCols, type AreaCols } from '../lib/places.js';
+import { RANGES, volunteerSummary } from '../lib/volunteerSummary.js';
+import { PLACE_KINDS, partsOf, surnameBooths, surnameList, surnamePlaces, type PlaceKind } from '../lib/surnames.js';
 
 const Mid = z.object({ mid: Uuid });
 const COUNTER_COLS = ['total', 'met', 'our', 'target', 'opp', 'moved', 'with_mobile', 'our_mobile', 'target_mobile', 'opp_mobile', 'houses', 'houses_visited',
@@ -190,8 +192,9 @@ export async function adminRoutes(app: FastifyInstance) {
     return inParty(pool, m.partyId, async (c) => {
       const params: unknown[] = [m.partyId, m.acNo];
       const scope = scopeSql(params, q.zone, q.booth, q.area, q.block, ac.en);
-      const r = await c.query<Counters & { part_no: number; name: string; area: string | null; area_local: string | null; block: string | null; block_local: string | null; zone_id: string | null; zone: string | null; lat: string | null; lng: string | null }>(
-        `SELECT s.*, b.name, b.${ac.en} AS area, b.${ac.local} AS area_local, b.block, b.block_local, b.lat, b.lng, z.id AS zone_id, z.name AS zone FROM stats_booth s JOIN booths b ON b.id = s.booth_id
+      const r = await c.query<Counters & { part_no: number; name: string; strength_set: string | null; area: string | null; area_local: string | null; block: string | null; block_local: string | null; zone_id: string | null; zone: string | null; lat: string | null; lng: string | null }>(
+        `SELECT s.*, b.name, b.${ac.en} AS area, b.${ac.local} AS area_local, b.block, b.block_local, b.lat, b.lng, z.id AS zone_id, z.name AS zone, bp.strength AS strength_set FROM stats_booth s JOIN booths b ON b.id = s.booth_id
+           LEFT JOIN booth_party_info bp ON bp.party_id = s.party_id AND bp.booth_id = s.booth_id
            LEFT JOIN zone_booths zb ON zb.party_id = s.party_id AND zb.booth_id = s.booth_id LEFT JOIN zones z ON z.id = zb.zone_id
           WHERE s.party_id = $1 AND s.ac_no = $2${scope} ORDER BY s.part_no`, params);
       const dParams: unknown[] = [m.partyId, m.acNo];
@@ -209,6 +212,8 @@ export async function adminRoutes(app: FastifyInstance) {
         return {
           no: b.part_no, name: b.name, area: b.area, areaLocal: b.area_local, block: b.block, blockLocal: b.block_local, zoneId: b.zone_id, zone: b.zone, lat: b.lat ? Number(b.lat) : null, lng: b.lng ? Number(b.lng) : null,
           ...counters, volunteers: vols.get(b.part_no) ?? 0, metToday: todayOf.get(b.part_no) ?? 0, lastMargin: last ? last.margin : null,
+          // spec dash-menu-text D2: the Map's Strong / Moderate / Weak (admin setting, else worked out).
+          strength: sOf(b.part_no, b.strength_set).strength,
         };
       });
       return { booths: out, days: days.rows.map((d) => ({ booth: d.part_no, day: d.day, contacted: d.contacted })) };
@@ -402,6 +407,14 @@ export async function adminRoutes(app: FastifyInstance) {
       lastSyncAt: x.last_sync_at ? x.last_sync_at.toISOString() : null, unsent: x.unsent ?? 0,
       paused: x.paused, pausedBy: x.paused ? x.paused_by : null,
     }));
+  });
+
+  /** spec volunteer-summary B1: what one approved member of this team has done (counts only). */
+  app.get('/v1/m/:mid/team/:membershipId/summary', async (req) => {
+    const { m, pool } = await admin(req);
+    const { membershipId } = parse(z.object({ mid: Uuid, membershipId: Uuid }), req.params);
+    const q = parse(z.object({ range: z.enum(RANGES).default('7d') }), req.query);
+    return volunteerSummary(pool, m, membershipId, q.range);
   });
 
   app.post('/v1/m/:mid/team/:membershipId/approve', async (req) => {
@@ -623,28 +636,35 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   /** spec bilingual-roll U6/U9: the roll in use, new voters, and voters not in the latest roll. */
-  // spec usability-r2 A2: surnames of the assembly (last word of the name) with counts. Aggregates only.
+  // spec usability-r2 A2 + surnames-places: surnames with counts for the whole assembly or several places of one kind.
+  // Aggregates only. The list stops at 3,000 surnames; `voters` counts everyone in the place.
+  const SurnamePlace = z.object({
+    kind: z.enum(PLACE_KINDS).optional(),
+    keys: z.union([z.string().trim().max(120), z.array(z.string().trim().max(120)).max(500)]).optional(),
+    zone: Uuid.optional(), booth: PartNo.optional(), // app versions before surnames-places
+  });
+  const placeOf = (q: z.infer<typeof SurnamePlace>): { kind?: PlaceKind; keys: string[] } => {
+    if (q.kind) return { kind: q.kind, keys: (Array.isArray(q.keys) ? q.keys : q.keys ? [q.keys] : []).filter(Boolean) };
+    if (q.booth) return { kind: 'booth', keys: [String(q.booth)] };
+    if (q.zone) return { kind: 'zone', keys: [q.zone] };
+    return { keys: [] };
+  };
   app.get('/v1/m/:mid/surnames', async (req) => {
     const { m, pool } = await admin(req);
-    const q = parse(z.object({ zone: Uuid.optional(), booth: PartNo.optional() }), req.query);
-    const params: unknown[] = [m.partyId, m.acNo];
-    let where = '';
-    if (q.booth) { params.push(q.booth); where += ` AND v.part_no = $${params.length}`; }
-    if (q.zone) { params.push(q.zone); where += ` AND v.booth_id IN (SELECT booth_id FROM zone_booths WHERE party_id = $1 AND zone_id = $${params.length})`; }
-    return inParty(pool, m.partyId, async (c) => {
-      const r = await c.query<{ surname: string; total: number; met: number; our: number; target: number; opp: number }>(
-        `SELECT regexp_replace(trim(v.name), '^.*\\s', '') AS surname, count(*)::int AS total,
-                count(*) FILTER (WHERE c.first_contacted_at IS NOT NULL OR c.group_code IS NOT NULL)::int AS met,
-                count(*) FILTER (WHERE c.group_code = 'our')::int AS our,
-                count(*) FILTER (WHERE c.group_code = 'target')::int AS target,
-                count(*) FILTER (WHERE c.group_code = 'opp')::int AS opp
-           FROM voters v LEFT JOIN voter_contacts c ON c.party_id = $1 AND c.ac_no = v.ac_no AND c.voter_id = v.id
-          WHERE v.ac_no = $2 AND v.status IN ('active','added')${where}
-          GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 3000`, params);
-      // The list stops at 3,000 surnames; the voter total counts everyone in scope (AC 03 has more surnames than that).
-      const voters = (await c.query<{ n: number }>(`SELECT count(*)::int AS n FROM voters v WHERE $1::uuid IS NOT NULL AND v.ac_no = $2 AND v.status IN ('active','added')${where}`, params)).rows[0].n;
-      return { voters, surnames: r.rows.map((x) => ({ surname: x.surname, total: x.total, met: x.met, our: x.our, target: x.target, opp: x.opp })) };
-    });
+    const place = placeOf(parse(SurnamePlace, req.query));
+    const parts = await partsOf(pool, m, place.kind, place.keys);
+    const list = await inParty(pool, m.partyId, (c) => surnameList(c, m, parts));
+    return { ...list, places: await surnamePlaces(pool, m) };
+  });
+
+  // spec surnames-places A3: one surname (or none=1 for "No surname") booth by booth inside the place.
+  app.get('/v1/m/:mid/surnames/booths', async (req) => {
+    const { m, pool } = await admin(req);
+    const q = parse(SurnamePlace.extend({ surname: z.string().trim().min(2).max(80).optional(), none: z.enum(['1', 'true']).optional() })
+      .refine((x) => !!x.surname !== !!x.none, 'Give a surname or none=1'), req.query);
+    const place = placeOf(q);
+    const parts = await partsOf(pool, m, place.kind, place.keys);
+    return inParty(pool, m.partyId, (c) => surnameBooths(c, m, parts, q.none ? null : q.surname!));
   });
 
   app.get('/v1/m/:mid/roll', async (req) => {

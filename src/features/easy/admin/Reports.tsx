@@ -8,7 +8,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { adminApi } from '@/api/adminApi';
+import { adminApi, type TeamMember } from '@/api/adminApi';
+import { VolunteerSummarySheet } from '@/features/team/VolunteerSummary';
 import {
   AppText, BarLine, Card, ChipRow, ChoiceRow, DayBars, Donut, Icon, Screen, SearchBox, Sheet, ToolRow,
 } from '@/design/components';
@@ -276,6 +277,8 @@ export function VolunteerWork() {
   const [qq, setQq] = useState('');
   const [sort, setSort] = useState<'high' | 'low' | 'name'>('high');
   const [sheet, setSheet] = useState(false);
+  // spec volunteer-summary: a volunteer opens their summary (it used to open the Team tab).
+  const [summary, setSummary] = useState<TeamMember | null>(null);
   const nos = new Set(rows.map((r) => r.no));
   const list = searchAll((q.data ?? []).filter((v) => v.role === 'volunteer' && v.booths.some((b) => nos.has(b))), qq, (v) => [v.name], (v) => v.booths)
     .sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : sort === 'low' ? a.contactedTotal - b.contactedTotal : b.contactedTotal - a.contactedTotal));
@@ -291,7 +294,7 @@ export function VolunteerWork() {
         <Card>
           {list.map((v) => (
             <BarLine key={v.membershipId} label={`${v.name} · ${v.booths.join(', ')}`} value={fmt(v.contactedTotal)} sub={t('easy.todayN', { n: v.contactedToday })}
-              pct={(v.contactedTotal / max) * 100} color={v.contactedToday ? chart.our : chart.opp} onPress={() => router.push('/admin/team')} />
+              pct={(v.contactedTotal / max) * 100} color={v.contactedToday ? chart.our : chart.opp} onPress={() => setSummary(v)} />
           ))}
           {!list.length ? <AppText variant="callout" color={colors.textSecondary}>{t('voters.empty')}</AppText> : null}
         </Card>
@@ -299,6 +302,7 @@ export function VolunteerWork() {
       <Sheet visible={sheet} title={t('easy.sort')} onClose={() => setSheet(false)}>
         {(['high', 'low', 'name'] as const).map((x, i) => <ChoiceRow key={x} title={t(`easy.vsort.${x}`)} selected={sort === x} last={i === 2} onPress={() => { setSort(x); setSheet(false); }} />)}
       </Sheet>
+      {summary ? <VolunteerSummarySheet person={summary} onClose={() => setSummary(null)} /> : null}
     </Screen>
   );
 }

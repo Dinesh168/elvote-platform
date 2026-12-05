@@ -30,11 +30,31 @@ export interface Dashboard {
 }
 
 export interface BoothRow { no: number; name: string; zone: string | null; area?: string | null; block?: string | null; village?: string | null; strength: 'S' | 'M' | 'W'; strengthSource?: 'admin' | 'auto'; workers: number; total: number; met: number; houses: number; housesVisited: number; withMobile: number; our: number; target: number; opp: number }
-export interface Surnames { voters: number; surnames: { surname: string; total: number; met: number; our: number; target: number; opp: number }[] }
+export interface SurnameCounts { total: number; met: number; our: number; target: number; opp: number }
+/** spec surnames-places B1: + No surname row and the place lists for the picker. */
+export interface Surnames { voters: number; surnames: (SurnameCounts & { surname: string })[]; noSurname?: SurnameCounts | null; places?: TrendPlaces }
+export type SurnameKind = 'zone' | 'block' | 'area' | 'booth';
+export interface SurnamePlace { kind?: SurnameKind; keys?: string[] }
+export interface SurnameBooths { surname: string | null; total: number; booths: { no: number; name: string; total: number; met: number; our: number }[] }
 export interface Zones {
   maxZones: number; zoneCount: number; zones: { id: string; number: number; name: string; booths: number[]; total: number; met: number }[]; unassigned: number[];
   /** spec zones-easy Z3: every booth for the tick list. */
   allBooths: { no: number; name: string; village: string | null; zoneId: string | null }[];
+}
+/** spec volunteer-summary: time range of the summary. */
+export type SummaryRange = 'today' | '7d' | '30d' | 'all';
+export interface SummaryWork { voters: number; houses: number; our: number; target: number; opp: number; phones: number; moved: number; died: number; notFound: number; needsHelp: number; lastActiveAt: string | null }
+export interface SummaryTask { id: string; name: string; startsOn: string; endsOn: string; status: 'not_started' | 'ongoing' | 'completed'; daysLeft: number; target: number; done: number; pct: number }
+export interface VolunteerSummary {
+  membershipId: string; name: string; mobile: string; role: 'admin' | 'volunteer'; booths: number[]; paused: boolean;
+  joinedAt: string; lastSyncAt: string | null; unsent: number; lastMessagedAt: string | null; range: SummaryRange;
+  work: SummaryWork;
+  daily: { day: string; voters: number }[];
+  boothCoverage: { no: number; met: number; total: number }[];
+  tasks: { on: boolean; items: SummaryTask[]; target: number; done: number; pct: number };
+  issues: { open: number; inProgress: number; resolved: number };
+  rank: { position: number; of: number } | null;
+  pollDay: { marked: number; left: number; stillAway: number; locationOff: number } | null;
 }
 export interface TeamMember { membershipId: string; userId: string; name: string; mobile: string; epic: string | null; role: 'admin' | 'volunteer'; status: string; requestedAt: string; rejectReason: string | null; booths: number[]; contactedToday: number; contactedTotal: number; lastSyncAt?: string | null; unsent?: number; paused?: boolean; pausedBy?: 'admin' | 'super_admin' | null }
 export interface Drive { id: string; kind: string; name: string; startsOn: string; endsOn: string; scope: string; status: 'not_started' | 'ongoing' | 'completed'; daysLeft: number; targeted: number; completed: number; pct: number; byZone: { zone: string; targeted: number; completed: number; pct: number }[] }
@@ -52,6 +72,12 @@ export interface MapBooth {
 }
 
 const m = (mid: string) => `/v1/m/${mid}`;
+/** spec surnames-places: kind + repeated keys (+ extra params). */
+const placeQs = (f: SurnamePlace, extra: Record<string, string> = {}) => {
+  const parts = [...Object.entries(extra).map(([k, v]) => `${k}=${encodeURIComponent(v)}`),
+    ...(f.kind && f.keys?.length ? [`kind=${f.kind}`, ...f.keys.map((k) => `keys=${encodeURIComponent(k)}`)] : [])];
+  return parts.length ? `?${parts.join('&')}` : '';
+};
 const qs = (o: Record<string, string | number | undefined>) => {
   const p = Object.entries(o).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`);
   return p.length ? `?${p.join('&')}` : '';
@@ -77,7 +103,10 @@ export const adminApi = {
   resetStrength: (mid: string, no: number) => http.del(`${m(mid)}/booths/${no}/strength`),
   zones: (mid: string) => http.get<Zones>(`${m(mid)}/zones`),
   /** spec usability-r2 A2: surnames of the assembly (optionally one zone or booth). */
-  surnames: (mid: string, f: { zone?: string; booth?: number } = {}) => http.get<Surnames>(`${m(mid)}/surnames${qs(f)}`),
+  surnames: (mid: string, f: SurnamePlace = {}) => http.get<Surnames>(`${m(mid)}/surnames${placeQs(f)}`),
+  /** spec surnames-places A3: one surname (null = No surname) booth by booth inside the place. */
+  surnameBooths: (mid: string, surname: string | null, f: SurnamePlace = {}) =>
+    http.get<SurnameBooths>(`${m(mid)}/surnames/booths${placeQs(f, surname === null ? { none: '1' } : { surname })}`),
   setZoneCount: (mid: string, count: number) => http.put<{ zoneCount: number }>(`${m(mid)}/zones/count`, { count }),
   renameZone: (mid: string, id: string, name: string) => http.patch(`${m(mid)}/zones/${id}`, { name }),
   moveBooths: (mid: string, booths: number[], zoneId: string | null) => http.put(`${m(mid)}/zones/booths`, { booths, zoneId }),
@@ -88,6 +117,9 @@ export const adminApi = {
   /** spec assembly-boundary B2: the team's own assembly outline (404 no_boundary when none is loaded). */
   boundary: (mid: string) => http.get<{ acNo: number; name: string | null; geometry: { type: 'Polygon' | 'MultiPolygon'; coordinates: unknown } }>(`${m(mid)}/boundary`),
   approve: (mid: string, membershipId: string, booths: number[]) => http.post(`${m(mid)}/team/${membershipId}/approve`, { booths }),
+  /** spec volunteer-summary B1: what one team member has done (counts only). */
+  volunteerSummary: (mid: string, membershipId: string, range: SummaryRange) =>
+    http.get<VolunteerSummary>(`${m(mid)}/team/${membershipId}/summary${qs({ range })}`),
   /** spec disable-volunteer D1: disable / enable a volunteer of this team. */
   setPaused: (mid: string, membershipId: string, paused: boolean) =>
     http.patch<{ paused: boolean; pausedBy: 'admin' | 'super_admin' | null }>(`${m(mid)}/team/${membershipId}/access`, { paused }),
@@ -115,7 +147,12 @@ export const adminApi = {
   /** spec bilingual-roll U6/U9 */
   roll: (mid: string) => http.get<RollInfo>(`${m(mid)}/roll`),
   /** spec map-trend T3–T5, W1, Q1 */
-  trend: (mid: string, f: { level: TrendLevel; key?: string; party?: string }) => http.get<Trend>(`${m(mid)}/trend${qs(f)}`),
+  /** spec trend-multi T2: `keys` = several places of one kind, one combined result. */
+  trend: (mid: string, { keys, ...f }: { level: TrendLevel; key?: string; keys?: string[]; party?: string }) => {
+    const base = qs(f);
+    const many = (keys ?? []).map((k) => `keys=${encodeURIComponent(k)}`).join('&');
+    return http.get<Trend>(`${m(mid)}/trend${base}${many ? (base ? '&' : '?') + many : ''}`);
+  },
   resultsMap: (mid: string, f: { year?: number; party?: string } = {}) => http.get<ResultsMap>(`${m(mid)}/results-map${qs(f)}`),
   winPlan: (mid: string, party?: string) => http.get<WinPlan>(`${m(mid)}/win-plan${qs({ party })}`),
   remind: (mid: string, userIds: string[], template: RemindTemplate) => http.post<{ sent: number; skipped: number }>(`${m(mid)}/remind`, { userIds, template }),
@@ -123,7 +160,9 @@ export const adminApi = {
 
 export type TrendLevel = 'assembly' | 'zone' | 'block' | 'area' | 'booth' | 'village';
 /** spec trend-meetings-places B3: what the Trend place drop-downs offer (assembly level only). */
-export interface TrendPlace { key: string; name: string; local?: string | null }
+/** spec trend-multi S3: booths carry Strong / Moderate / Weak, the same as the Map. */
+export interface TrendPlace { key: string; name: string; local?: string | null; strength?: Strength | null }
+export type Strength = 'S' | 'M' | 'W';
 export type TrendPlaces = Record<'zones' | 'blocks' | 'areas' | 'booths', TrendPlace[]>;
 export type BoothGroup = 'safe' | 'swing' | 'tough';
 export type RemindTemplate = 'booth_needs_you' | 'days_left' | 'call_me';
@@ -132,9 +171,10 @@ export interface PollFound { id: string; sno: number; part: number; boothName: s
 export interface TeamPerson { membershipId: string; userId: string; name: string; mobile: string | null; email: string | null; role: 'admin' | 'volunteer'; status: 'approved' | 'pending'; booths: number[]; paused?: boolean; deny?: TeamAccess['deny'] }
 
 export interface TrendYear { year: number; total: number; votes: Record<string, number>; shares: Record<string, number>; ours: number; winner: string | null; margin: number; estimated?: number }
-export interface TrendChild { key: string; name: string; ours: number | null; swing: number | null; winner: string | null; margin: number | null; group: BoothGroup | null }
+/** spec trend-multi P1/P2: `strength` is for the selected party. */
+export interface TrendChild { key: string; name: string; ours: number | null; swing: number | null; winner: string | null; margin: number | null; group: BoothGroup | null; strength?: Strength | null }
 export interface Trend {
-  acNo: number; acName: string; level: TrendLevel; key: string | null; name: string; parties: string[]; party: string | null; sample: boolean;
+  acNo: number; acName: string; level: TrendLevel; key: string | null; name: string; parties: string[]; party: string | null; sample: boolean; strength?: Strength | null;
   /** spec booth-issues-events-colours A8: each party's own colour. */
   colours?: Record<string, string>;
   years: TrendYear[]; swing: number | null; margin: number | null; children: TrendChild[]; closeLosses: number[];

@@ -248,3 +248,33 @@ block and locations loaded from the owner's sheet.
 - Volunteers: no Calendar row, no Today meeting on Home, no meeting reminders; admin-reported issues hidden.
 - Volunteer Home: Houses by size (houses, voters, %).
 - Search everywhere (`src/lib/search.ts`): word starts ("am" finds "Plata, Amister"), numbers from the start, spelling variants, "Did you mean" close spellings.
+
+## 2026-12-04: schedule form calendar + reminder line (spec schedule-date-remind)
+- Schedule a meeting: Date opens a month calendar (today circled; past and > 62 days ahead greyed). Reminder is a drop-down with "Reminder at {time}, {day}"; a time already passed shows in red and is not sent.
+
+## 2026-12-04: notifications (spec notifications)
+- 🔔 bell with unread count in the top bar (admins and volunteers) → Notifications page (newest first, unread bold; opening marks read; tap opens the screen). Kept 90 days.
+- Team → Send message (admins): whole team / zones / blocks / areas / booths / volunteers, "Goes to N", 4 ready-made messages (each volunteer's language) or own text ≤ 300, confirm, max 10 a day. Paused volunteers left out.
+- Polling-day presence alerts are not stored (own screen, location data).
+
+## 2026-12-04: one "Message volunteers" page (spec message-volunteers)
+- Team → Send message, Dashboard / place page → Quiet volunteers, and place pages → Message volunteers all open the same page.
+- Tick list grouped by booth (booth heading ticks all), Quiet N days tags, chips All · Quiet only · Zone · Block · Area, search, Select all / Clear.
+- Pre-ticked by where it was opened (team = everyone, quiet = quiet ones, place = that place). 6 ready-made messages or own text, preview, fixed "Send to N" button, ✓ screen.
+
+- **Trend multi-select** (spec trend-multi): tick several zones, blocks, areas or booths for one combined result; "No zone" is offered when booths are unzoned.
+
+## 2026-12-05: volunteer summary (spec volunteer-summary)
+- Admin → Team → Approved: tapping a person opens their summary (Call button first; Today · 7 days · 30 days · All): voters met, houses, Ours / Swing / Opposition marked, phones added, moved / died / not found, needs help, last active, last 14 days chart, booth coverage, tasks with % done, issues reported, rank in the team, polling day (votes marked, left booth, location off), last sync, unsent, last messaged, joined.
+- Each approved row keeps one-tap calling (phone button; "Call" column on the wide table). The booth page's "Volunteers here" and Reports → Volunteer work open the same summary.
+
+## 2026-12-05: surnames by place (spec surnames-places)
+- Admin → Surnames: Show = Whole assembly or tick several zones / blocks / areas / booths; tap a surname → its count in each booth of that place. "No surname" row (one-word or junk names) is always last.
+- Surname rule everywhere (admin and volunteer Surnames): the last real word of a name with at least two real words; capitals merged ("SANDHU" = "Sandhu").
+
+## 2026-12-05: dashboard, meetings, menus, wording (spec dash-menu-text)
+- Dashboard "Voters by group": total as a heading + one long bar (no circle), same tappable rows.
+- Dashboard / place pages: new **Booths** tiles (With volunteer, No volunteer, Strong, Moderate, Weak) → booth list with that filter; booth list Filter has Volunteers and Strength. "Not living here" tiles removed from the dashboard (Reports keeps it).
+- Schedule meeting → Where: Area (2+ areas) or Booth; older meetings keep their own place when edited.
+- Voter group wording: "Target" (Hindi टारगेट, Punjabi ਟਾਰਗੇਟ) instead of "Swing"; election "swing booths" unchanged.
+- Admin Settings = Zones set-up, overview, banner, language, team code, account; side menu no longer repeats Zone setup / Team QR / Banner, Settings no longer repeats Polling day / Poll / Trend / Win plan / Trace.

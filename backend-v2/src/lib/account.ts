@@ -90,6 +90,7 @@ export async function eraseDueAccounts(limit = 50): Promise<number> {
       await c.query(`DELETE FROM field_presence WHERE membership_id IN (SELECT id FROM memberships WHERE user_id = $1)`, [id]);
       await c.query(`DELETE FROM presence_events WHERE membership_id IN (SELECT id FROM memberships WHERE user_id = $1)`, [id]);
       await c.query('DELETE FROM push_tokens WHERE user_id = $1', [id]);
+      await c.query('DELETE FROM notifications WHERE user_id = $1', [id]); // spec notifications N1
       await c.query(`UPDATE memberships SET status = 'removed', updated_at = now() WHERE user_id = $1 AND status <> 'removed'`, [id]);
       await c.query(`UPDATE platform_admins SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`, [id]);
       await c.query('DELETE FROM sessions WHERE user_id = $1', [id]);

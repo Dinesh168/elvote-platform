@@ -111,7 +111,7 @@ export function AdminBooths() {
   const { boothText } = useBoothText();
   const { t } = useTranslation();
   const routes = useAdminRoutes();
-  const p = useLocalSearchParams<ScopeParams & { metric?: string; sort?: string }>();
+  const p = useLocalSearchParams<ScopeParams & { metric?: string; sort?: string; vol?: string; str?: string }>();
   const scope = scopeFromParams(p);
   const metric = metricOf(p.metric ?? 'total') ?? METRICS[5];
   const go = useMetricGo(scope);
@@ -120,7 +120,11 @@ export function AdminBooths() {
   const regional = useRegionalData(); // spec block-ac50-meta K2
   const [qq, setQq] = useState('');
   const [sort, setSort] = useState<BoothSort>((p.sort as BoothSort) || 'high');
-  const [f, setF] = useState<BoothFilters>({});
+  // spec dash-menu-text D2: the dashboard's Booths tiles open this list with a volunteer / strength filter on.
+  const [f, setF] = useState<BoothFilters>({
+    vol: p.vol === 'with' || p.vol === 'none' ? p.vol : undefined,
+    str: p.str === 'S' || p.str === 'M' || p.str === 'W' ? p.str : undefined,
+  });
   const [sheet, setSheet] = useState<'filter' | 'sort' | null>(null);
   const rows = useMemo(() => sortBooths(searchAll((q.data?.booths ?? []).filter((b) => matchBooth(b, f)), qq, (b) => [b.name, b.area, b.block], (b) => [b.no]), metric, sort), [q.data, f, qq, metric, sort]);
   const base = q.data?.booths ?? [];
@@ -130,11 +134,15 @@ export function AdminBooths() {
     { title: t('easy.cat.lead'), icon: 'thumbs-up', opts: (['our', 'target', 'opp'] as const).map((l) => ({ key: l, label: t(`easy.lead.${l}`), count: cnt({ ...f, lead: l }), selected: f.lead === l, onPress: () => tog('lead', l) })) },
     { title: t('easy.cat.met'), icon: 'checkmark-circle', opts: (['low', 'high'] as const).map((c) => ({ key: c, label: t(`easy.cov.${c}`), count: cnt({ ...f, cov: c }), selected: f.cov === c, onPress: () => tog('cov', c) })) },
     { title: t('easy.cat.team'), icon: 'people', opts: (['none', 'some'] as const).map((c) => ({ key: c, label: t(`easy.team.${c}`), count: cnt({ ...f, team: c }), selected: f.team === c, onPress: () => tog('team', c) })) },
+    { title: t('easy.cat.vol'), icon: 'people-circle', opts: (['with', 'none'] as const).map((c) => ({ key: c, label: t(c === 'with' ? 'easy.bt.withVol' : 'easy.bt.noVol'), count: cnt({ ...f, vol: c }), selected: f.vol === c, onPress: () => tog('vol', c) })) },
+    { title: t('easy.cat.str'), icon: 'shield-checkmark', opts: (['S', 'M', 'W'] as const).map((c) => ({ key: c, label: t(`easy.bt.${c}`), count: cnt({ ...f, str: c }), selected: f.str === c, onPress: () => tog('str', c) })) },
   ];
   const pills = [
     f.lead ? { label: t(`easy.lead.${f.lead}`), onRemove: () => setF({ ...f, lead: undefined }) } : null,
     f.cov ? { label: t(`easy.cov.${f.cov}`), onRemove: () => setF({ ...f, cov: undefined }) } : null,
     f.team ? { label: t(`easy.team.${f.team}`), onRemove: () => setF({ ...f, team: undefined }) } : null,
+    f.vol ? { label: t(f.vol === 'with' ? 'easy.bt.withVol' : 'easy.bt.noVol'), onRemove: () => setF({ ...f, vol: undefined }) } : null,
+    f.str ? { label: t(`easy.bt.${f.str}`), onRemove: () => setF({ ...f, str: undefined }) } : null,
   ].filter((x): x is { label: string; onRemove: () => void } => !!x);
   const title = t('easy.boothsBy', { what: t(`em.m.${metric.key}`) });
   const max = Math.max(1, ...rows.map((r) => metric.value(r)));

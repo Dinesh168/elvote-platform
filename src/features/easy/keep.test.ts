@@ -10,9 +10,10 @@ const base: Voter = {
 const v = (o: Partial<Voter>): Voter => ({ ...base, ...o });
 
 describe('surname rule (O1)', () => {
-  it('TC-VSE-1 last word: two words → second, three words → last, one word → itself', () => {
+  // One-word names changed by spec surnames-places O1 (owner 2026-12-05): they count under No surname (null), last.
+  it('TC-VSE-1 last word: two words → second, three words → last, one word → No surname', () => {
     const r = surnames([v({ id: 'a', name: 'Ram Patil' }), v({ id: 'b', name: 'Ram Kumar Patil' }), v({ id: 'c', name: ' Patil ' })], 1);
-    expect(r).toEqual([expect.objectContaining({ surname: 'Patil', count: 3 })]);
+    expect(r).toEqual([expect.objectContaining({ surname: 'Patil', count: 2 }), expect.objectContaining({ surname: null, count: 1 })]);
   });
 });
 

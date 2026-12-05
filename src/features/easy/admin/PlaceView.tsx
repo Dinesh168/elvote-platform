@@ -9,9 +9,10 @@ import { useMemo, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { Voter } from '@/api/types';
-import { adminApi } from '@/api/adminApi';
+import { adminApi, type TeamMember } from '@/api/adminApi';
+import { VolunteerSummarySheet } from '@/features/team/VolunteerSummary';
 import {
-  AppText, BarLine, Card, ChoiceRow, Donut, Icon, LineChart, SearchBox, Sheet, ShortcutTile, TileGroup, ToolRow, type DonutPart, type Tone,
+  AppText, BarLine, Card, ChoiceRow, GroupBar, Icon, LineChart, SearchBox, Sheet, ShortcutTile, TileGroup, ToolRow, type DonutPart, type Tone,
 } from '@/design/components';
 import { themed } from '@/design/theme';
 import { chart, colors, easy, group, spacing } from '@/design/tokens';
@@ -22,7 +23,7 @@ import { BoothIssuesCard } from '@/features/issues/BoothIssuesCard';
 import { MeetingsCard } from '@/features/events/MeetingsCard';
 import { sectionKey, sectionLabel } from '../labels';
 import {
-  BAND_OF_METRIC, BAND_VOTERS, bandVoterPct, DASH_GROUPS, houseBandCounts, houseBandVoters, houseList, last14Days, leadOf, METRICS, shortcutCounts, sumStats, type BoothStatRow, type Metric, type MetricGroup, type StatTotals,
+  BAND_OF_METRIC, BAND_VOTERS, bandVoterPct, boothTiles, DASH_GROUPS, houseBandCounts, houseBandVoters, houseList, last14Days, leadOf, METRICS, shortcutCounts, sumStats, type BoothStatRow, type Metric, type MetricGroup, type StatTotals,
 } from '../logic';
 import { scopeName, scopeParams, useAdminRoutes, useAllBoothStats, useBoothStats, type Scope } from './scope';
 import { searchAll } from '@/lib/search';
@@ -130,6 +131,13 @@ export function PlaceView({ scope, root }: { scope: Scope; root?: boolean }) {
         </Card>
       ) : null}
 
+      {/* spec message-volunteers M1/M3: message this place's volunteers (they are pre-ticked) */}
+      {!root ? (
+        <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.md }}>
+          <Need icon="megaphone" text={t('mv.open')} tone="our" onPress={() => router.push({ pathname: '/admin/remind' as never, params: { from: 'place', ...scopeParams(scope) } })} />
+        </View>
+      ) : null}
+
       {root && !scope.booth && (quiet || nobody) ? (
         <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.lg, gap: spacing.sm }}>
           <View style={s.secHead}><Icon name="notifications" size={20} color={colors.text} /><AppText variant="headline" style={{ fontSize: 18 }}>{t('easy.needsYou')}</AppText></View>
@@ -140,7 +148,8 @@ export function PlaceView({ scope, root }: { scope: Scope; root?: boolean }) {
 
       <Card>
         <AppText variant="headline" style={{ fontSize: 18 }}>{t('easy.byGroup')}</AppText>
-        <Donut a11y={t('easy.byGroup')} centre={fmt(tot.total)} centreSub={t('easy.voters')} parts={[...(['our', 'target', 'opp'] as const).map((g): DonutPart => ({
+        {/* spec dash-menu-text D1: a bar with the total as a heading (a big number did not fit in the circle) */}
+        <GroupBar a11y={t('easy.byGroup')} total={fmt(tot.total)} totalSub={t('easy.voters')} parts={[...(['our', 'target', 'opp'] as const).map((g): DonutPart => ({
           key: g, label: t(`groups.${g}`), value: tot[g], color: chart[g], onPress: () => go(METRICS.find((x) => x.key === g)!),
         })), { key: 'none', label: t('groups.none'), value: tot.total - tot.met, color: chart.none, onPress: () => go(METRICS.find((x) => x.key === 'notMet')!) }]} />
       </Card>
@@ -177,6 +186,21 @@ export function PlaceView({ scope, root }: { scope: Scope; root?: boolean }) {
           </TileGroup>
         );
       })}
+
+      {/* spec dash-menu-text D2: booths with / without a volunteer and by strength; each opens the filtered booth list */}
+      {!scope.booth && rows.length ? (() => {
+        const bt = boothTiles(rows);
+        const open = (f: { vol?: 'with' | 'none'; str?: 'S' | 'M' | 'W' }) => router.push({ pathname: routes.booths as never, params: { ...scopeParams(scope), metric: 'total', ...f, from: name } });
+        return (
+          <TileGroup title={t('easy.g.booths')} icon="business" cols={3}>
+            <ShortcutTile icon="people" num={fmt(bt.withVol)} word={t('easy.bt.withVol')} tone="our" onPress={() => open({ vol: 'with' })} />
+            <ShortcutTile icon="person-remove" num={fmt(bt.noVol)} word={t('easy.bt.noVol')} tone="opp" onPress={() => open({ vol: 'none' })} />
+            <ShortcutTile icon="shield-checkmark" num={fmt(bt.S)} word={t('easy.bt.S')} tone="our" onPress={() => open({ str: 'S' })} />
+            <ShortcutTile icon="remove-circle" num={fmt(bt.M)} word={t('easy.bt.M')} tone="target" onPress={() => open({ str: 'M' })} />
+            <ShortcutTile icon="alert-circle" num={fmt(bt.W)} word={t('easy.bt.W')} tone="opp" onPress={() => open({ str: 'W' })} />
+          </TileGroup>
+        );
+      })() : null}
 
       {!scope.booth ? (
         <View style={{ marginTop: spacing.lg, gap: spacing.sm }}>
@@ -233,7 +257,7 @@ export function PlaceView({ scope, root }: { scope: Scope; root?: boolean }) {
   );
 }
 
-function Need({ icon, text, tone, onPress }: { icon: string; text: string; tone: 'opp' | 'target'; onPress: () => void }) {
+function Need({ icon, text, tone, onPress }: { icon: string; text: string; tone: 'our' | 'opp' | 'target'; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [s.need, { borderColor: group[tone].strong, backgroundColor: group[tone].card }, pressed && { opacity: 0.8 }]}>
       <View style={[s.needIcon, { backgroundColor: group[tone].strong }]}><Icon name={icon} size={22} color={colors.textOnAccent} /></View>
@@ -255,6 +279,8 @@ export function Legend() {
 
 function BoothTeam({ booth }: { booth: number }) {
   const { t } = useTranslation();
+  // spec volunteer-summary: tapping a volunteer's name opens their summary (the Call button still dials).
+  const [summary, setSummary] = useState<TeamMember | null>(null);
   const mid = useActiveMembership()?.id ?? '';
   const q = useQuery({ queryKey: ['team', mid, 'approved'], queryFn: () => adminApi.team(mid, 'approved'), enabled: !!mid });
   const vols = (q.data ?? []).filter((x) => x.role === 'volunteer' && x.booths.includes(booth));
@@ -264,10 +290,10 @@ function BoothTeam({ booth }: { booth: number }) {
       <View style={s.secHead}><Icon name="people" size={20} color={colors.text} /><AppText variant="headline" style={{ fontSize: 18 }}>{t('easy.volsHere')}</AppText></View>
       {vols.map((v) => (
         <View key={v.membershipId} style={[s.secRow, { borderColor: v.contactedToday ? group.our.strong : group.opp.strong, backgroundColor: v.contactedToday ? group.our.card : group.opp.card }]}>
-          <View style={{ flex: 1 }}>
+          <Pressable style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={`${v.name}, ${t('easy.todayN', { n: v.contactedToday })}`} onPress={() => setSummary(v)}>
             <AppText variant="headline">{v.name}</AppText>
             <AppText variant="footnote" color={colors.textSecondary}>{t('easy.todayN', { n: v.contactedToday })}</AppText>
-          </View>
+          </Pressable>
           {v.mobile ? (
             <Pressable accessibilityRole="button" accessibilityLabel={`${t('voters.call')} ${v.name}`} onPress={() => void Linking.openURL(`tel:${v.mobile}`)} style={s.call}>
               <Icon name="call" size={20} color={colors.text} /><AppText variant="callout" weight="bold">{t('voters.call')}</AppText>
@@ -275,6 +301,7 @@ function BoothTeam({ booth }: { booth: number }) {
           ) : null}
         </View>
       ))}
+      {summary ? <VolunteerSummarySheet person={summary} onClose={() => setSummary(null)} /> : null}
     </View>
   );
 }

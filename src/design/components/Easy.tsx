@@ -237,6 +237,36 @@ export function Donut({ parts, centre, centreSub, a11y, size = 132 }: { parts: D
   );
 }
 
+/**
+ * spec dash-menu-text D1: the total as a heading, one long bar split by group, then the same tappable rows as Donut.
+ * Used where a big number does not fit inside a circle (admin dashboard "Voters by group").
+ */
+export function GroupBar({ parts, total, totalSub, a11y }: { parts: DonutPart[]; total: string; totalSub?: string; a11y: string }) {
+  const sum = parts.reduce((a, p) => a + p.value, 0) || 1;
+  return (
+    <View style={{ gap: spacing.sm }}>
+      <View style={s.gbHead}>
+        <AppText variant="title2" tabular>{total}</AppText>
+        {totalSub ? <AppText variant="callout" color={colors.textSecondary}>{totalSub}</AppText> : null}
+      </View>
+      <View accessibilityRole="image" accessibilityLabel={`${a11y}: ${parts.map((p) => `${p.label} ${p.value.toLocaleString('en-IN')}`).join(', ')}`} style={s.gbBar}>
+        {parts.filter((p) => p.value > 0).map((p) => <View key={p.key} style={{ flex: p.value / sum, backgroundColor: p.color }} />)}
+      </View>
+      <View style={{ gap: 2 }}>
+        {parts.map((p) => (
+          <Pressable key={p.key} accessibilityRole="button" accessibilityLabel={`${p.label}, ${p.value.toLocaleString('en-IN')}`} disabled={!p.onPress} onPress={p.onPress}
+            style={({ pressed }) => [s.legend, pressed && s.pressed]}>
+            <View style={[s.swatch, { backgroundColor: p.color }]} />
+            <AppText variant="callout" weight="semibold" style={{ flex: 1 }} numberOfLines={1}>{p.label}</AppText>
+            <AppText variant="callout" weight="bold" tabular>{p.value.toLocaleString('en-IN')}</AppText>
+            <AppText variant="footnote" color={colors.textSecondary} style={{ minWidth: 36, textAlign: 'right' }} tabular>{`${Math.round((p.value / sum) * 100)}%`}</AppText>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 export function LineChart({ values, a11y, height = 110 }: { values: number[]; a11y: string; height?: number }) {
   const w = 340;
   const max = Math.max(1, ...values);
@@ -303,6 +333,8 @@ export const Spark = ({ vals }: { vals: number[] }) => (
 );
 
 const s = themed(() => StyleSheet.create({
+  gbHead: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm, flexWrap: 'wrap' },
+  gbBar: { flexDirection: 'row', height: 18, borderRadius: 9, overflow: 'hidden', backgroundColor: chart.track },
   pressed: { opacity: 0.75 },
   tile: { borderRadius: 18, borderWidth: 2, padding: spacing.md, gap: 4 },
   tileTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

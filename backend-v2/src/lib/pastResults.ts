@@ -198,14 +198,19 @@ export function neededNow(rivalVotes: number, lastElectors: number | null, curre
  * of the booth's votes — Weak < 20 %, Moderate 20–40 % (both ends), Strong > 40 %. The latest year wins. The team's
  * close-contest margin does not change strength (it drives the Win plan groups, `groupOf`).
  */
+/** Share of the votes → strength (spec strength-by-share B1; also used for any place on Trend, spec trend-multi P2). */
+export const shareStrength = (votes: number, total: number): 'S' | 'M' | 'W' => {
+  const share = total ? (votes / total) * 100 : 0; // unrounded, so 40.04 % is Strong
+  return share < 20 ? 'W' : share > 40 ? 'S' : 'M';
+};
+
 export function autoStrength(res: AcResults, party: string | null): Map<number, 'S' | 'M' | 'W'> {
   const out = new Map<number, 'S' | 'M' | 'W'>();
   if (!party) return out;
   for (const year of [...res.keys()].sort((a, b) => a - b)) {
     for (const b of res.get(year)!.values()) {
       const a = areaYear([b], party);
-      const share = a.total ? (a.oursVotes / a.total) * 100 : 0; // unrounded, so 40.04 % is Strong
-      out.set(b.part, share < 20 ? 'W' : share > 40 ? 'S' : 'M');
+      out.set(b.part, shareStrength(a.oursVotes, a.total));
     }
   }
   return out;

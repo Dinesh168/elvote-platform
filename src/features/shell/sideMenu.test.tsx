@@ -48,7 +48,7 @@ describe('side menu', () => {
     expect(screen.queryByLabelText('Tasks')).toBeNull();
   });
 
-  it('TC-AF-U4 admin menu: no Quiet volunteers / Map rows; Search voter, Zones · areas · booths, Zone setup, Sign out', async () => {
+  it('TC-AF-U4 / TC-DM-8 admin menu: no Quiet volunteers / Map / Zone setup / Team QR / Banner rows; Search voter, Zones · areas · booths, Settings, Sign out', async () => {
     mockMembership = { role: 'admin', partyName: 'JVP', features: {} };
     await render(wrap(<SideMenu open onClose={jest.fn()} />));
     expect(screen.queryByLabelText('Quiet volunteers')).toBeNull();
@@ -57,7 +57,12 @@ describe('side menu', () => {
     expect(screen.getByLabelText('Zones')).toBeTruthy();
     expect(screen.getByLabelText('Booths')).toBeTruthy();
     expect(screen.queryByLabelText('Blocks')).toBeNull(); // TC-NP-2: no block data → no Blocks item
-    expect(screen.getByLabelText('Zone setup')).toBeTruthy();
+    // spec dash-menu-text S1 (owner 2026-12-05): Zone setup, Team QR and Banner live in Settings only (TC-DM-8).
+    expect(screen.queryByLabelText('Zone setup')).toBeNull();
+    expect(screen.queryByLabelText('Team QR code')).toBeNull();
+    expect(screen.getByLabelText('Vote trace')).toBeTruthy();
+    expect(screen.queryByLabelText('Home banner')).toBeNull();
+    expect(screen.getByLabelText('Settings')).toBeTruthy();
     expect(screen.getByLabelText('Sign out')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Search voter'));
     expect(mockPush).toHaveBeenCalledWith('/admin/search');

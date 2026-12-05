@@ -17,11 +17,13 @@ describe('surnames (TC-V4-3)', () => {
     const rows = surnames(db.voters, 112);
     const total = db.voters.filter((x) => x.booth === 112).length;
     expect(rows.reduce((a, r) => a + r.count, 0)).toBe(total);
-    for (let i = 1; i < rows.length; i++) expect(rows[i - 1].count).toBeGreaterThanOrEqual(rows[i].count);
+    const named = rows.filter((r) => r.surname !== null); // spec surnames-places A2: No surname is last
+    for (let i = 1; i < named.length; i++) expect(named[i - 1].count).toBeGreaterThanOrEqual(named[i].count);
     for (const r of rows) expect(r.our + r.target + r.opp + r.notMet).toBe(r.count);
   });
-  it('a one-word name is its own surname', () => {
-    expect(surnames([v({ name: 'Gurdev' })], 112)[0].surname).toBe('Gurdev');
+  // Changed by spec surnames-places O1 (owner 2026-12-05): a one-word name has no surname.
+  it('a one-word name counts under No surname', () => {
+    expect(surnames([v({ name: 'Gurdev' })], 112)[0].surname).toBeNull();
   });
 });
 

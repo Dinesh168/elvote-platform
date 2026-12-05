@@ -19,6 +19,7 @@ import { UPLOAD_DIR } from './routes/customers.js';
 import { platformRoutes } from './routes/platform.js';
 import { pollingRoutes } from './routes/polling.js';
 import { issueRoutes } from './routes/issues.js';
+import { notificationRoutes } from './routes/notifications.js';
 import { teamEventRoutes } from './routes/teamEvents.js';
 import { boundaryRoutes } from './routes/boundaries.js';
 
@@ -91,6 +92,7 @@ export async function buildApp() {
   await app.register(pollingRoutes);
   await app.register(issueRoutes);
   await app.register(teamEventRoutes); // spec booth-issues-events-colours A5
+  await app.register(notificationRoutes); // spec notifications N1/N3
   await app.register(boundaryRoutes);
   await app.register(platformRoutes);
   return app;

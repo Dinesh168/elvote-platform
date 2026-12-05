@@ -117,7 +117,7 @@ export async function meRoutes(app: FastifyInstance) {
     if (m.rows[0].status === 'pending') {
       // AC11: tell the assembly's admins.
       const who = await core.query<{ name: string }>('SELECT name FROM users WHERE id = $1', [req.userId]);
-      await notify(await adminsOf(pc.id), 'volunteer_request', { name: who.rows[0].name, booths: [...new Set(b.booths)].sort((x, y) => x - y).join(', ') });
+      await notify(await adminsOf(pc.id), 'volunteer_request', { name: who.rows[0].name, booths: [...new Set(b.booths)].sort((x, y) => x - y).join(', ') }, pc.id);
     }
     return { membershipId: m.rows[0].id, status: m.rows[0].status };
   });

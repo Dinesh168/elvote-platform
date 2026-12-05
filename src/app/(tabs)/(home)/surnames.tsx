@@ -20,8 +20,8 @@ export default function Surnames() {
   const [search, setSearch] = useState('');
   const rows = useMemo(() => {
     const all = q.data ? surnames(q.data, booth) : [];
-    return searchAll(all, search, (r) => [r.surname]); // spec phones-meetings-search A8
-  }, [q.data, booth, search]);
+    return searchAll(all, search, (r) => [r.surname ?? t('asur.noSurname')]); // spec phones-meetings-search A8
+  }, [q.data, booth, search, t]);
 
   return (
     <Screen width="medium" back={t('tabs.home')}>
@@ -39,15 +39,16 @@ export default function Surnames() {
         <Group>
           {rows.map((r, i) => (
             <Row
-              key={r.surname}
-              title={r.surname}
+              key={r.surname ?? '_none'}
+              title={r.surname ?? t('asur.noSurname')}
               subtitle={t('surnames.row', { count: fmt(r.count), met: fmt(r.count - r.notMet) })}
               trailing={<Mini our={r.our} target={r.target} opp={r.opp} total={r.count} />}
               value={fmt(r.count)}
-              chevron
-              onPress={() => router.push({ pathname: '/voters', params: { q: r.surname } })}
+              chevron={!!r.surname}
+              // spec surnames-places O1: "No surname" has nothing to search for.
+              onPress={r.surname ? () => router.push({ pathname: '/voters', params: { q: r.surname! } }) : undefined}
               last={i === rows.length - 1}
-              a11yLabel={`${r.surname}, ${r.count}. ${t('groups.our')} ${r.our}, ${t('groups.target')} ${r.target}, ${t('groups.opp')} ${r.opp}`}
+              a11yLabel={`${r.surname ?? t('asur.noSurname')}, ${r.count}. ${t('groups.our')} ${r.our}, ${t('groups.target')} ${r.target}, ${t('groups.opp')} ${r.opp}`}
             />
           ))}
         </Group>

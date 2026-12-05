@@ -153,7 +153,7 @@ The server enforces super-admin with `validatePrivateUser(userId)` in `private.j
 | Method | Path | Who | Notes |
 |---|---|---|---|
 | GET | `/v1/m/:mid/surnames?zone&booth` | admin | `{ voters, surnames: [{ surname, total, met, our, target, opp }] }` (last word of the name; aggregates only) |
-| GET | `/v1/m/:mid/trend?level=assembly\|zone\|booth\|village&key&party` | admin | Past results for the caller's AC (spec map-trend T3/T5): `{ acNo, level, name, parties, party, sample, years: [{ year, total, votes, shares, ours, winner, margin }], swing, margin, children: [{ key, name, ours, swing, winner, margin, group }], closeLosses }`; booth level adds `group`, `toWin: { needed, oursFound, toGo }`, `metPct`. spec trend-meetings-places B3: also `level=block` / `area` (booths of that block / area, from `booths`); booth names `"N · <booths.name>"`; assembly level adds `places: { zones, blocks, areas, booths: [{ key, name, local? }] }`; `village` kept for older apps |
+| GET | `/v1/m/:mid/trend?level=assembly\|zone\|booth\|village&key&party` | admin | Past results for the caller's AC (spec map-trend T3/T5): `{ acNo, level, name, parties, party, sample, years: [{ year, total, votes, shares, ours, winner, margin }], swing, margin, children: [{ key, name, ours, swing, winner, margin, group }], closeLosses }`; booth level adds `group`, `toWin: { needed, oursFound, toGo }`, `metPct`. spec trend-meetings-places B3: also `level=block` / `area` (booths of that block / area, from `booths`); booth names `"N · <booths.name>"`; assembly level adds `places: { zones, blocks, areas, booths: [{ key, name, local? }] }`; `village` kept for older apps. spec trend-multi: `keys=a&keys=b` (zone/block/area/booth, at most 500) gives one combined result (name "A, B, C +N"; booth extras only for a single booth); `places.zones` also lists `none` ("No zone") when some booths have no zone; `places.booths[].strength` (S/M/W, the same rule as `/map`) |
 | GET | `/v1/m/:mid/results-map?year&party` | admin | `{ year, years, party, parties, booths: [{ partNo, name, lat, lng, winner, ours, margin, prevOurs, metPct }], legend: { won, lost, lostUnder50 } }` |
 | GET | `/v1/m/:mid/win-plan?party` | admin | `{ year, party, winnerVotes, rivalVotes, needed, oursFound, toGo, groups: { safe, swing, tough: { booths, count } }, uncoveredSwing }` (safe = won by ≥ 100, tough = lost by > 100) |
 | DELETE | `/v1/m/:mid/booths/:no/strength` | admin | Back to the worked-out strength (spec real-demo-data B3). `booth-table` and `map` rows carry `strength` + `strengthSource: admin\|auto`; trend years carry `estimated` (booths with estimated votes) |
@@ -247,3 +247,36 @@ also return `block`, `blockLocal`, `areaLocal`; `booth-table` rows return `block
 - `GET /v1/m/:mid/map`: booth `meetingsNext` (upcoming booth meetings) beside `meetingsDone`.
 - `GET /v1/m/:mid/issues` (+ PATCH / single): volunteers see only issues reported by volunteers (`created_role = 'volunteer'`) in their booths; admin issues → 404 for them.
 - `GET /v1/m/:mid/search` (`q=` and `name=`): ranked name starts with → word starts with → contains; with fewer than 5 hits for an English name, close spellings (pg_trgm `word_similarity` ≥ 0.5) follow with `close: true`. `q=` digits also match house numbers that start with them.
+
+## 2026-12-04: notifications (spec docs/specs/notifications.md)
+- Every `notify()` notice (requests, approved / not approved / removed, "Send alert" reminders, meeting reminders, team messages) is also stored per recipient in their language.
+- `GET /v1/notifications?before=<iso>&limit=1..50` (default 30) → `{ unread, items: [{ id, type, title, body, url, createdAt, read }] }`, newest first; only the caller's own.
+- `GET /v1/notifications/unread` → `{ unread }` (the bell).
+- `POST /v1/notifications/read { ids?: uuid[] }` → `{ marked }`; no ids = all of the caller's. Others' ids are ignored.
+- `POST /v1/m/:mid/team/message` (admin) `{ audience: { kind: 'all'|'zones'|'blocks'|'areas'|'booths'|'people', ids: string[] }, template?: 'meet_voters'|'team_meeting'|'send_work'|'thanks', text?: string (1–300), preview?: boolean }`
+  → `{ count, sent, left }`. Exactly one of template / text (422 `validation`). Approved, unpaused volunteers only; ids: zone ids, block / area names (English or regional), part numbers, membership ids.
+  0 people → 422 `no_recipients`; 11th send in an India day → 429 `message_limit`. `preview` only counts. Audited `team.message` (count, kind, template; not the text).
+
+## 2026-12-04: message-volunteers (spec docs/specs/message-volunteers.md)
+- `POST /v1/m/:mid/team/message`: templates add `booth_needs_you`, `days_left`, `call_me` (call_me adds the admin's name + mobile).
+  A volunteer gets at most one message (team message or alert) per 12 hours: those are skipped. Send → `{ count, sent, skipped: string[] (names), left }`;
+  preview → `{ count (who will get it), skipped (number), left }`; everyone ticked messaged in 12 h → 429 `remind_limit`. Sends are recorded in `reminders_sent`.
+- `POST /v1/m/:mid/remind` is kept for older app versions.
+
+## 2026-12-05: volunteer summary (spec docs/specs/volunteer-summary.md)
+- `GET /v1/m/:mid/team/:membershipId/summary?range=today|7d|30d|all` (admin of this team; default `7d`). 404 `not_found` when the membership is not an approved member of the caller's team; 403 for volunteers.
+  → `{ membershipId, name, mobile, role, booths: number[], paused, joinedAt, lastSyncAt, unsent, lastMessagedAt, range,`
+  `work: { voters, houses, our, target, opp, phones, moved, died, notFound, needsHelp, lastActiveAt },`
+  `daily: [{ day: 'YYYY-MM-DD', voters }] (last 14 IST days, oldest first), boothCoverage: [{ no, met, total }],`
+  `tasks: { on: boolean, items: [{ id, name, startsOn, endsOn, status: 'not_started'|'ongoing'|'completed', daysLeft, target, done, pct }], target, done, pct },`
+  `issues: { open, inProgress, resolved }, rank: { position, of } | null (admins), pollDay: { marked, left, stillAway, locationOff } | null }`.
+  Counts only: no voter names, EPIC or voter phone numbers. Dates are ISO strings; days are IST.
+
+## 2026-12-05: surnames by place (spec docs/specs/surnames-places.md)
+- `GET /v1/m/:mid/surnames?kind=zone|block|area|booth&keys=…&keys=…` (admin; no kind = whole assembly; old `zone=` / `booth=` still accepted; 422 for an unknown kind).
+  → `{ voters, surnames: [{ surname, total, met, our, target, opp }] (top 3,000), noSurname: { total, met, our, target, opp } | null, places: { zones, blocks, areas, booths: [{ key, name, local? }] } }`.
+  Surname rule: last real word (2+ characters, no digits / punctuation / symbols) when the name has 2+ real words, capital first letter; otherwise No surname.
+- `GET /v1/m/:mid/surnames/booths?surname=<s>|none=1&kind=…&keys=…` → `{ surname | null, total, booths: [{ no, name, total, met, our }] }` (most first). Counts only.
+
+## 2026-12-05: booth strength in booth-stats (spec docs/specs/dash-menu-text.md D2)
+- `GET /v1/m/:mid/booth-stats`: each booth gains `strength: 'S' | 'M' | 'W'` (the Map's value: admin setting, else worked out from past results).

@@ -2,6 +2,8 @@
 
 Last updated: 2026-11-23 (theelvote account session).
 
+> **Open bugs: see `docs/BUG.md`** (9 from the 2026-12-04 code review, 3 important; not fixed yet).
+
 ## Committed and deployed
 - Branch `feature/usability-r2` (commit `dde384c`, pushed to `platform`): usability round 2
   (spec `docs/specs/usability-r2.md`) — phone upload fix, one role per account, team bar + quiet sync,
@@ -242,3 +244,63 @@ tsc / eslint / jest / vitest → deploy demo → `eas update` + new APK only if 
 
 ## 2026-12-04 10:40 UTC: committed and pushed
 - All work above ("NOT committed" entries from 2026-11-27 on) is in commit a29a84c on branch `feature/dec-releases`, pushed to `platform` (Dinesh168/elvote-platform). No PR opened; `main` not changed.
+
+## 2026-12-04: red Delete button (D1), schedule calendar + reminder (S1/S2), notifications (N1–N3) (RELEASED 11:09–11:15 UTC, NOT committed)
+- Owner: "yes" (D1, released earlier as OTA dd58edc4); "done- once deploy then tell me" (S1/S2 + notifications, all defaults).
+- Specs docs/specs/{delete-button,schedule-date-remind,notifications}.md; TCs in docs/test-cases/ (same names).
+- Server: core/016 (notifications, team_messages; additive); lib/notify.ts stores every notice per recipient + team_message type + 90-day purge
+  (hourly in main.ts); routes/notifications.ts (list / unread / read, POST /v1/m/:mid/team/message); account erase deletes notices.
+  Test backend-v2/test/99zzzzzzzzzzzz-notifications.test.ts (14). Server 360/360.
+- App: features/events/DateField.tsx (calendar), reminder Select + line in CalendarView; features/notifications (Bell in TeamBar, logic + test);
+  app/notifications.tsx; app/admin/(more)/message.tsx; Team "Send message" button; i18n notif.* / tmsg.*. App 255/255, tsc + eslint clean.
+- Deploy: backups /root/backups/demo_elvote_core-20261204-1109.dump + elvote-v2-demo-api-20261204-1109.tgz; 016 rehearsed on a copy (dropped);
+  9 files md5-checked; db:migrate (core 016); pm2 restarted, /health 200. OTA 22dcb521-b8a5-4a3c-bcfb-8403fd0ebd23.
+  Website swapped (backup web-elvote-v2-prod-20261204-1114.tgz, previous at .prev).
+- Not stored: polling-day presence alerts. Not done: screen check on a device (owner to test on iOS).
+
+## 2026-12-04 11:30 UTC: PB AC 50 booth areas updated from owner's sheet (production data change, owner "confirm")
+- Source: owner's "50_data (1) (1).xlsx" (columns area = Punjabi, area_en = English), matched on part number. Only `booths.area`, `area_local`
+  (+ `updated_at`) of AC 50 in demo_elvote_pb. 124 of 236 booths changed (112 already matched); 7 entries tidied (spaces / trailing comma). AC 50 now has 201 areas.
+- Safety: backup /root/backups/demo_elvote_pb-20261204-1128.dump + old values ac50-areas-before-20261204-1128.csv; rehearsed on a copy (dropped);
+  one transaction with count checks (aborts unless exactly 124); other ACs' booth rows hash-identical before/after; re-check 236/236 match the sheet. No restart.
+- Undo: load ac50-areas-before-20261204-1128.csv into a temp table and set area / area_local back by part_no for ac_no = 50.
+
+## 2026-12-04: one "Message volunteers" page (M1–M6) (RELEASED 11:45–11:48 UTC, NOT committed)
+- Owner "confirm" (defaults: both limits kept, Team tab = whole team ticked, replaces U1–U5). Spec docs/specs/message-volunteers.md, TCs docs/test-cases/message-volunteers.md.
+- Server: lib/notify.ts (templates booth_needs_you / days_left / call_me), routes/notifications.ts (12-hour rule via reminders_sent, skipped names). No DB change.
+  Test backend-v2/test/99zzzzzzzzzzzzz-message-volunteers.test.ts; notifications test resets reminders_sent per send. Server 363/363.
+- App: src/features/messages/{MessageVolunteers.tsx, logic.ts (+test), params.ts}; routes admin/(more)/message.tsx (from=team) and admin/(dashboard)/remind.tsx (from=quiet)
+  both render it; PlaceView adds "Message volunteers" on place pages (from=place). App 263/263, tsc + eslint clean.
+- Deploy: backup /root/backups/elvote-v2-demo-api-20261204-1145.tgz; 2 files md5-checked; pm2 restarted, /health 200. OTA e4f0d03f-3f70-4435-800e-dc84676ef76a.
+  Website swapped (backup web-elvote-v2-prod-20261204-1147.tgz). APK build 7d271779-58c0-4fe9-b019-208f893ff936 (release profile, versionCode 8) started.
+
+## 2026-12-04 ~12:10 UTC: Message volunteers revision W1–W5 (RELEASED, NOT committed)
+- "Send to" drop-down + MultiSelect checkboxes (blocks / zones / booths / volunteers) + "Only quiet volunteers". New src/design/components/MultiSelect.tsx;
+  logic recipients() / initialChoice(). App only. App 264/264. OTA 96647543-f644-4058-bf58-795f2e094ef7 (first try failed: Expo GraphQL error, retried);
+  website swapped (backup web-elvote-v2-prod-20261204-1200.tgz).
+- APK 7d271779 (versionCode 8, release profile) FINISHED: https://expo.dev/artifacts/eas/uAKjgpY6o8Lg8t2_nPP1hHfe57r7OmPx1ZOFuD_GXjw.apk
+- Waiting for owner: Trend multi-select (T1–T3) plan "confirm".
+
+## 2026-12-05: volunteer summary (A1–A5, B1) + surnames by place (O1, A1–A3, B1) (DEPLOYED 08:47–08:55 UTC, NOT committed)
+- Owner "confirm" on both intakes (all defaults); "once test cases passed - deploy it".
+- Specs docs/specs/{volunteer-summary,surnames-places}.md; TCs docs/test-cases/ (same names). Server 388/388, app 276/276, tsc + eslint clean.
+- Server: lib/volunteerSummary.ts + GET /v1/m/:mid/team/:membershipId/summary; lib/surnames.ts (O1 rule in SQL, multi-place filter, places list)
+  + GET /surnames (kind/keys, noSurname, places) + GET /surnames/booths; state migration 021 (index contact_events_user).
+- App: features/team/VolunteerSummary.tsx (+ summaryLogic); Team rows open the summary, one-tap Call kept; booth page + Reports → Volunteer work open it;
+  admin Surnames: Show + MultiSelect, tappable rows → per-booth sheet, No surname last; features/voters/surnames.ts surnameOf (same rule) for volunteers.
+  Tests TC-V4-3 / TC-VSE-1 updated to the new one-word rule. i18n vsum.*, asur.* (en/hi/pa).
+- Deploy: backups /root/backups/demo_elvote_{pb,up}-20261205-0847.dump + elvote-v2-demo-api-20261205-0847.tgz; 021 rehearsed on a restored pb copy
+  (128 ms, dropped); 4 files md5-checked; db:migrate (pb, up 021); pm2 elvote-v2-demo restarted, /health 200, new routes 401 unauthenticated.
+  OTA 392deb64-002e-48ae-99d9-0fb1bb5747d3. Website swapped (backup web-elvote-v2-prod-20261205-0854.tgz, previous at .prev).
+- Not done: screen checks on web / Android (TC-VS-16..19, TC-SP-9..10) — Chrome extension not connected.
+- Queued owner requests (need intake + confirm): dashboard group donut overlap; schedule meeting Where = Area / Booth only; dashboard booth tiles
+  (with / without volunteer, Strong / Moderate / Weak, tappable); "Swing" → "Target" text; remove "Not living here" from dashboard; Settings vs side menu duplicates.
+
+## 2026-12-05: dashboard bar + Booths tiles, meetings Area/Booth, Target wording, Not living removed, menus (DEPLOYED 09:12–09:17 UTC, NOT committed)
+- Owner "confirm" on the combined proposal (D1–D3, M1, T1, S1, all defaults). Spec docs/specs/dash-menu-text.md, TCs docs/test-cases/dash-menu-text.md.
+- Server: booth-stats rows gain `strength` (routes/admin.ts). App: GroupBar (kit), Booths tiles + booth-list filters vol/str, meetingLevels (Area/Booth),
+  DASH_GROUPS without living, Settings/side menu de-duplicated, i18n Swing → Target (en/hi/pa; election "swing booths" kept), easy.bt/cat/g.booths.
+  Tests updated as decided: TC-AF-U4, TC-ER-UI2. Server 389/389, app 283/283.
+- Deploy: backup /root/backups/elvote-v2-demo-api-20261205-0912.tgz; admin.ts md5-checked; pm2 restarted, /health 200. OTA 24e573d4-3073-4744-996b-dd09d1e790ac.
+  Website swapped (backup web-elvote-v2-prod-20261205-0917.tgz, previous at .prev). No DB change.
+- Not done: screen checks (TC-DM-10, and earlier TC-VS-16..19, TC-SP-9..10).

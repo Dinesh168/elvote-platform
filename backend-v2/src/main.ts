@@ -2,7 +2,7 @@ import { buildApp } from './app.js';
 import { env } from './config.js';
 import { closeAll } from './db/pools.js';
 import { eraseDueAccounts } from './lib/account.js';
-import { setNotifyLog } from './lib/notify.js';
+import { purgeOldNotifications, setNotifyLog } from './lib/notify.js';
 import { runPresenceJobs } from './lib/presence.js';
 import { sweepEventReminders } from './lib/teamEvents.js';
 import { processDirty } from './lib/stats.js';
@@ -54,7 +54,15 @@ const reminders = setInterval(() => {
     .finally(() => { remindBusy = false; });
 }, 60_000);
 
+// Stored notifications (spec notifications N1): delete after 90 days, every hour.
+const purge = setInterval(() => {
+  purgeOldNotifications()
+    .then((n) => n && app.log.info({ n }, 'old notifications deleted'))
+    .catch((e) => app.log.error({ err: (e as Error).message }, 'notification purge failed'));
+}, 3600_000);
+
 const stop = async () => {
+  clearInterval(purge);
   clearInterval(reminders);
   clearInterval(timer);
   clearInterval(presence);

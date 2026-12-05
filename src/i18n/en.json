@@ -78,7 +78,7 @@
   },
   "groups": {
     "our": "Our",
-    "target": "Swing",
+    "target": "Target",
     "opp": "Opposition",
     "none": "Not met"
   },
@@ -116,14 +116,14 @@
     "withMobile": "Voters with mobile",
     "withoutMobile": "Without mobile",
     "ourMobile": "Our, with mobile",
-    "targetMobile": "Swing, with mobile",
+    "targetMobile": "Target, with mobile",
     "oppMobile": "Opposition, with mobile",
     "totalHouses": "Total houses",
     "ourHouses": "Our houses",
-    "targetHouses": "Swing houses",
+    "targetHouses": "Target houses",
     "oppHouses": "Opposition houses",
     "ourHousesMobile": "Our houses with mobile",
-    "targetHousesMobile": "Swing houses with mobile",
+    "targetHousesMobile": "Target houses with mobile",
     "oppHousesMobile": "Opposition houses with mobile",
     "ageFirst": "First time voters (18–22)",
     "ageYoung": "Young (21–35)",
@@ -407,7 +407,7 @@
       "women": "Women outreach",
       "first_time": "First time voters",
       "young": "Young voters",
-      "target": "Swing voters",
+      "target": "Target voters",
       "our": "Our voters",
       "senior": "Senior citizens",
       "migrated": "Migrated voters",
@@ -1282,7 +1282,14 @@
     "most": "Most voters",
     "az": "A–Z",
     "a11y": "{{name}}: {{n}} voters, {{met}}% met, {{our}}% our",
-    "line": "{{met}}% met · {{our}}% our · {{target}} swing · {{opp}} opp."
+    "line": "{{met}}% met · {{our}}% our · {{target}} target · {{opp}} opp.",
+    "noSurname": "No surname",
+    "pick": "Pick places",
+    "allPlaces": "Whole assembly",
+    "inBooths": "In each booth",
+    "totalN": "Total {{n}}",
+    "boothRow": "{{n}} voters · {{met}}% met · {{our}}% Ours",
+    "tapHint": "Tap a surname to see it booth by booth"
   },
   "asAdmin": {
     "strip": "Super-admin · {{team}}",
@@ -1336,7 +1343,13 @@
       "block": "Pick a block",
       "area": "Pick an area",
       "booth": "Pick a booth"
-    }
+    },
+    "noZone": "No zone",
+    "combined": "{{count}} places: {{names}}",
+    "all": "All",
+    "strengthPick": "Pick all {{label}} booths, {{count}}",
+    "strengthTitle": "{{label}} booths ({{count}})",
+    "strengthFor": "{{label}} for {{party}}"
   },
   "results": {
     "title": "Past results",
@@ -1370,7 +1383,7 @@
     "tough": "Tough",
     "safeDo": "Won by 100+ · keep ours voting.",
     "swingDo": "Within 100 votes · win these first.",
-    "toughDo": "Lost by 100+ · find swing voters.",
+    "toughDo": "Lost by 100+ · find target voters.",
     "booth": "Booth {{no}}",
     "noVolunteer": "No volunteer",
     "empty": "None"
@@ -1593,12 +1606,12 @@
     "noVillage": "No village",
     "overall": "Whole assembly",
     "groups": "By {{what}}",
-    "foot": "Bar: Our · Swing · Opp · Not met.",
+    "foot": "Bar: Our · Target · Opp · Not met.",
     "booths": "booths",
     "met": "met",
     "focus": {
       "our": "Our",
-      "target": "Swing",
+      "target": "Target",
       "opp": "Opposition",
       "notMet": "Not met"
     }
@@ -1689,7 +1702,7 @@
     "notVisited": "Not visited",
     "houses": {
       "our": "Our houses",
-      "target": "Swing houses",
+      "target": "Target houses",
       "opp": "Opposition houses"
     },
     "f": {
@@ -1727,11 +1740,13 @@
       "houseColour": "House colour",
       "lead": "Who leads",
       "met": "Voters met",
-      "team": "Team"
+      "team": "Team",
+      "vol": "Volunteers",
+      "str": "Strength"
     },
     "say": {
       "home": "This is your booth. Press the big blue button to go to a house. The coloured boxes show your numbers. Press a box to see those voters.",
-      "list": "These are voters. Green is ours, yellow is swing, red is opposition, white is not met. Press a voter to mark. Press Filter to choose who to see.",
+      "list": "These are voters. Green is ours, yellow is target, red is opposition, white is not met. Press a voter to mark. Press Filter to choose who to see.",
       "dash": "This is your dashboard. Pick a zone, an area or a booth at the top. Press any box or bar to see that list.",
       "reports": "These are reports. Press a report to open it. Every bar and number can be pressed.",
       "poll": "This is polling day. The numbers show who has voted. Press a box to see who has not voted yet."
@@ -1761,7 +1776,7 @@
     "goToHouse": "Go to a house",
     "lastHouse": "Open last house: {{no}}",
     "oursVoters": "Our voters",
-    "swingVoters": "Swing voters",
+    "swingVoters": "Target voters",
     "phones": "Phone numbers",
     "ourWithPhone": "Ours with phone",
     "notLiving": "Not living here",
@@ -1807,7 +1822,8 @@
       "last": "Last election",
       "age": "Age wise",
       "gender": "Gender wise",
-      "houseSize": "Houses by size"
+      "houseSize": "Houses by size",
+      "booths": "Booths"
     },
     "age": "Age",
     "boothsHere": "Booths here · {{n}}",
@@ -1932,7 +1948,7 @@
         "poll": "Polling day marks"
       },
       "abSub": {
-        "mark": "Ours / Swing / Opposition, needs help, living",
+        "mark": "Ours / Target / Opposition, needs help, living",
         "phones": "Off: numbers show as 98xxxxx210",
         "addPhone": "Save a voter’s phone",
         "poll": "Mark voted on polling day"
@@ -1945,25 +1961,32 @@
     "blockName": "Block: {{name}}",
     "bandVoters_one": "1 voter",
     "bandVoters_other": "{{n}} voters",
-    "targetWithPhone": "Swing with phone",
-    "oppWithPhone": "Opposition with phone"
+    "targetWithPhone": "Target with phone",
+    "oppWithPhone": "Opposition with phone",
+    "bt": {
+      "withVol": "With volunteer",
+      "noVol": "No volunteer",
+      "S": "Strong",
+      "M": "Moderate",
+      "W": "Weak"
+    }
   },
   "em": {
     "m": {
       "voted": "Voted",
       "ourNotVoted": "Ours not voted",
-      "targetNotVoted": "Swing not voted",
+      "targetNotVoted": "Target not voted",
       "oppNotVoted": "Opposition not voted",
       "helpNotVoted": "Needs help, not voted",
       "total": "All voters",
       "our": "Ours",
-      "target": "Swing",
+      "target": "Target",
       "opp": "Opposition",
       "notMet": "Not met",
       "metPct": "Met %",
       "houses": "All houses",
       "ourHouses": "Our houses",
-      "targetHouses": "Swing houses",
+      "targetHouses": "Target houses",
       "oppHouses": "Opposition houses",
       "leftHouses": "Not visited",
       "withMobile": "With phone",
@@ -1987,7 +2010,7 @@
       "housesL": "5–9 voters",
       "housesM": "3–4 voters",
       "housesS": "1–2 voters",
-      "targetMobile": "Swing with phone",
+      "targetMobile": "Target with phone",
       "oppMobile": "Opposition with phone"
     }
   },
@@ -2191,7 +2214,9 @@
     "atArea": "Area {{v}}",
     "delete": "Delete",
     "deleteTitle": "Delete this meeting?",
-    "deleteText": "It will be removed from the calendar, the lists and the counts."
+    "deleteText": "It will be removed from the calendar, the lists and the counts.",
+    "remindAt": "Reminder at {{time}}, {{day}}",
+    "remindGone": "That reminder time has already passed, so no reminder will be sent. Pick a shorter one."
   },
   "hsize": {
     "cat": "House size",
@@ -2211,5 +2236,182 @@
     "empty": "No meetings here.",
     "max": "Showing the latest 200.",
     "actText": "Cancel keeps it in the count under Cancelled. Delete removes it from every list and count."
+  },
+  "notif": {
+    "title": "Notifications",
+    "open": "Notifications",
+    "unread_one": "Notifications, {{count}} unread",
+    "unread_other": "Notifications, {{count}} unread",
+    "empty": "No notifications yet",
+    "more": "Show older",
+    "now": "now",
+    "min": "{{n}} min ago",
+    "h": "{{n}} h ago",
+    "d": "{{n}} d ago"
+  },
+  "tmsg": {
+    "button": "Send message",
+    "title": "Message to team",
+    "to": "Send to",
+    "kind": {
+      "all": "Whole team",
+      "zones": "Zones",
+      "blocks": "Blocks",
+      "areas": "Areas",
+      "booths": "Booths",
+      "people": "Volunteers"
+    },
+    "pick": "Choose",
+    "picked": "{{n}} chosen",
+    "goes_one": "Goes to {{count}} volunteer",
+    "goes_other": "Goes to {{count}} volunteers",
+    "message": "Message",
+    "own": "Write my own",
+    "ownLabel": "Your message",
+    "chars": "{{n}} / 300",
+    "send": "Send",
+    "confirm_one": "Send to {{count}} volunteer?",
+    "confirm_other": "Send to {{count}} volunteers?",
+    "confirmText": "They get it on their phone and in Notifications. This cannot be taken back.",
+    "sent_one": "Sent to {{count}} volunteer",
+    "sent_other": "Sent to {{count}} volunteers",
+    "left": "{{n}} messages left today",
+    "none": "No volunteers here",
+    "search": "Search",
+    "paused": "Paused volunteers are left out.",
+    "tpl": {
+      "meet_voters": "Please meet the voters in your booth today 🙏",
+      "team_meeting": "Team meeting today. Please come on time.",
+      "send_work": "Please open the app with internet on, so your saved work is sent.",
+      "thanks": "Thank you for your hard work! 💪"
+    }
+  },
+  "mv": {
+    "title": "Message volunteers",
+    "open": "Message volunteers",
+    "who": "Who gets it",
+    "what": "What to say",
+    "preview": "What they will see",
+    "previewTitle": "📣 Message from your team",
+    "selectAll": "Select all",
+    "clear": "Clear",
+    "chip": {
+      "all": "All",
+      "quiet": "Quiet only",
+      "zone": "Zone",
+      "block": "Block",
+      "area": "Area"
+    },
+    "quietDays_one": "Quiet {{count}} day",
+    "quietDays_other": "Quiet {{count}} days",
+    "never": "Never worked",
+    "noBooth": "No booth",
+    "ticked": "{{n}} of {{total}} ticked",
+    "send_one": "Send to {{count}} volunteer",
+    "send_other": "Send to {{count}} volunteers",
+    "why": {
+      "pick": "Choose who gets it",
+      "write": "Write your message",
+      "long": "Message is longer than 300 letters",
+      "limit": "Today's 10 messages are used. Try tomorrow.",
+      "recent": "Everyone ticked got a message in the last 12 hours"
+    },
+    "recent_one": "{{count}} got a message in the last 12 hours and will be skipped",
+    "recent_other": "{{count}} got a message in the last 12 hours and will be skipped",
+    "done": "Done",
+    "again": "Send another",
+    "skipped": "Skipped (got a message in the last 12 hours): {{names}}",
+    "noneShown": "No volunteers here",
+    "empty": "No volunteers in this team yet",
+    "tpl": {
+      "booth_needs_you": "Booth needs you today",
+      "days_left": "Few days left",
+      "call_me": "Call me if you need help",
+      "team_meeting": "Team meeting today",
+      "send_work": "Send your saved work",
+      "thanks": "Thank you"
+    },
+    "full": {
+      "booth_needs_you": "Your booth needs you today 🙏 Please start meeting voters.",
+      "days_left": "Few days left. Let us meet everyone, every vote counts.",
+      "call_me": "Call me if you need help: {{who}}"
+    },
+    "sendTo": "Send to",
+    "kind": {
+      "all": "Whole assembly",
+      "blocks": "Blocks",
+      "zones": "Zones",
+      "booths": "Booths",
+      "people": "Volunteers"
+    },
+    "which": {
+      "blocks": "Which blocks",
+      "zones": "Which zones",
+      "booths": "Which booths",
+      "people": "Which volunteers"
+    },
+    "tapToChoose": "Tap to choose",
+    "quietOnly": "Only quiet volunteers (no work for 3+ days)",
+    "goes_one": "Goes to {{count}} volunteer",
+    "goes_other": "Goes to {{count}} volunteers",
+    "doneN": "Done · {{n}} chosen",
+    "more": "+{{n}} more",
+    "optSub": "{{booths}} booths · {{vols}} volunteers",
+    "everyone": "Everyone in the assembly"
+  },
+  "vsum": {
+    "call": "Call",
+    "callName": "Call {{name}}",
+    "disabled": "Disabled in this team",
+    "range": "Period",
+    "today": "Today",
+    "d7": "7 days",
+    "d30": "30 days",
+    "all": "All",
+    "rank": "Rank {{position}} of {{of}} in the team",
+    "lastActive": "Last saved a change: {{time}}",
+    "lastActiveNever": "No changes saved yet",
+    "now": "just now",
+    "agoMin": "{{n}} min ago",
+    "agoH": "{{n}} h ago",
+    "agoD": "{{n}} days ago",
+    "work": "Field work",
+    "voters": "Voters met",
+    "houses": "Houses covered",
+    "our": "Marked Our",
+    "target": "Marked Target",
+    "opp": "Marked Opposition",
+    "phones": "Phone numbers added",
+    "moved": "Moved",
+    "died": "Died",
+    "notFound": "Not found",
+    "needsHelp": "Needs help",
+    "noWork": "No work yet in this period",
+    "chart": "Last 14 days",
+    "chartA11y": "Voters met per day, last 14 days",
+    "booths": "Booth coverage",
+    "boothLine": "Booth {{no}}",
+    "metOf": "{{met}} of {{total}}",
+    "tasks": "Tasks",
+    "tasksDone": "Tasks: {{pct}}% done",
+    "noTasks": "No tasks for this volunteer",
+    "ended": "Ended",
+    "starts": "Starts {{date}}",
+    "daysLeft_one": "{{count}} day left",
+    "daysLeft_other": "{{count}} days left",
+    "lastDay": "Last day",
+    "issues": "Issues reported",
+    "issueLine": "{{open}} open · {{inProgress}} in progress · {{resolved}} fixed",
+    "pollDay": "Polling day",
+    "marked": "Votes marked",
+    "left": "Left the booth",
+    "stillAway": "Still away alerts",
+    "locationOff": "Location turned off",
+    "reliability": "Sync and contact",
+    "lastSync": "Last sync",
+    "never": "Never",
+    "unsent": "Changes not sent yet",
+    "lastMessaged": "Last message from the team",
+    "joined": "Joined the team"
   }
 }

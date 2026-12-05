@@ -42,9 +42,9 @@ export async function partsOfPlace(c: pg.PoolClient | pg.Pool, partyId: string, 
 /** spec phones-meetings-search A5: meeting reminders go to the team's admins only (volunteers see no meetings). */
 export const eventRecipients = (partyAcId: string): Promise<string[]> => adminsOf(partyAcId);
 
-export type ReminderCtx = { eventId: string; params: Record<string, string> };
+export type ReminderCtx = { eventId: string; partyAcId?: string; params: Record<string, string> };
 type Send = (userIds: string[], ctx: ReminderCtx) => Promise<void>;
-const defaultSend: Send = (ids, ctx) => notify(ids, 'event_reminder', ctx.params);
+const defaultSend: Send = (ids, ctx) => notify(ids, 'event_reminder', ctx.params, ctx.partyAcId);
 
 type Due = {
   id: string; party_id: string; party_ac_id: string; ac_no: number; kind: string; title: string; starts_at: Date; remind_min: number;
@@ -62,7 +62,7 @@ export async function sweepEventReminders(send: Send = defaultSend): Promise<num
     for (const e of due) {
       const ids = await eventRecipients(e.party_ac_id);
       const time = e.starts_at.toLocaleTimeString('en-IN', { timeZone: TZ, hour: 'numeric', minute: '2-digit', hour12: true });
-      await send(ids, { eventId: e.id, params: { title: e.title, kind: e.kind, time, remind: String(e.remind_min), contact: e.contact_name } });
+      await send(ids, { eventId: e.id, partyAcId: e.party_ac_id, params: { title: e.title, kind: e.kind, time, remind: String(e.remind_min), contact: e.contact_name } });
       n += 1;
     }
   }

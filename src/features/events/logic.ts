@@ -1,5 +1,5 @@
 /** Pure helpers for the team calendar (spec booth-issues-events-colours A5/A6/V3). Days are India days (IST, +05:30). */
-import type { EventKind, TeamEvent } from '@/api/eventsApi';
+import type { EventKind, PlaceLevel, TeamEvent } from '@/api/eventsApi';
 import { eventKindColour } from '@/design/tokens';
 
 const IST_MS = 330 * 60_000;
@@ -87,3 +87,28 @@ export function meetingTone(n: number, top: number): MeetingTone {
   const r = n / top;
   return r >= 0.7 ? 'good' : r >= 0.5 ? 'mid' : 'low';
 }
+
+// ---------- spec schedule-date-remind ----------
+/** S1: a day can be picked when it is between min and max (both "YYYY-MM-DD", inclusive). */
+/**
+ * spec dash-menu-text M1: "Where" for a meeting = Area (when the assembly has 2+ areas) or Booth. Editing an older meeting
+ * set for the whole assembly, a zone, a block or a village keeps that place as the first option.
+ */
+export function meetingLevels({ areas, editLevel }: { areas: number; editLevel?: PlaceLevel }): PlaceLevel[] {
+  const base: PlaceLevel[] = [...(areas >= 2 ? ['area' as const] : []), 'booth'];
+  return editLevel && !base.includes(editLevel) ? [editLevel, ...base] : base;
+}
+
+export const canPick = (day: string, min: string, max: string) => day >= min && day <= max;
+/** S1: meetings can be scheduled at most this many days ahead (server allows a 62-day calendar window). */
+export const MAX_AHEAD_DAYS = 62;
+/** S2: when the reminder goes off (ISO), or null for "no reminder". */
+export function reminderAt(day: string, start: string, remindMin: number): string | null {
+  if (!remindMin) return null;
+  return new Date(Date.parse(istDateTime(day, start)) - remindMin * 60_000).toISOString();
+}
+/** S2: the reminder time has already passed (it would never be sent). */
+export const reminderPast = (day: string, start: string, remindMin: number, now = Date.now()) => {
+  const at = reminderAt(day, start, remindMin);
+  return at !== null && Date.parse(at) < now;
+};

@@ -3,8 +3,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { adminApi, type BoothGroup, type Trend, type TrendChild, type TrendLevel, type TrendYear } from '@/api/adminApi';
+import { adminApi, type BoothGroup, type Strength, type Trend, type TrendChild, type TrendLevel, type TrendYear } from '@/api/adminApi';
 import { AppText, Button, Group, IconSquare, LargeTitle, PartyShare, ProgressBar, Row, Screen, Select, ShareTrend } from '@/design/components';
+import { MultiSelect } from '@/design/components/MultiSelect';
 import { themed } from '@/design/theme';
 import { chart, colors, radius, spacing } from '@/design/tokens';
 import { QueryState } from '@/features/common/QueryState';
@@ -16,6 +17,10 @@ import { useActiveMembership } from '@/stores/session';
 const fmt = (n: number) => n.toLocaleString('en-IN');
 const groupColor = (g: BoothGroup | null | undefined) => (g === 'safe' ? colors.success : g === 'tough' ? colors.danger : colors.warning);
 const LEVELS: TrendLevel[] = ['assembly', 'zone', 'block', 'area', 'booth', 'village'];
+/** spec trend-multi S3: the Map's Strong / Moderate / Weak names and colours. */
+const STRENGTHS: Strength[] = ['S', 'M', 'W'];
+const SNAME: Record<Strength, string> = { S: 'strong', M: 'moderate', W: 'weak' };
+const SCOLOR: Record<Strength, string> = { S: chart.our, M: chart.target, W: chart.opp };
 
 /**
  * Admin → Trend (spec map-trend T3/T5; spec trend-meetings-places A5/A6): past results of the admin's own assembly.
@@ -30,33 +35,56 @@ export default function TrendScreen() {
   const regional = useRegionalData();
   const root = !p.level || !LEVELS.includes(p.level); // the Trend tab itself: drop-downs; a pushed page: one fixed place
   const [kind, setKind] = useState<PlaceKind>('assembly');
-  const [pick, setPick] = useState<string | null>(null);
+  const [picks, setPicks] = useState<string[]>([]);
+  const [grp, setGrp] = useState<Strength | null>(null); // spec trend-multi S1: picked by a Strong / Moderate / Weak chip
+  const [only, setOnly] = useState<Strength | 'all'>('all'); // S2: filter of the booth list
   const [party, setParty] = useState<string | undefined>(p.party);
-  const chosen = root && kind !== 'assembly' && !!pick;
+  // spec trend-multi T1/T2: tick one or more places of the chosen kind; the page shows them combined.
+  const chosen = root && kind !== 'assembly' && picks.length > 0;
   const level: TrendLevel = root ? (chosen ? kind : 'assembly') : p.level!;
-  const key = root ? (chosen ? pick! : undefined) : p.key;
+  const key = root ? (chosen && picks.length === 1 ? picks[0] : undefined) : p.key;
+  const keys = root && chosen && picks.length > 1 ? [...picks].sort() : undefined;
   // The whole-assembly answer carries the drop-down lists; it stays loaded while a place is shown.
-  const baseQ = useQuery({ queryKey: ['trend', mid, 'assembly', '', party ?? ''], queryFn: () => adminApi.trend(mid, { level: 'assembly', party }), enabled: !!mid && root });
-  const placeQ = useQuery({ queryKey: ['trend', mid, level, key ?? '', party ?? ''], queryFn: () => adminApi.trend(mid, { level, key, party }), enabled: !!mid && (!root || chosen) });
+  const baseQ = useQuery({ queryKey: ['trend', mid, 'assembly', '', party ?? ''], queryFn: () => adminApi.trend(mid, { level: 'assembly', party }), enabled: !!mid });
+  const placeQ = useQuery({ queryKey: ['trend', mid, level, key ?? '', keys?.join('|') ?? '', party ?? ''], queryFn: () => adminApi.trend(mid, { level, key, keys, party }), enabled: !!mid && (!root || chosen) });
   const q = root && !chosen ? baseQ : placeQ;
   const d = q.data;
   const places = baseQ.data?.places;
   const kinds = placeKinds(places);
+  const byStrength = (g: Strength) => (places?.booths ?? []).filter((b) => b.strength === g).map((b) => b.key);
   const open = (c: TrendChild) => router.push({ pathname: '/admin/trend', params: { level: nextLevel(level, c.key), key: c.key, party: d?.party ?? '', back: d?.name ?? '' } });
   const top = level === 'assembly';
-  const waiting = root && kind !== 'assembly' && !pick;
+  const waiting = root && kind !== 'assembly' && !picks.length;
+  const options = placeOptions(places, kind, regional).map((o) => ({ ...o, label: o.value === 'none' ? t('trend.noZone') : o.label }));
 
   return (
     <Screen back={p.back || t('admin.tabs.more')}>
       <LargeTitle title={root ? t('trend.title') : d?.name ?? ''} subtitle={m ? t('admin.acTitle', { no: m.acNo, name: m.acName }) : undefined} />
       {root && kinds.length > 1 ? (
         <View style={[s.pad, s.picks]}>
-          <Select<PlaceKind> label={t('trend.show')} value={kind} onChange={(v) => { setKind(v); setPick(null); }}
+          <Select<PlaceKind> label={t('trend.show')} value={kind} onChange={(v) => { setKind(v); setPicks([]); setGrp(null); }}
             options={kinds.map((k) => ({ value: k, label: t(`trend.kind.${k}`) }))} />
           {kind !== 'assembly' ? (
-            <Select<string> label={t(`trend.pick.${kind}`)} placeholder={t(`trend.pick.${kind}`)} searchable value={pick} onChange={setPick} options={placeOptions(places, kind, regional)} />
+            <MultiSelect label={t(`trend.pick.${kind}`)} placeholder={t(`trend.pick.${kind}`)} options={options} values={picks} onChange={(v) => { setPicks(v); setGrp(null); }}
+              doneLabel={(n) => t('mv.doneN', { n })} allLabel={t('mv.selectAll')} moreLabel={(n) => t('mv.more', { n })} />
           ) : null}
-          {chosen && d ? <AppText variant="headline">{d.name}</AppText> : null}
+          {kind === 'booth' ? (
+            <View style={s.chipRow}>
+              {STRENGTHS.map((g) => {
+                const n = byStrength(g).length;
+                const on = grp === g;
+                return (
+                  <Pressable key={g} accessibilityRole="button" accessibilityState={{ selected: on, disabled: !n }} disabled={!n}
+                    accessibilityLabel={t('trend.strengthPick', { label: t(`bmap.${SNAME[g]}`), count: n })}
+                    onPress={() => { setPicks(byStrength(g)); setGrp(g); }} style={[s.chip, s.chipRow, on && s.chipOn, !n && s.off]}>
+                    <View style={[s.dot, { backgroundColor: SCOLOR[g] }]} />
+                    <AppText variant="callout" weight="semibold" color={on ? colors.textOnAccent : colors.text}>{`${t(`bmap.${SNAME[g]}`)} ${n}`}</AppText>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
+          {chosen && d ? <AppText variant="headline">{grp ? t('trend.strengthTitle', { label: t(`bmap.${SNAME[grp]}`), count: picks.length }) : picks.length > 1 ? t('trend.combined', { count: picks.length, names: d.name }) : d.name}</AppText> : null}
         </View>
       ) : null}
       {waiting ? null : !d ? (
@@ -104,17 +132,41 @@ export default function TrendScreen() {
               {level === 'assembly' ? <Row title={t('win.title')} subtitle={t('win.rowSub')} leading={<IconSquare name="trophy" bg={colors.success} />} chevron onPress={() => router.push({ pathname: '/admin/win-plan', params: { party: d.party ?? '' } })} last /> : null}
             </Group>
           ) : null}
-          {d.children.length ? (
+          {d.children.length ? (() => {
+            // spec trend-multi S2: booth rows can be filtered by Strong / Moderate / Weak (same as the Map).
+            // spec trend-multi P2: every row (booth, zone, block, area) carries its strength for the selected party.
+            const booths = d.children.some((c) => c.strength);
+            const rows = booths && only !== 'all' ? d.children.filter((c) => c.strength === only) : d.children;
+            return (
+            <>
+            {booths && d.children.length > 1 ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
+                {(['all', ...STRENGTHS] as const).map((g) => {
+                  const on = only === g;
+                  const n = g === 'all' ? d.children.length : d.children.filter((c) => c.strength === g).length;
+                  return (
+                    <Pressable key={g} accessibilityRole="radio" accessibilityState={{ selected: on, checked: on }} onPress={() => setOnly(g)} style={[s.chip, s.chipRow, on && s.chipOn]}>
+                      {g === 'all' ? null : <View style={[s.dot, { backgroundColor: SCOLOR[g] }]} />}
+                      <AppText variant="callout" weight="semibold" color={on ? colors.textOnAccent : colors.text}>{`${g === 'all' ? t('trend.all') : t(`bmap.${SNAME[g]}`)} ${n}`}</AppText>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            ) : null}
+            {rows.length ? (
             <Group header={t(top && d.children.some((c) => !/^\d+$/.test(c.key)) ? 'trend.children.assembly' : 'trend.children.booths')}>
-              {d.children.map((c, i) => (
-                <Row key={c.key} title={c.name} chevron onPress={() => open(c)} last={i === d.children.length - 1}
-                  subtitle={c.margin === null ? undefined : `${t(`win.${c.group ?? 'swing'}`)} · ${t(c.margin > 0 ? 'trend.wonBy' : 'trend.lostBy', { n: fmt(Math.abs(c.margin)) })}`}
-                  leading={<View style={[s.dot, { backgroundColor: groupColor(c.group) }]} />}
+              {rows.map((c, i) => (
+                <Row key={c.key} title={c.name} chevron onPress={() => open(c)} last={i === rows.length - 1}
+                  subtitle={c.margin === null ? undefined : `${c.strength ? t(`bmap.${SNAME[c.strength]}`) : t(`win.${c.group ?? 'swing'}`)} · ${t(c.margin > 0 ? 'trend.wonBy' : 'trend.lostBy', { n: fmt(Math.abs(c.margin)) })}`}
+                  leading={<View style={[s.dot, { backgroundColor: c.strength ? SCOLOR[c.strength] : groupColor(c.group) }]} />}
                   value={c.ours === null ? '' : `${c.ours}%${c.swing === null ? '' : ` ${c.swing >= 0 ? '▲' : '▼'}${Math.abs(c.swing)}`}`}
                   a11yLabel={t('trend.childA11y', { name: c.name, ours: c.ours ?? 0, swing: c.swing ?? 0, margin: c.margin ?? 0 })} />
               ))}
             </Group>
           ) : null}
+            </>
+            );
+          })() : null}
           {level === 'booth' && key ? (
             <View style={[s.pad, s.actions]}>
               <Button kind="tinted" label={t('trend.boothDetails')} onPress={() => router.push({ pathname: '/admin/booth', params: { no: key } })} style={s.flex} />
@@ -138,6 +190,8 @@ function Hero({ d }: { d: Trend }) {
         <AppText variant="caption" color={colors.textOnAccent}>{t('trend.ourShare', { party: d.party, year: last.year })}</AppText>
         <AppText variant="largeTitle" color={colors.textOnAccent} tabular>{`${last.ours}%`}</AppText>
         <AppText variant="footnote" color={colors.textOnAccent}>{t(last.margin > 0 ? 'trend.wonBy' : 'trend.lostBy', { n: fmt(Math.abs(last.margin)) })}</AppText>
+        {/* spec trend-multi P4 */}
+        {d.strength ? <AppText variant="footnote" weight="bold" color={colors.textOnAccent}>{t('trend.strengthFor', { label: t(`bmap.${SNAME[d.strength]}`), party: d.party })}</AppText> : null}
       </View>
       {d.swing !== null && prev ? (
         <View style={s.swing}>
@@ -194,6 +248,7 @@ const s = themed(() => StyleSheet.create({
   chip: { minHeight: 36, paddingHorizontal: spacing.md, borderRadius: radius.full, backgroundColor: colors.surface, justifyContent: 'center' },
   chipOn: { backgroundColor: colors.accent },
   chipRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  off: { opacity: 0.4 },
   dotLine: { borderWidth: 1, borderColor: colors.separator },
   pad: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
   picks: { gap: spacing.sm },

@@ -1,7 +1,7 @@
 /**
  * Top of every main tab on phones (spec usability-r2 H1, easy-redesign O1/V5): a clearly visible ☰ button (grey
  * square, so it shows even before the icon font paints), team logo + name, the speaker (spoken help, when the
- * super-admin turned it on) and the language pill. Status (sync) on the right.
+ * super-admin turned it on), the 🔔 notifications bell (spec notifications N2) and the language pill. Status (sync) on the right.
  */
 import * as Speech from 'expo-speech';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -12,6 +12,7 @@ import { themed } from '@/design/theme';
 import { colors, easy, spacing } from '@/design/tokens';
 import { fileUrl, useFeature } from '@/features/session/customer';
 import { useActiveMembership } from '@/stores/session';
+import { Bell } from '@/features/notifications/Bell';
 import { SideMenu } from './SideMenu';
 
 const VOICE: Record<string, string> = { en: 'en-IN', hi: 'hi-IN', pa: 'pa-IN' };
@@ -55,6 +56,7 @@ export function TeamBar({ trailing, say }: { trailing?: ReactNode; say?: string 
             <Icon name={speaking ? 'stop' : 'volume-high'} size={24} color={speaking ? colors.textOnAccent : easy.active} />
           </Pressable>
         ) : null}
+        <Bell />
         <LangPill />
         {trailing}
       </View>

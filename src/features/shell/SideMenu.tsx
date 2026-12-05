@@ -47,9 +47,7 @@ function sections(role: 'admin' | 'volunteer', t: TFunction): Section[] {
         { href: '/admin/poll', label: t('admin.poll'), icon: 'checkbox', color: colors.success, feature: 'poll' },
       ] },
       { title: t('side.setup'), items: [
-        { href: '/admin/zones', label: t('side.zoneSetup'), icon: 'grid', color: colors.accent, feature: 'zones' },
-        { href: '/admin/team-qr', label: t('qr.title'), icon: 'qr-code', color: colors.success },
-        { href: '/admin/banner', label: t('banner.title'), icon: 'image', color: colors.accent },
+        // spec dash-menu-text S1: Zone setup, Team QR and Banner are in Settings only.
         { href: '/admin/trace', label: t('trace.title'), icon: 'git-commit', color: colors.text },
         { href: '/admin/more', label: t('side.settings'), icon: 'settings', color: colors.textSecondary },
       ] },

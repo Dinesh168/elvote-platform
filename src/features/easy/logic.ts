@@ -221,8 +221,10 @@ export interface BoothStatRow {
   firstTime: number; young: number; mid: number; senior: number; male: number; female: number; third: number; helpNeeded: number;
   voted: number; ourVoted: number; targetVoted: number; oppVoted: number; helpVoted: number; died: number; notFound: number;
   volunteers: number; metToday: number; lastMargin: number | null;
+  /** spec dash-menu-text D2: the Map's Strong / Moderate / Weak (absent from an older server). */
+  strength?: 'S' | 'M' | 'W' | null;
 }
-export type StatTotals = Omit<BoothStatRow, 'no' | 'name' | 'area' | 'areaLocal' | 'block' | 'blockLocal' | 'zoneId' | 'zone' | 'lat' | 'lng' | 'lastMargin'> & { lastMargin: number; booths: number };
+export type StatTotals = Omit<BoothStatRow, 'no' | 'name' | 'area' | 'areaLocal' | 'block' | 'blockLocal' | 'zoneId' | 'zone' | 'lat' | 'lng' | 'lastMargin' | 'strength'> & { lastMargin: number; booths: number };
 
 const NUM_KEYS = ['total', 'met', 'our', 'target', 'opp', 'moved', 'withMobile', 'ourMobile', 'targetMobile', 'oppMobile', 'houses', 'housesVisited',
   'housesWithMobile', 'ourHouses', 'targetHouses', 'oppHouses', 'housesXl', 'housesL', 'housesM', 'housesS', 'houseVotersXl', 'houseVotersL', 'houseVotersM', 'houseVotersS', 'firstTime', 'young', 'mid', 'senior', 'male', 'female', 'third', 'helpNeeded',
@@ -314,7 +316,8 @@ export const BAND_VOTERS: Record<string, (r: BoothStatRow | StatTotals) => numbe
 };
 export const GROUP_ORDER: MetricGroup[] = ['poll', 'voters', 'houses', 'houseSize', 'phones', 'age', 'gender', 'living', 'team', 'last'];
 /** spec admin-fixes-r1 A8: the shortcut groups of the Dashboard and place pages (no Polling day group there). */
-export const DASH_GROUPS: MetricGroup[] = GROUP_ORDER.filter((g) => g !== 'poll' && g !== 'last');
+// spec dash-menu-text D3: "Not living here" stays in Reports only.
+export const DASH_GROUPS: MetricGroup[] = GROUP_ORDER.filter((g) => g !== 'poll' && g !== 'last' && g !== 'living');
 
 /** spec admin-fixes-r1 A10: Complete data opens with the first 10 booths of the place; at most 25 in one table. */
 export const MATRIX_MAX = 25;
@@ -344,7 +347,8 @@ export function sortBooths(rows: BoothStatRow[], metric: Metric, s: BoothSort): 
   return out;
 }
 
-export interface BoothFilters { lead?: GroupCode; cov?: 'low' | 'high'; team?: 'none' | 'some' }
+/** spec dash-menu-text D2: + vol (volunteers assigned) and str (Map strength). */
+export interface BoothFilters { lead?: GroupCode; cov?: 'low' | 'high'; team?: 'none' | 'some'; vol?: 'with' | 'none'; str?: 'S' | 'M' | 'W' }
 export function matchBooth(r: BoothStatRow, f: BoothFilters): boolean {
   if (f.lead && leadOf(r) !== f.lead) return false;
   const pct = r.total ? (r.met / r.total) * 100 : 0;
@@ -352,7 +356,20 @@ export function matchBooth(r: BoothStatRow, f: BoothFilters): boolean {
   if (f.cov === 'high' && pct < 50) return false;
   if (f.team === 'none' && r.metToday > 0) return false;
   if (f.team === 'some' && r.metToday === 0) return false;
+  if (f.vol === 'with' && !(r.volunteers > 0)) return false;
+  if (f.vol === 'none' && r.volunteers > 0) return false;
+  if (f.str && (r.strength ?? 'M') !== f.str) return false;
   return true;
+}
+
+/** spec dash-menu-text D2: the dashboard's Booths tiles (booths with / without a volunteer, by strength). */
+export function boothTiles(rows: BoothStatRow[]): { withVol: number; noVol: number; S: number; M: number; W: number } {
+  const t = { withVol: 0, noVol: 0, S: 0, M: 0, W: 0 };
+  for (const r of rows) {
+    if (r.volunteers > 0) t.withVol++; else t.noVol++;
+    t[r.strength ?? 'M']++;
+  }
+  return t;
 }
 
 /** The last 14 days (oldest first) as YYYY-MM-DD, for the daily work charts. */

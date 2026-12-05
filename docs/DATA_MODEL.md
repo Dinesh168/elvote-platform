@@ -332,3 +332,10 @@ Block Punjabi names: `backend-v2/scripts/data/pb-blocks.json`.
 
 ## 2026-12-04: team_events.removed_at / removed_by (state/020, spec phones-meetings-search A3)
 - `removed_at timestamptz`, `removed_by uuid`: set when an admin deletes a meeting. Such rows are hidden from the calendar, summary counts/lists, map and reminders, but kept (audit / undo). `deleted_at` still means Cancelled.
+
+## 2026-12-04: notifications, team_messages (core/016, spec notifications)
+- `notifications`: id, user_id → users (cascade), party_constituency_id (nullable), type, title, body, url, created_at, read_at. One row per recipient; message text only, no voter data. Deleted after 90 days (hourly job) and with the account.
+- `team_messages`: id, party_constituency_id, sent_by, audience_kind, template, text (≤ 300), recipients, created_at. Used for the 10-a-day limit; deleted after 90 days.
+
+## 2026-12-05: contact_events per-person index (state/021, spec volunteer-summary)
+- `CREATE INDEX contact_events_user ON contact_events (party_id, ac_no, user_id, at)` (partitioned: created on every partition). Used by the volunteer summary and the Team list counts. No new tables or columns.
