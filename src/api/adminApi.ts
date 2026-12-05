@@ -179,6 +179,8 @@ export interface Trend {
   colours?: Record<string, string>;
   years: TrendYear[]; swing: number | null; margin: number | null; children: TrendChild[]; closeLosses: number[];
   places?: TrendPlaces;
+  /** spec trend-booths R2: whole assembly only — every booth, strength for the chosen party. */
+  booths?: TrendChild[];
   group?: BoothGroup; toWin?: { needed: number; oursFound: number; toGo: number }; metPct?: number;
 }
 export interface ResultsMapBooth { partNo: number; name: string; lat: number | null; lng: number | null; winner: string | null; ours: number; margin: number; prevOurs: number | null; metPct: number }

@@ -16,7 +16,8 @@ const POOL_MAX = 10;
  * never query data) and let the pool open a fresh connection on the next query.
  */
 export function makePool(connectionString: string): pg.Pool {
-  const pool = new pg.Pool({ connectionString, max: POOL_MAX, idleTimeoutMillis: 30_000 });
+  // spec web-house-task-ist Z1: every API connection works in India time (current_date, ::date, to_char), whatever the server clock is.
+  const pool = new pg.Pool({ connectionString, max: POOL_MAX, idleTimeoutMillis: 30_000, options: '-c timezone=Asia/Kolkata' });
   pool.on('error', (e: Error & { code?: string }) => {
     console.warn(`[db] idle connection dropped (${e.code ?? 'no code'}): ${e.message}`);
   });

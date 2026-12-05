@@ -278,3 +278,14 @@ block and locations loaded from the owner's sheet.
 - Schedule meeting → Where: Area (2+ areas) or Booth; older meetings keep their own place when edited.
 - Voter group wording: "Target" (Hindi टारगेट, Punjabi ਟਾਰਗੇਟ) instead of "Swing"; election "swing booths" unchanged.
 - Admin Settings = Zones set-up, overview, banner, language, team code, account; side menu no longer repeats Zone setup / Team QR / Banner, Settings no longer repeats Polling day / Poll / Trend / Win plan / Trace.
+
+## 2026-12-05: one message page + Needs you today (spec message-one-page)
+- One "Message volunteers" page (/admin/message) from Team, Needs you today and place pages; Back returns to where it was opened. ✓ screen: "Sent to 20 · 15 on their phone · 5 only in the app".
+- Phones register for notifications every time the app opens (volunteers and admins); website Me / Settings show "Allow notifications".
+- "Needs you today" moved from the dashboard to the side menu (with a count badge) → page with booths where nobody went out today and quiet volunteers.
+
+## 2026-12-05: website = phone menus, no house buttons, task notices, India time (spec web-house-task-ist)
+- Website left menu shows exactly the phone's options (admins: tabs + side menu; volunteers: side menu), from one shared list.
+- Volunteer Home: no "Go to a house", "Open last house" or tip card at the top.
+- New task → volunteers of its booths get an in-app notice + phone notification; their Tasks list reloads when opened, on a new notice and when the app comes back.
+- Server works in India time (database sessions Asia/Kolkata).

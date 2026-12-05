@@ -5,7 +5,7 @@
 import { core } from '../db/pools.js';
 import { sendPush, type PushMessage } from './push.js';
 
-export type NoticeType = 'volunteer_request' | 'admin_request' | 'approved' | 'rejected' | 'removed' | 'remind_booth' | 'remind_days' | 'remind_call' | 'event_reminder' | 'team_message';
+export type NoticeType = 'volunteer_request' | 'admin_request' | 'approved' | 'rejected' | 'removed' | 'remind_booth' | 'remind_days' | 'remind_call' | 'event_reminder' | 'team_message' | 'task_new';
 type Lang = 'en' | 'hi' | 'pa';
 type P = Record<string, string>;
 
@@ -15,6 +15,13 @@ const WHEN: Record<Lang, Record<string, string>> = {
   pa: { '15': '15 ਮਿੰਟ ਵਿੱਚ', '60': '1 ਘੰਟੇ ਵਿੱਚ', '1440': 'ਕੱਲ੍ਹ' },
 };
 const when = (l: Lang, m: string) => WHEN[l][m] ?? WHEN[l]['60'];
+const MONTHS: Record<Lang, string[]> = {
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  hi: ['जन', 'फ़र', 'मार्च', 'अप्रै', 'मई', 'जून', 'जुला', 'अग', 'सित', 'अक्टू', 'नव', 'दिस'],
+  pa: ['ਜਨ', 'ਫ਼ਰ', 'ਮਾਰਚ', 'ਅਪ੍ਰੈ', 'ਮਈ', 'ਜੂਨ', 'ਜੁਲਾ', 'ਅਗ', 'ਸਤੰ', 'ਅਕਤੂ', 'ਨਵੰ', 'ਦਸੰ'],
+};
+/** "12 Dec" from YYYY-MM-DD (the drive's end day). */
+const shortDate = (d: string, l: Lang) => `${Number(d.slice(8, 10))} ${MONTHS[l][Number(d.slice(5, 7)) - 1] ?? ''}`.trim();
 
 /** spec notifications N3: ready-made team messages, delivered in each volunteer's language. */
 // spec message-volunteers M4: the three quiet-volunteer alerts are on the same page ({who} = admin's name and mobile).
@@ -109,6 +116,12 @@ const T: Record<NoticeType, Record<Lang, { title: string; body: (p: P) => string
     hi: { title: '📣 आपकी टीम का संदेश', body: (p) => teamBody('hi', p) },
     pa: { title: '📣 ਤੁਹਾਡੀ ਟੀਮ ਦਾ ਸੁਨੇਹਾ', body: (p) => teamBody('pa', p) },
   },
+  // spec web-house-task-ist T1 (end = YYYY-MM-DD)
+  task_new: {
+    en: { title: '🚩 New task', body: (p) => `${p.name} · until ${shortDate(p.end, 'en')}` },
+    hi: { title: '🚩 नया काम', body: (p) => `${p.name} · ${shortDate(p.end, 'hi')} तक` },
+    pa: { title: '🚩 ਨਵਾਂ ਕੰਮ', body: (p) => `${p.name} · ${shortDate(p.end, 'pa')} ਤੱਕ` },
+  },
   removed: {
     en: { title: 'Access removed', body: (p) => `Your access to ${p.party} · ${p.area} was removed.` },
     hi: { title: 'पहुँच हटा दी गई', body: (p) => `${p.party} · ${p.area} की आपकी पहुँच हटा दी गई।` },
@@ -128,6 +141,7 @@ const URL: Record<NoticeType, string> = {
   remind_call: '/',
   event_reminder: '/calendar',
   team_message: '/notifications',
+  task_new: '/tasks',
 };
 
 let log: (e: Error) => void = () => undefined;

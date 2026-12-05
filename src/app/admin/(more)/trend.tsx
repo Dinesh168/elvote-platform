@@ -11,7 +11,7 @@ import { chart, colors, radius, spacing } from '@/design/tokens';
 import { QueryState } from '@/features/common/QueryState';
 import { useRegionalData } from '@/features/data';
 import { isLight, partyColour } from '@/features/trend/partyColours';
-import { nextLevel, placeKinds, placeOptions, type PlaceKind } from '@/features/trend/places';
+import { bottomRows, nextLevel, placeKinds, placeOptions, strengthCounts, type PlaceKind } from '@/features/trend/places';
 import { useActiveMembership } from '@/stores/session';
 
 const fmt = (n: number) => n.toLocaleString('en-IN');
@@ -62,10 +62,10 @@ export default function TrendScreen() {
       <LargeTitle title={root ? t('trend.title') : d?.name ?? ''} subtitle={m ? t('admin.acTitle', { no: m.acNo, name: m.acName }) : undefined} />
       {root && kinds.length > 1 ? (
         <View style={[s.pad, s.picks]}>
-          <Select<PlaceKind> label={t('trend.show')} value={kind} onChange={(v) => { setKind(v); setPicks([]); setGrp(null); }}
+          <Select<PlaceKind> label={t('trend.show')} value={kind} onChange={(v) => { setKind(v); setPicks([]); setGrp(null); setOnly('all'); }}
             options={kinds.map((k) => ({ value: k, label: t(`trend.kind.${k}`) }))} />
           {kind !== 'assembly' ? (
-            <MultiSelect label={t(`trend.pick.${kind}`)} placeholder={t(`trend.pick.${kind}`)} options={options} values={picks} onChange={(v) => { setPicks(v); setGrp(null); }}
+            <MultiSelect label={t(`trend.pick.${kind}`)} placeholder={t(`trend.pick.${kind}`)} options={options} values={picks} onChange={(v) => { setPicks(v); setGrp(null); setOnly('all'); }}
               doneLabel={(n) => t('mv.doneN', { n })} allLabel={t('mv.selectAll')} moreLabel={(n) => t('mv.more', { n })} />
           ) : null}
           {kind === 'booth' ? (
@@ -76,7 +76,7 @@ export default function TrendScreen() {
                 return (
                   <Pressable key={g} accessibilityRole="button" accessibilityState={{ selected: on, disabled: !n }} disabled={!n}
                     accessibilityLabel={t('trend.strengthPick', { label: t(`bmap.${SNAME[g]}`), count: n })}
-                    onPress={() => { setPicks(byStrength(g)); setGrp(g); }} style={[s.chip, s.chipRow, on && s.chipOn, !n && s.off]}>
+                    onPress={() => { setPicks(byStrength(g)); setGrp(g); setOnly('all'); }} style={[s.chip, s.chipRow, on && s.chipOn, !n && s.off]}>
                     <View style={[s.dot, { backgroundColor: SCOLOR[g] }]} />
                     <AppText variant="callout" weight="semibold" color={on ? colors.textOnAccent : colors.text}>{`${t(`bmap.${SNAME[g]}`)} ${n}`}</AppText>
                   </Pressable>
@@ -98,7 +98,7 @@ export default function TrendScreen() {
               {d.parties.map((code) => {
                 const on = code === d.party;
                 return (
-                  <Pressable key={code} accessibilityRole="radio" accessibilityState={{ selected: on, checked: on }} aria-checked={on} onPress={() => setParty(code)} style={[s.chip, s.chipRow, on && s.chipOn]}>
+                  <Pressable key={code} accessibilityRole="radio" accessibilityState={{ selected: on, checked: on }} aria-checked={on} onPress={() => { setParty(code); setOnly('all'); }} style={[s.chip, s.chipRow, on && s.chipOn]}>
                     {/* spec booth-issues-events-colours A8: each party's own colour */}
                     <View style={[s.dot, { backgroundColor: partyColour(d.colours, code) }, isLight(partyColour(d.colours, code)) && s.dotLine]} />
                     <AppText variant="callout" weight="semibold" color={on ? colors.textOnAccent : colors.text}>{code}</AppText>
@@ -132,18 +132,21 @@ export default function TrendScreen() {
               {level === 'assembly' ? <Row title={t('win.title')} subtitle={t('win.rowSub')} leading={<IconSquare name="trophy" bg={colors.success} />} chevron onPress={() => router.push({ pathname: '/admin/win-plan', params: { party: d.party ?? '' } })} last /> : null}
             </Group>
           ) : null}
-          {d.children.length ? (() => {
+          {bottomRows(d, top).length ? (() => {
             // spec trend-multi S2: booth rows can be filtered by Strong / Moderate / Weak (same as the Map).
             // spec trend-multi P2: every row (booth, zone, block, area) carries its strength for the selected party.
-            const booths = d.children.some((c) => c.strength);
-            const rows = booths && only !== 'all' ? d.children.filter((c) => c.strength === only) : d.children;
+            // spec trend-booths R1/R3: the whole assembly lists booths (not zones); strength is for the party picked.
+            const list = bottomRows(d, top);
+            const counts = strengthCounts(list);
+            const booths = list.some((c) => c.strength);
+            const rows = booths && only !== 'all' ? list.filter((c) => c.strength === only) : list;
             return (
             <>
-            {booths && d.children.length > 1 ? (
+            {booths && (top || list.length > 1) ? (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
                 {(['all', ...STRENGTHS] as const).map((g) => {
                   const on = only === g;
-                  const n = g === 'all' ? d.children.length : d.children.filter((c) => c.strength === g).length;
+                  const n = counts[g];
                   return (
                     <Pressable key={g} accessibilityRole="radio" accessibilityState={{ selected: on, checked: on }} onPress={() => setOnly(g)} style={[s.chip, s.chipRow, on && s.chipOn]}>
                       {g === 'all' ? null : <View style={[s.dot, { backgroundColor: SCOLOR[g] }]} />}
@@ -154,7 +157,7 @@ export default function TrendScreen() {
               </ScrollView>
             ) : null}
             {rows.length ? (
-            <Group header={t(top && d.children.some((c) => !/^\d+$/.test(c.key)) ? 'trend.children.assembly' : 'trend.children.booths')}>
+            <Group header={t(top && list.some((c) => !/^\d+$/.test(c.key)) ? 'trend.children.assembly' : 'trend.children.booths')}>
               {rows.map((c, i) => (
                 <Row key={c.key} title={c.name} chevron onPress={() => open(c)} last={i === rows.length - 1}
                   subtitle={c.margin === null ? undefined : `${c.strength ? t(`bmap.${SNAME[c.strength]}`) : t(`win.${c.group ?? 'swing'}`)} · ${t(c.margin > 0 ? 'trend.wonBy' : 'trend.lostBy', { n: fmt(Math.abs(c.margin)) })}`}

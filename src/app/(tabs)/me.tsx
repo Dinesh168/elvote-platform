@@ -4,6 +4,7 @@ import { themed } from '@/design/theme';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { PushPrompt } from '@/features/pollingDay/PushPrompt';
 import { BrandCard, ElVoteFooter } from '@/features/shell/Brand';
 import { LanguageRow } from '@/features/shell/LanguageRow';
 import { API_MODE } from '@/api/client';
@@ -45,6 +46,8 @@ export default function MeScreen() {
     <Screen width="narrow" header={<TeamBar trailing={<SyncBadge />} />} trailing={<SyncBadge />}>
       <LargeTitle title={t('tabs.me')} />
       <BrandCard roleLabel={t('web.roleVolunteer')} />
+      {/* spec message-one-page R3: "Allow notifications" (website; phones ask by themselves) */}
+      <View style={{ paddingHorizontal: spacing.lg }}><PushPrompt reason="messages" /></View>
 
       <Badges />
       <Group header={t('me3.booths')}>

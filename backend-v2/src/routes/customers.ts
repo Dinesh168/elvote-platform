@@ -11,6 +11,7 @@ import { Mobile, parse, PartNo, Uuid } from '../lib/http.js';
 import { areaOf, notify } from '../lib/notify.js';
 import { saveImage } from '../lib/images.js';
 import { traceVoter } from '../lib/trace.js';
+import { istToday } from '../lib/time.js';
 
 export { UPLOAD_DIR } from '../lib/images.js';
 
@@ -50,7 +51,7 @@ const toCustomer = (r: Row) => ({
   maxZones: r.max_zones, zoneCount: r.zone_count, maxVolunteers: r.max_volunteers, maxAdmins: r.max_admins,
   status: r.status, validUntil: r.valid_until, volunteers: r.volunteers, admins: r.admins, syncMode: r.sync_mode, syncMinutes: r.sync_minutes, boothRadiusM: r.booth_radius_m, views: (r.views as string[] | null) ?? ['zone'], resultMargin: (r.result_margin as number | null) ?? 100,
   featureWho: (r.feature_who as Record<string, string> | null) ?? {},
-  active: r.status === 'active' && (!r.valid_until || r.valid_until >= new Date().toISOString().slice(0, 10)),
+  active: r.status === 'active' && (!r.valid_until || r.valid_until >= istToday()),
 });
 
 async function loadCustomer(id: string) {

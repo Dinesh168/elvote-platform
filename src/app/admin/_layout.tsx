@@ -9,6 +9,9 @@ import { useGuard } from '@/features/session/Guard';
 import { useSyncEngine } from '@/features/sync/engine';
 import { useActiveMembership, useSession } from '@/stores/session';
 import { AppShell, type NavItem } from '@/features/shell/AppShell';
+import { webNav } from '@/features/shell/menu';
+import { useQuery } from '@tanstack/react-query';
+import { adminApi } from '@/api/adminApi';
 import { useEffect } from 'react';
 import { useAdminPolling } from '@/features/pollingDay/adminHooks';
 import { AdminLiveBanner } from '@/features/pollingDay/AdminLiveBanner';
@@ -43,22 +46,15 @@ export default function AdminLayout() {
   const pollTab = f.poll && !!m?.pollingDay;
   const me = useSession((s) => s.me);
   const adminAcs = (me?.memberships ?? []).filter((x) => x.role === 'admin' && x.status === 'approved').length;
+  // Blocks / Areas items need the booth data (same query and key as the side menu).
+  const bq = useQuery({ queryKey: ['bstats', m?.id ?? '', '', '', ''], queryFn: () => adminApi.boothStats(m?.id ?? '', {}), enabled: wide && m?.role === 'admin' && !!m?.id, staleTime: 5 * 60_000 });
+  const has = { block: !!bq.data?.booths.some((b) => b.block), area: !!bq.data?.booths.some((b) => b.area) };
   if (guard) return guard;
+  // spec web-house-task-ist W1: the website's left menu = the phone's tabs + side menu (one shared list).
   const nav: NavItem[] = [
     ...(adminAcs > 1 ? [{ path: '/admin/overview', label: t('overview.title'), icon: ['albums', 'albums-outline'] as [string, string] }] : []),
-    { path: '/admin/dashboard', label: t('admin.tabs.dashboard'), icon: ICONS.dashboard, also: ['/admin/booth', '/admin/roll', '/admin/surnames'] },
-    ...(pd.day ? [{ path: '/admin/polling', label: t('pd.title'), icon: ['location', 'location-outline'] as [string, string], badge: pd.unseen }] : []),
-    { path: '/admin/map', label: t('admin.tabs.map'), icon: ICONS.map },
-    { path: '/admin/team', label: t('admin.tabs.team'), icon: ICONS.team },
-    { path: '/admin/tasks', label: t('admin.tabs.tasks'), icon: ICONS.tasks },
-    { path: '/admin/issues', label: t('side.issues'), icon: ['alert-circle', 'alert-circle-outline'] },
-    { path: '/admin/poll', label: t('admin.poll'), icon: ['checkbox', 'checkbox-outline'] },
-    { path: '/admin/zones', label: t('admin.zones'), icon: ['grid', 'grid-outline'] },
-    { path: '/admin/trace', label: t('trace.title'), icon: ['git-commit', 'git-commit-outline'] },
-    { path: '/admin/more', label: t('admin.tabs.more'), icon: ICONS.more, also: ['/admin/banner', '/admin/team-qr', '/admin/trace'] },
-  ].filter((it) => !(
-    (it.path === '/admin/map' && !f.map) || (it.path === '/admin/tasks' && !f.tasks) ||
-    (it.path === '/admin/poll' && !f.poll) || (it.path === '/admin/issues' && !f.issues) || (it.path === '/admin/zones' && !f.zones))) as NavItem[];
+    ...webNav('admin', t, { features: m?.features, has, pollDay: !!pd.day, pollBadge: pd.unseen }),
+  ];
   const tabs = (
     <Tabs
       key={m?.id ?? 'none'}
@@ -86,6 +82,9 @@ export default function AdminLayout() {
           made every page of these stacks unreachable (Win plan, Zone setup, Trend, Settings… did nothing). */}
       <Tabs.Screen name="tasks" options={{ title: t('admin.tabs.tasks'), tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} />
       <Tabs.Screen name="(more)" options={{ title: t('admin.tabs.more'), tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} />
+      {/* spec message-one-page R1/N1: one Message page and Needs you today, outside the tab stacks (Back returns to where they were opened). */}
+      <Tabs.Screen name="message" options={{ title: t('tmsg.title'), tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} />
+      <Tabs.Screen name="needs" options={{ title: t('side.needs'), tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} />
     </Tabs>
   );
   // Phones: a "polling day is live" strip above every admin screen (opens the polling-day page).

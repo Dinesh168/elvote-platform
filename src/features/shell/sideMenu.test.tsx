@@ -63,6 +63,7 @@ describe('side menu', () => {
     expect(screen.getByLabelText('Vote trace')).toBeTruthy();
     expect(screen.queryByLabelText('Home banner')).toBeNull();
     expect(screen.getByLabelText('Settings')).toBeTruthy();
+    expect(screen.getByLabelText('Needs you today')).toBeTruthy(); // TC-MD-5: moved here from the dashboard
     expect(screen.getByLabelText('Sign out')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Search voter'));
     expect(mockPush).toHaveBeenCalledWith('/admin/search');
@@ -90,13 +91,13 @@ describe('picture tips', () => {
   it('TC-MT-24 shows once; Skip hides it for good', async () => {
     await act(() => usePrefs.setState({ hydrated: true, tipsSeen: false }));
     const { unmount } = await render(wrap(<Tips />));
-    expect(screen.getByText('Tap Go to a house')).toBeTruthy();
+    expect(screen.getByText('Tap a person to mark')).toBeTruthy();
     await fireEvent.press(screen.getByText('Next'));
     expect(screen.getByText('Tap one colour')).toBeTruthy();
     await fireEvent.press(screen.getByText('Skip'));
     expect(usePrefs.getState().tipsSeen).toBe(true);
     await unmount();
     await render(wrap(<Tips />));
-    expect(screen.queryByText('Tap Go to a house')).toBeNull();
+    expect(screen.queryByText('Tap a person to mark')).toBeNull();
   });
 });

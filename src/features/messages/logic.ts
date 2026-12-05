@@ -2,6 +2,7 @@
  * spec message-volunteers: rules of the one "Message volunteers" page. "Send to" (whole assembly / blocks / zones / booths /
  * volunteers) + a multi-pick of which ones + "Only quiet volunteers" → the volunteers who get it.
  */
+import type { TFunction } from 'i18next';
 import { MAX_TEXT } from '@/features/notifications/logic';
 
 export interface Vol { membershipId: string; userId: string; name: string; booths: number[]; quiet: boolean; days: number | null }
@@ -84,4 +85,9 @@ export function whyOff(o: { ticked: number; due: number | undefined; message: Me
   }
   if (o.due === 0) return 'recent';
   return null;
+}
+
+/** spec message-one-page R4: "Sent to 20 · 15 on their phone · 5 only in the app". */
+export function deliveryLine(t: TFunction, sent: number, phones: number, appOnly: number): string {
+  return [t('mv.deliverySent', { count: sent }), t('mv.deliveryPhone', { n: phones }), ...(appOnly ? [t('mv.deliveryApp', { n: appOnly })] : [])].join(' · ');
 }

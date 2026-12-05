@@ -1124,7 +1124,8 @@
     "blocked": "Notifications are blocked for ElVote. Allow them in your browser or phone settings.",
     "whyApproval": "So we can tell you the moment you are approved.",
     "whyRequests": "So you hear about new requests right away.",
-    "allow": "Allow notifications"
+    "allow": "Allow notifications",
+    "whyMessages": "Get messages from your team on this phone or computer."
   },
   "requests": {
     "title": "Requests",
@@ -1493,7 +1494,9 @@
     "signOut": "Sign out",
     "profile": "My profile",
     "settings": "Settings",
-    "issues": "Issues"
+    "issues": "Issues",
+    "needs": "Needs you today",
+    "needsNone": "All good today"
   },
   "tips": {
     "label": "How to use the app",
@@ -1502,8 +1505,8 @@
     "next": "Next",
     "start": "Start",
     "meet": {
-      "title": "Tap Go to a house",
-      "text": "Pick the house you are standing at, then tap a person to mark."
+      "title": "Tap a person to mark",
+      "text": "Open Voters or a Houses tile, then tap a person to mark Our, Target or Opposition."
     },
     "colour": {
       "title": "Tap one colour",
@@ -1745,7 +1748,7 @@
       "str": "Strength"
     },
     "say": {
-      "home": "This is your booth. Press the big blue button to go to a house. The coloured boxes show your numbers. Press a box to see those voters.",
+      "home": "This is your booth. The coloured boxes show your numbers. Press a box to see those voters or houses.",
       "list": "These are voters. Green is ours, yellow is target, red is opposition, white is not met. Press a voter to mark. Press Filter to choose who to see.",
       "dash": "This is your dashboard. Pick a zone, an area or a booth at the top. Press any box or bar to see that list.",
       "reports": "These are reports. Press a report to open it. Every bar and number can be pressed.",
@@ -2357,7 +2360,11 @@
     "doneN": "Done · {{n}} chosen",
     "more": "+{{n}} more",
     "optSub": "{{booths}} booths · {{vols}} volunteers",
-    "everyone": "Everyone in the assembly"
+    "everyone": "Everyone in the assembly",
+    "deliverySent_one": "Sent to {{count}}",
+    "deliverySent_other": "Sent to {{count}}",
+    "deliveryPhone": "{{n}} on their phone",
+    "deliveryApp": "{{n}} only in the app"
   },
   "vsum": {
     "call": "Call",

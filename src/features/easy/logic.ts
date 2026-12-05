@@ -362,6 +362,12 @@ export function matchBooth(r: BoothStatRow, f: BoothFilters): boolean {
   return true;
 }
 
+/** spec message-one-page N1: "Needs you today" — booths where nobody went out today + quiet volunteers. */
+export function needsCount(rows: Pick<BoothStatRow, 'metToday'>[], quiet: number) {
+  const nobody = rows.filter((r) => r.metToday === 0).length;
+  return { nobody, quiet, total: nobody + quiet };
+}
+
 /** spec dash-menu-text D2: the dashboard's Booths tiles (booths with / without a volunteer, by strength). */
 export function boothTiles(rows: BoothStatRow[]): { withVol: number; noVol: number; S: number; M: number; W: number } {
   const t = { withVol: 0, noVol: 0, S: 0, M: 0, W: 0 };

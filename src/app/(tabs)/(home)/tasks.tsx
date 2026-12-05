@@ -1,6 +1,6 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { themed } from '@/design/theme';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { AppText, Group, Icon, LargeTitle, ProgressBar, Screen, SegmentedControl } from '@/design/components';
@@ -10,6 +10,7 @@ import { useTasks, useVoters } from '@/features/data';
 import { taskStatus, type TaskStatus } from '@/features/tasks/status';
 import { nextVoter, taskProgress } from '@/features/voters/nextVoter';
 import { usePrefs } from '@/stores/prefs';
+import { dayKey } from '@/features/events/logic';
 
 type Filter = 'all' | 'ongoing' | 'completed';
 const fmt = (n: number) => n.toLocaleString('en-IN');
@@ -19,9 +20,12 @@ export default function Tasks() {
   const { t } = useTranslation();
   const booth = usePrefs((s) => s.booth);
   const tasksQ = useTasks();
+  // spec web-house-task-ist T2: opening Tasks always loads the latest list (a new task from the admin shows at once).
+  const { refetch } = tasksQ;
+  useFocusEffect(useCallback(() => { void refetch(); }, [refetch]));
   const votersQ = useVoters(booth);
   const [filter, setFilter] = useState<Filter>('all');
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dayKey(new Date()); // India's calendar day (spec web-house-task-ist Z1)
 
   const rows = useMemo(() => {
     const voters = votersQ.data ?? [];

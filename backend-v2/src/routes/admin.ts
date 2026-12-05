@@ -16,6 +16,8 @@ import { areaYear, autoStrength, loadAc, pickParty } from '../lib/pastResults.js
 import { teamParty } from './results.js';
 import { areaCols, type AreaCols } from '../lib/places.js';
 import { RANGES, volunteerSummary } from '../lib/volunteerSummary.js';
+import { istToday } from '../lib/time.js';
+import { notify } from '../lib/notify.js';
 import { PLACE_KINDS, partsOf, surnameBooths, surnameList, surnamePlaces, type PlaceKind } from '../lib/surnames.js';
 
 const Mid = z.object({ mid: Uuid });
@@ -557,6 +559,14 @@ export async function adminRoutes(app: FastifyInstance) {
       return did;
     });
     await audit({ actor: m.userId, role: actorRole(m), action: 'drive.create', partyId: m.partyId, stateCode: m.stateCode, acNo: m.acNo, entity: 'drive', entityId: id });
+    // spec web-house-task-ist T1: the volunteers of the drive's booths get an in-app notice + phone notification (tap → Tasks).
+    const parts = b.scope === 'all' ? null : b.scope === 'booths' ? b.booths ?? [] : (await inParty(pool, m.partyId, (c) => c.query<{ part_no: number }>(
+      'SELECT DISTINCT b.part_no FROM drive_scope s JOIN zone_booths zb ON zb.zone_id = s.zone_id JOIN booths b ON b.id = zb.booth_id WHERE s.drive_id = $1', [id]))).rows.map((x) => x.part_no);
+    const to = (await core.query<{ user_id: string }>(
+      `SELECT DISTINCT ms.user_id FROM memberships ms JOIN membership_booths mb ON mb.membership_id = ms.id
+        WHERE ms.party_constituency_id = $1 AND ms.status = 'approved' AND ms.role = 'volunteer' AND NOT COALESCE(ms.paused, false) AND NOT mb.requested
+          AND ($2::smallint[] IS NULL OR mb.part_no = ANY($2::smallint[]))`, [m.partyAcId, parts])).rows.map((x) => x.user_id);
+    await notify(to, 'task_new', { name: b.kind === 'other' ? b.customName ?? '' : DRIVE_NAMES[b.kind], end: b.endsOn }, m.partyAcId);
     return { id };
   });
 
@@ -704,7 +714,7 @@ async function driveProgress(c: pg.PoolClient, m: Membership, d: { id: string; k
       GROUP BY z.name, z.number ORDER BY z.number NULLS LAST`, params);
   const targeted = r.rows.reduce((a, x) => a + x.targeted, 0);
   const completed = r.rows.reduce((a, x) => a + x.completed, 0);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = istToday(); // spec web-house-task-ist Z1
   const status = today < d.starts_on ? 'not_started' : today > d.ends_on ? 'completed' : 'ongoing';
   const daysLeft = Math.max(0, Math.ceil((Date.parse(d.ends_on) - Date.parse(today)) / 86_400_000));
   return {

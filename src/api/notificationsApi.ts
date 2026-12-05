@@ -11,5 +11,5 @@ export const notificationsApi = {
   list: (before?: string) => http.get<{ unread: number; items: Notice[] }>(`/v1/notifications${before ? `?before=${encodeURIComponent(before)}` : ''}`),
   unread: () => http.get<{ unread: number }>('/v1/notifications/unread'),
   read: (ids?: string[]) => http.post<{ marked: number }>('/v1/notifications/read', ids ? { ids } : {}),
-  teamMessage: (mid: string, b: TeamMessage) => http.post<{ count: number; sent: number; left: number; skipped: number | string[] }>(`/v1/m/${mid}/team/message`, b),
+  teamMessage: (mid: string, b: TeamMessage) => http.post<{ count: number; sent: number; left: number; skipped: number | string[]; phones?: number; appOnly?: number }>(`/v1/m/${mid}/team/message`, b),
 };

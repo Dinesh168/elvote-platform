@@ -1,10 +1,12 @@
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { PushPrompt } from '@/features/pollingDay/PushPrompt';
 import { BrandCard, ElVoteFooter } from '@/features/shell/Brand';
 import { LanguageRow } from '@/features/shell/LanguageRow';
 import { Group, IconSquare, LargeTitle, Row, Screen } from '@/design/components';
 import { useWide } from '@/design/layout';
-import { colors } from '@/design/tokens';
+import { View } from 'react-native';
+import { colors, spacing } from '@/design/tokens';
 import { useAllowedLangs, useFeature } from '@/features/session/customer';
 import { rolesOf } from '@/features/session/session';
 import { useSignOut } from '@/features/session/useSignOut';
@@ -28,6 +30,8 @@ export default function More() {
     <Screen width="narrow" header={<TeamBar trailing={<SyncBadge />} />} trailing={<SyncBadge />}>
       <LargeTitle title={t('admin.tabs.more')} />
       <BrandCard roleLabel={t('web.roleAdmin')} />
+      {/* spec message-one-page R3 */}
+      <View style={{ paddingHorizontal: spacing.lg }}><PushPrompt reason="messages" /></View>
       {/* spec dash-menu-text S1: Settings = team set-up + account; Polling day, Poll, Trend, Win plan and Trace are in the side menu. */}
       {zones || adminAcs > 1 ? (
         <Group>

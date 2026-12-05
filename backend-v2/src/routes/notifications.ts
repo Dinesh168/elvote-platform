@@ -149,6 +149,8 @@ export async function notificationRoutes(app: FastifyInstance) {
       actor: req.userId, role: actorRole(m), action: 'team.message', partyId: m.partyId, stateCode: m.stateCode, acNo: m.acNo,
       details: { count: due.length, skipped: skipped.length, kind: b.audience.kind, groups: b.audience.ids.length, template: b.template ?? null },
     });
-    return { count: due.length, sent: due.length, skipped: skipped.map((x) => x.name), left: Math.max(0, DAILY_LIMIT - (await used())) };
+    // spec message-one-page R4: how many got a phone / browser notification (a registered device) and how many only the in-app notice.
+    const phones = (await core.query<{ n: number }>('SELECT count(DISTINCT user_id)::int AS n FROM push_tokens WHERE user_id = ANY($1::uuid[])', [due.map((x) => x.user_id)])).rows[0].n;
+    return { count: due.length, sent: due.length, skipped: skipped.map((x) => x.name), left: Math.max(0, DAILY_LIMIT - (await used())), phones, appOnly: due.length - phones };
   });
 }

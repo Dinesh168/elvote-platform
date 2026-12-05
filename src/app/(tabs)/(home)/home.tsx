@@ -4,9 +4,9 @@
  */
 import { router } from 'expo-router';
 import { useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { AppText, Group, Icon, IconSquare, Row, Screen, ShortcutTile, TileGroup } from '@/design/components';
+import { Group, IconSquare, Row, Screen, ShortcutTile, TileGroup } from '@/design/components';
 import { themed } from '@/design/theme';
 import { colors, easy, spacing } from '@/design/tokens';
 import { CandidateBanner } from '@/features/customers/BrandPreview';
@@ -15,10 +15,8 @@ import { useVoters } from '@/features/data';
 import {
   bandVoterPct, HOUSE_SHORTCUT, houseBandCounts, houseBandVoters, houseList, SHORTCUT_FILTER, shortcutCounts, voterHouseKeys, type ShortcutKey,
 } from '@/features/easy/logic';
-import { useLastHouse } from '@/features/easy/lastHouse';
 import { inWhere, useWhereFor, WhereBar } from '@/features/easy/WhereBar';
 import { ProgressCard } from '@/features/home/Progress';
-import { Tips } from '@/features/home/Tips';
 import { useFeature, useLook } from '@/features/session/customer';
 import { TeamBanner } from '@/features/shell/TeamBanner';
 import { TeamBar } from '@/features/shell/TeamBar';
@@ -38,7 +36,6 @@ export default function HomeScreen() {
   const booth = usePrefs((s) => s.booth);
   const votersQ = useVoters(booth);
   const where = useWhereFor(booth);
-  const lastHouse = useLastHouse((s) => s.byBooth[booth]);
   const all = useMemo(() => (votersQ.data ?? []).filter((v) => v.booth === booth), [votersQ.data, booth]);
   const hkeys = useMemo(() => voterHouseKeys(all), [all]);
   const scoped = useMemo(() => all.filter((v) => inWhere(v, where, hkeys)), [all, where, hkeys]);
@@ -63,23 +60,12 @@ export default function HomeScreen() {
       {look?.candidateName && m ? (
         <View style={s.bannerWrap}><CandidateBanner look={{ ...look, partyName: m.partyName }} /></View>
       ) : null}
-      <Tips />
+      {/* spec web-house-task-ist H1 (owner 2026-12-05): no tip card or button at the top of Home. */}
       <WhereBar voters={all} />
       <ProgressCard booth={booth} />
       {/* spec phones-meetings-search A5: no team meetings for volunteers (was: today's event) */}
 
-      <View style={s.actions}>
-        <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/h-list', params: { mode: 'houses', from } })} style={({ pressed }) => [s.big, pressed && { opacity: 0.85 }]}>
-          <Icon name="home" size={32} color={colors.textOnAccent} />
-          <AppText variant="title2" weight="bold" color={colors.textOnAccent}>{t('easy.goToHouse')}</AppText>
-        </Pressable>
-        {lastHouse ? (
-          <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/h-house', params: { no: lastHouse, from } })} style={({ pressed }) => [s.last, pressed && { opacity: 0.8 }]}>
-            <Icon name="arrow-undo" size={22} color={easy.active} />
-            <AppText variant="body" weight="bold" color={easy.active}>{t('easy.lastHouse', { no: lastHouse })}</AppText>
-          </Pressable>
-        ) : null}
-      </View>
+      {/* spec web-house-task-ist H1: no "Go to a house" / "Open last house" buttons; houses open from the Houses tiles and Voters. */}
 
       {!votersQ.data ? (
         <QueryState loading={votersQ.isLoading} error={votersQ.isError} err={votersQ.error} onRetry={() => void votersQ.refetch()} />

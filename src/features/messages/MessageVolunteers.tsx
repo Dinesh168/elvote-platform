@@ -22,7 +22,7 @@ import { useRegionalData } from '@/features/data';
 import { groupsOf, useAllBoothStats } from '@/features/easy/admin/scope';
 import { MAX_TEXT } from '@/features/notifications/logic';
 import { useActiveMembership, useSession } from '@/stores/session';
-import { initialChoice, inPlace, KINDS, MESSAGES, recipients, whyOff, type From, type Kind, type Message, type Place, type Vol } from './logic';
+import { deliveryLine, initialChoice, inPlace, KINDS, MESSAGES, recipients, whyOff, type From, type Kind, type Message, type Place, type Vol } from './logic';
 
 const ICON: Record<Message, { name: string; color: string }> = {
   booth_needs_you: { name: 'home', color: colors.accent },
@@ -62,7 +62,7 @@ export function MessageVolunteers({ from, place, back }: { from: From; place: Pl
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [done, setDone] = useState<{ sent: number; skipped: string[] } | null>(null);
+  const [done, setDone] = useState<{ sent: number; skipped: string[]; phones?: number; appOnly?: number } | null>(null);
 
   const ids = recipients(vols, rows, choice.kind, choice.picked, choice.quiet);
 
@@ -111,7 +111,7 @@ export function MessageVolunteers({ from, place, back }: { from: From; place: Pl
     setErr(null);
     try {
       const r = await notificationsApi.teamMessage(mid, { audience: { kind: 'people', ids }, ...(message ? { template: message } : { text: text.trim() }) });
-      setDone({ sent: r.sent, skipped: Array.isArray(r.skipped) ? r.skipped : [] });
+      setDone({ sent: r.sent, skipped: Array.isArray(r.skipped) ? r.skipped : [], phones: r.phones, appOnly: r.appOnly });
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -125,7 +125,8 @@ export function MessageVolunteers({ from, place, back }: { from: From; place: Pl
       <Screen back={back} onBack={close} width="narrow">
         <View style={s.done}>
           <View style={s.doneIcon}><Icon name="checkmark" size={48} color={colors.textOnAccent} /></View>
-          <AppText variant="title2" align="center" accessibilityRole="alert">{t('tmsg.sent', { count: done.sent })}</AppText>
+          {/* spec message-one-page R4: how many got it on their phone, how many only in the app */}
+          <AppText variant="title2" align="center" accessibilityRole="alert">{done.phones === undefined ? t('tmsg.sent', { count: done.sent }) : deliveryLine(t, done.sent, done.phones, done.appOnly ?? 0)}</AppText>
           {done.skipped.length ? <AppText variant="callout" align="center" color={colors.textSecondary}>{t('mv.skipped', { names: done.skipped.join(', ') })}</AppText> : null}
           <Button label={t('mv.done')} onPress={close} block />
           <Button kind="plain" label={t('mv.again')} onPress={() => { setDone(null); setText(''); void countQ.refetch(); }} />

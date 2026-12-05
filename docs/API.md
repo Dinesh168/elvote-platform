@@ -280,3 +280,10 @@ also return `block`, `blockLocal`, `areaLocal`; `booth-table` rows return `block
 
 ## 2026-12-05: booth strength in booth-stats (spec docs/specs/dash-menu-text.md D2)
 - `GET /v1/m/:mid/booth-stats`: each booth gains `strength: 'S' | 'M' | 'W'` (the Map's value: admin setting, else worked out from past results).
+
+## 2026-12-05: message delivery counts (spec docs/specs/message-one-page.md R4)
+- `POST /v1/m/:mid/team/message` (send) also returns `phones` (chosen volunteers with a registered phone / browser) and `appOnly` (in-app notice only).
+
+## 2026-12-05: task notices, India time (spec docs/specs/web-house-task-ist.md)
+- `POST /v1/m/:mid/drives` also notifies the volunteers of the drive's booths (`task_new`: in-app notice + push, url `/tasks`).
+- All API database sessions use `timezone=Asia/Kolkata`; server "today" = India's date.

@@ -10,7 +10,7 @@ import { registerPush, type PushState } from './push';
  * "Allow notifications" card (spec accounts-access AC11). On the website the browser asks only after a tap;
  * phones ask directly. Hidden once allowed, or where push is not possible.
  */
-export function PushPrompt({ reason }: { reason: 'approval' | 'requests' }) {
+export function PushPrompt({ reason }: { reason: 'approval' | 'requests' | 'messages' }) {
   const { t } = useTranslation();
   const [state, setState] = useState<PushState | null>(null);
   useEffect(() => {
@@ -23,7 +23,7 @@ export function PushPrompt({ reason }: { reason: 'approval' | 'requests' }) {
       <View style={s.text}>
         <AppText variant="callout" weight="semibold">{t('push.title')}</AppText>
         <AppText variant="footnote" color={colors.textSecondary}>
-          {state === 'denied' ? t('push.blocked') : reason === 'approval' ? t('push.whyApproval') : t('push.whyRequests')}
+          {state === 'denied' ? t('push.blocked') : reason === 'approval' ? t('push.whyApproval') : reason === 'messages' ? t('push.whyMessages') : t('push.whyRequests')}
         </AppText>
         {state === 'ask' ? <Button compact kind="tinted" label={t('push.allow')} onPress={() => void registerPush(true).then(setState)} /> : null}
       </View>

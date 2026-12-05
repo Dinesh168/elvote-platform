@@ -85,7 +85,6 @@ export function PlaceView({ scope, root }: { scope: Scope; root?: boolean }) {
   const [bq, setBq] = useState('');
   const [bsort, setBsort] = useState<'lead' | 'notMet' | 'no'>('lead');
   const [sortSheet, setSortSheet] = useState(false);
-  const dashQ = useQuery({ queryKey: ['dash', mid, '', 0], queryFn: () => adminApi.dashboard(mid, {}), enabled: !!mid && !!root && !scope.booth });
 
   const all = allQ.data?.booths ?? [];
   const regional = useRegionalData(); // spec block-ac50-meta K2
@@ -113,8 +112,6 @@ export function PlaceView({ scope, root }: { scope: Scope; root?: boolean }) {
   const booths = searchAll(rows, bq, (b) => [b.name, b.area], (b) => [b.no])
     .sort((a, b) => bsort === 'no' ? a.no - b.no : bsort === 'notMet' ? (b.total - b.met) - (a.total - a.met) : (b.our - b.opp) / Math.max(1, b.total) - (a.our - a.opp) / Math.max(1, a.total));
   const secs = scope.booth && !scope.sec ? [...new Map(boothVoters.map((v) => [sectionKey(v), v])).values()].sort((a, b) => (parseInt(sectionKey(a), 10) || 0) - (parseInt(sectionKey(b), 10) || 0)) : [];
-  const quiet = dashQ.data?.quiet?.length ?? 0;
-  const nobody = rows.filter((r) => r.metToday === 0).length;
 
   return (
     <View style={{ paddingBottom: spacing.xxxl }}>
@@ -134,17 +131,11 @@ export function PlaceView({ scope, root }: { scope: Scope; root?: boolean }) {
       {/* spec message-volunteers M1/M3: message this place's volunteers (they are pre-ticked) */}
       {!root ? (
         <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.md }}>
-          <Need icon="megaphone" text={t('mv.open')} tone="our" onPress={() => router.push({ pathname: '/admin/remind' as never, params: { from: 'place', ...scopeParams(scope) } })} />
+          <Need icon="megaphone" text={t('mv.open')} tone="our" onPress={() => router.push({ pathname: '/admin/message', params: { from: 'place', ...scopeParams(scope) } })} />
         </View>
       ) : null}
 
-      {root && !scope.booth && (quiet || nobody) ? (
-        <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.lg, gap: spacing.sm }}>
-          <View style={s.secHead}><Icon name="notifications" size={20} color={colors.text} /><AppText variant="headline" style={{ fontSize: 18 }}>{t('easy.needsYou')}</AppText></View>
-          {nobody ? <Need icon="alert-circle" text={t('easy.nobodyOut', { n: nobody })} tone="opp" onPress={() => router.push({ pathname: routes.booths as never, params: { ...scopeParams(scope), metric: 'metToday', sort: 'low', from: name } })} /> : null}
-          {quiet ? <Need icon="people" text={t('easy.quietVols', { n: quiet })} tone="target" onPress={() => router.push('/admin/remind')} /> : null}
-        </View>
-      ) : null}
+      {/* spec message-one-page N1: "Needs you today" moved to the side menu. */}
 
       <Card>
         <AppText variant="headline" style={{ fontSize: 18 }}>{t('easy.byGroup')}</AppText>

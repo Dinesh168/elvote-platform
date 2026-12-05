@@ -1,5 +1,5 @@
 /** spec trend-meetings-places A5: the Trend place drop-downs. */
-import type { TrendLevel, TrendPlaces } from '@/api/adminApi';
+import type { Strength, Trend, TrendChild, TrendLevel, TrendPlaces } from '@/api/adminApi';
 
 export type PlaceKind = 'assembly' | 'zone' | 'block' | 'area' | 'booth';
 const LIST: Record<Exclude<PlaceKind, 'assembly'>, keyof TrendPlaces> = { zone: 'zones', block: 'blocks', area: 'areas', booth: 'booths' };
@@ -19,6 +19,16 @@ export function placeKinds(p: TrendPlaces | undefined): PlaceKind[] {
 export function placeOptions(p: TrendPlaces | undefined, kind: PlaceKind, regional = false): { value: string; label: string }[] {
   if (!p || kind === 'assembly') return [];
   return p[LIST[kind]].map((x) => ({ value: x.key, label: (regional && x.local) || x.name }));
+}
+
+/** spec trend-booths R1: the bottom list — booths for the whole assembly (zones before), else the place's own rows. */
+export const bottomRows = (d: Trend, top: boolean): TrendChild[] => (top && d.booths ? d.booths : d.children);
+
+/** spec trend-booths R3: chip counts. */
+export function strengthCounts(rows: TrendChild[]): Record<'all' | Strength, number> {
+  const n = { all: rows.length, S: 0, M: 0, W: 0 };
+  for (const r of rows) if (r.strength) n[r.strength]++;
+  return n;
 }
 
 /** Where a child row opens: zone / block / area / village rows → booth; assembly rows → zone (uuid / 'none') or booth. */

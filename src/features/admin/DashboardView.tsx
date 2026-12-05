@@ -122,7 +122,7 @@ export function DashboardView({ booth }: { booth?: number }) {
                   chevron onPress={() => router.push('/admin/team')} />
               ) : null}
               <Row title={t('remind.row', { count: d.quiet?.length ?? 0 })} subtitle={t('remind.rowSub')} leading={<IconSquare name="notifications" bg={colors.iconTask} />}
-                chevron onPress={() => router.push('/admin/remind')} />
+                chevron onPress={() => router.push({ pathname: '/admin/message', params: { from: 'quiet' } })} />
               <Row title={t('trend.title')} subtitle={t('trend.menuSub')} leading={<IconSquare name="trending-up" bg={colors.warning} />} chevron onPress={() => router.push('/admin/trend')} />
               <Row title={t('win.title')} subtitle={t('win.rowSub')} leading={<IconSquare name="trophy" bg={colors.success} />} chevron onPress={() => router.push('/admin/win-plan')} last />
             </Group>

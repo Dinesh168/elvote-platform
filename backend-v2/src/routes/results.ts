@@ -182,6 +182,8 @@ export async function resultsRoutes(app: FastifyInstance) {
     let parts: Set<number> | undefined;
     let name = m.acName;
     let children: ReturnType<typeof child>[] = [];
+    // spec trend-booths R1/R2: the whole assembly also lists every booth (the app shows these instead of zones).
+    let boothRows: ReturnType<typeof child>[] | undefined;
     let places: Record<'zones' | 'blocks' | 'areas' | 'booths', { key: string; name: string; local?: string | null; strength?: string | null }[]> | undefined;
     if (q.level === 'assembly') {
       const zones = await zonesOf(pool, m);
@@ -191,6 +193,7 @@ export async function resultsRoutes(app: FastifyInstance) {
         const none = new Set([...allParts].filter((p) => !zoned.has(p)));
         if (none.size) children.push(child(res, party, 'none', 'No zone', none, m.resultMargin));
       } else children = boothChildren(res, party, allParts, m.resultMargin, db);
+      boothRows = boothChildren(res, party, allParts, m.resultMargin, db);
       // B3: what the place drop-downs offer (only places with results).
       const withRes = bp.filter((b) => allParts.has(b.part_no));
       const auto = autoStrength(res, party);
@@ -283,7 +286,8 @@ export async function resultsRoutes(app: FastifyInstance) {
     const one = q.level === 'booth' && keys.length <= 1 && parts?.size === 1 ? [...parts][0] : undefined;
     const strength = (one !== undefined ? set.get(one) : undefined) ?? (s.last ? shareStrength(s.last.oursVotes, s.last.total) : null);
     children = children.map((c) => (/^\d+$/.test(c.key) && set.has(Number(c.key)) ? { ...c, strength: set.get(Number(c.key))! } : c));
-    const out = { ...base, name, strength, years: s.years, swing: s.swing, margin: s.last?.margin ?? null, children, closeLosses, ...(places ? { places } : {}) };
+    const booths = boothRows?.map((c) => (set.has(Number(c.key)) ? { ...c, strength: set.get(Number(c.key))! } : c));
+    const out = { ...base, name, strength, years: s.years, swing: s.swing, margin: s.last?.margin ?? null, children, closeLosses, ...(places ? { places } : {}), ...(booths ? { booths } : {}) };
     if (q.level !== 'booth' || keys.length > 1 || !s.last) return out;
     const part = [...parts!][0];
     const t = await today(pool, m);

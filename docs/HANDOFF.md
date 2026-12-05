@@ -306,3 +306,23 @@ tsc / eslint / jest / vitest → deploy demo → `eas update` + new APK only if 
 - Not done: screen checks (TC-DM-10, and earlier TC-VS-16..19, TC-SP-9..10).
 
 - 2026-12-05: all work above marked "NOT committed" (12-04 notifications onward and the 12-05 releases) is in commit 7d5f3c2 on branch `feature/dec-releases`, pushed to `platform` (Dinesh168/elvote-platform). No PR opened; `main` not changed.
+
+## 2026-12-05: Trend booths for the whole assembly + S/M/W for the chosen party (DEPLOYED ~09:52–10:05 UTC, NOT committed)
+- Owner "confirm" (R1–R3). Spec docs/specs/trend-booths.md, TCs docs/test-cases/trend-booths.md. Server 392/392, app 285/285.
+- Server: /trend level=assembly returns `booths` (each with strength for the chosen party; own party = Map setting). App: bottom list = booths, chips All/S/M/W with counts, reset on party / place change.
+- Validated from live API answers on local sample results (AC 66, AC 50): booths = booths with results; own party = Map 45/45; other parties follow the vote-share rule; chips add up.
+- Deploy: backup elvote-v2-demo-api-20261205-0952.tgz; results.ts md5-checked; pm2 restarted, /health 200. OTA a5e795ce-f9ff-4f9b-b779-ee86cd66ef58; website swapped (backup web-elvote-v2-prod-* , previous at .prev).
+
+## 2026-12-05: one message page + delivery counts, push registration on every start, Needs you today in the menu (DEPLOYED ~10:18–10:35 UTC, NOT committed)
+- Owner "confirm" (R1–R4, N1). Spec docs/specs/message-one-page.md, TCs docs/test-cases/message-one-page.md. Server 393/393, app 289/289.
+- Server: team/message returns phones / appOnly. App: single route admin/message.tsx (hidden tab), (dashboard)/remind.tsx redirects, (more)/message.tsx removed;
+  registerPush in (tabs)/_layout; PushPrompt reason "messages" on Me + Settings; admin/needs.tsx + side-menu item with badge; dashboard box removed.
+- Deploy: backup elvote-v2-demo-api-20261205-1018.tgz; notifications.ts md5-checked; pm2 restarted, /health 200. OTA 3eff31ac-7a06-4404-b63b-047cf9a2f399; website swapped.
+- Waiting for the owner: real-phone push test (TC-MD-6).
+
+## 2026-12-05: website = phone menus, no house buttons / tip card, task notices + refresh, India time (DEPLOYED ~10:34 UTC, NOT committed)
+- Owner "confirm" (W1–W2, H1, T1–T2, Z1–Z2) + "no button like Go to house or person to mark" (tip card removed). Spec docs/specs/web-house-task-ist.md.
+- Server: lib/time.ts istToday; db/pools.ts timezone=Asia/Kolkata; drive create notifies volunteers (task_new, url /tasks); customers.ts / driveProgress use IST today.
+- App: features/shell/menu.ts (sections + webNav) used by SideMenu and both layouts; Home without house buttons / Tips; Tasks reload on focus, Bell → reload tasks, AppState → reload.
+- Deploy: backup elvote-v2-demo-api-20261205-1034.tgz; 5 files md5-checked (server customers.ts / notify.ts differed from git only in line endings);
+  pm2 restarted, /health 200; production connection check shows +05:30. OTA c00bba5b-3458-4845-9621-028e6469d723; website swapped (backup web-elvote-v2-prod-20261205-1039.tgz).

@@ -8,70 +8,14 @@ import { router, type Href } from 'expo-router';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import type { TFunction } from 'i18next';
 import { AppText, Icon } from '@/design/components';
 import { themed } from '@/design/theme';
 import { colors, radius, spacing } from '@/design/tokens';
 import { useActiveMembership, useSession } from '@/stores/session';
 import { useSignOut } from '@/features/session/useSignOut';
 import { adminApi } from '@/api/adminApi';
-
-type Item = { href: Href; label: string; icon: string; color: string; feature?: 'poll' | 'tasks' | 'surnames' | 'zones' | 'map' | 'issues'; needs?: 'block' | 'area' };
-type Section = { title: string; items: Item[] };
-
-function sections(role: 'admin' | 'volunteer', t: TFunction): Section[] {
-  if (role === 'admin') {
-    // spec admin-fixes-r1 A1–A5: Search voter and Zones · areas · booths added; Quiet volunteers and Map removed (Map is a
-    // tab; quiet volunteers are on the Dashboard); Zones renamed Zone setup; Sign out at the bottom.
-    return [
-      { title: t('side.today'), items: [
-        { href: '/admin/dashboard', label: t('admin.tabs.dashboard'), icon: 'speedometer', color: colors.accent },
-        { href: '/admin/search', label: t('side.search'), icon: 'search', color: colors.accent },
-        // spec nav-places P2: one item per place kind, all open the same page with that kind selected.
-        { href: '/admin/booths-all?by=zone', label: t('places.zones'), icon: 'location', color: colors.success },
-        { href: '/admin/booths-all?by=block', label: t('places.blocks'), icon: 'grid', color: colors.success, needs: 'block' },
-        { href: '/admin/booths-all?by=area', label: t('places.areas'), icon: 'layers', color: colors.success, needs: 'area' },
-        { href: '/admin/booths-all?by=booth', label: t('places.booths'), icon: 'business', color: colors.success },
-        { href: '/admin/team', label: t('admin.tabs.team'), icon: 'people', color: colors.success },
-        { href: '/admin/tasks', label: t('admin.tabs.tasks'), icon: 'flag', color: colors.iconTask, feature: 'tasks' },
-        { href: '/admin/issues', label: t('side.issues'), icon: 'alert-circle', color: colors.warning, feature: 'issues' },
-        { href: '/admin/calendar', label: t('events.title'), icon: 'calendar', color: colors.iconTask },
-      ] },
-      { title: t('side.win'), items: [
-        { href: '/admin/win-plan', label: t('win.title'), icon: 'trophy', color: colors.success },
-        { href: '/admin/trend', label: t('trend.title'), icon: 'trending-up', color: colors.warning },
-        { href: '/admin/surnames', label: t('asur.title'), icon: 'people-circle', color: colors.iconGender, feature: 'surnames' },
-      ] },
-      { title: t('side.polling'), items: [
-        { href: '/admin/polling', label: t('pd.title'), icon: 'navigate', color: colors.danger },
-        { href: '/admin/poll', label: t('admin.poll'), icon: 'checkbox', color: colors.success, feature: 'poll' },
-      ] },
-      { title: t('side.setup'), items: [
-        // spec dash-menu-text S1: Zone setup, Team QR and Banner are in Settings only.
-        { href: '/admin/trace', label: t('trace.title'), icon: 'git-commit', color: colors.text },
-        { href: '/admin/more', label: t('side.settings'), icon: 'settings', color: colors.textSecondary },
-      ] },
-    ];
-  }
-  return [
-    { title: t('side.work'), items: [
-      { href: '/home', label: t('tabs.home'), icon: 'home', color: colors.accent },
-      { href: '/voters', label: t('tabs.voters'), icon: 'people', color: colors.success },
-      { href: '/tasks', label: t('tasks.title'), icon: 'flag', color: colors.iconTask, feature: 'tasks' },
-      { href: '/issues', label: t('side.issues'), icon: 'alert-circle', color: colors.warning, feature: 'issues' },
-      // spec phones-meetings-search A5: no Calendar for volunteers (meetings are for admins only)
-      { href: '/surnames', label: t('surnames.title'), icon: 'people-circle', color: colors.iconGender, feature: 'surnames' },
-    ] },
-    { title: t('side.polling'), items: [
-      { href: '/poll', label: t('tabs.poll'), icon: 'checkbox', color: colors.success, feature: 'poll' },
-      { href: '/call-list', label: t('call.row'), icon: 'call', color: colors.success, feature: 'poll' },
-    ] },
-    { title: t('side.me'), items: [
-      { href: '/me', label: t('tabs.me'), icon: 'person-circle', color: colors.accent },
-      { href: '/language', label: t('side.language'), icon: 'language', color: colors.textSecondary },
-    ] },
-  ];
-}
+import { needsCount } from '@/features/easy/logic';
+import { sections, type Item } from './menu';
 
 export function SideMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation();
@@ -83,6 +27,8 @@ export function SideMenu({ open, onClose }: { open: boolean; onClose: () => void
   const mid = m?.id ?? '';
   const bq = useQuery({ queryKey: ['bstats', mid, '', '', ''], queryFn: () => adminApi.boothStats(mid, {}), enabled: open && m?.role === 'admin' && !!mid, staleTime: 5 * 60_000 });
   const has = { block: !!bq.data?.booths.some((b) => b.block), area: !!bq.data?.booths.some((b) => b.area) };
+  const dq = useQuery({ queryKey: ['dash', mid, '', 0], queryFn: () => adminApi.dashboard(mid, {}), enabled: open && m?.role === 'admin' && !!mid, staleTime: 5 * 60_000 });
+  const needs = needsCount(bq.data?.booths ?? [], dq.data?.quiet?.length ?? 0).total;
   if (!m) return null;
   const on = (f?: Item['feature'], needs?: Item['needs']) => (!f || m.features?.[f] !== false) && (!needs || has[needs]);
   const go = (href: Href) => { onClose(); router.push(href); };
@@ -113,10 +59,11 @@ export function SideMenu({ open, onClose }: { open: boolean; onClose: () => void
                 <View key={sec.title} style={s.section}>
                   <AppText variant="caption" weight="semibold" color={colors.textSecondary} style={s.secTitle}>{sec.title.toLocaleUpperCase()}</AppText>
                   {items.map((i) => (
-                    <Pressable key={String(i.href)} accessibilityRole="button" accessibilityLabel={i.label} onPress={() => go(i.href)}
+                    <Pressable key={String(i.href)} accessibilityRole="button" accessibilityLabel={i.href === '/admin/needs' && needs ? `${i.label}, ${needs}` : i.label} onPress={() => go(i.href)}
                       style={({ pressed }) => [s.item, pressed && { backgroundColor: colors.pressed }]}>
                       <View style={[s.icon, { backgroundColor: i.color }]}><Icon name={i.icon} size={18} color={colors.textOnAccent} /></View>
                       <AppText variant="body" style={s.flex} numberOfLines={1}>{i.label}</AppText>
+                      {i.href === '/admin/needs' && needs ? <View style={s.badge}><AppText variant="footnote" weight="bold" color={colors.textOnAccent}>{String(needs)}</AppText></View> : null}
                     </Pressable>
                   ))}
                 </View>
@@ -142,6 +89,7 @@ export function SideMenu({ open, onClose }: { open: boolean; onClose: () => void
 }
 
 const s = themed(() => StyleSheet.create({
+  badge: { minWidth: 26, height: 26, paddingHorizontal: 6, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.danger },
   wrap: { flex: 1, flexDirection: 'row', backgroundColor: colors.scrim },
   panel: { width: '82%', maxWidth: 340, backgroundColor: colors.bg, borderTopRightRadius: radius.lg, borderBottomRightRadius: radius.lg },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingBottom: spacing.md },

@@ -8,7 +8,13 @@ import { useGuard } from '@/features/session/Guard';
 import { useSyncEngine } from '@/features/sync/engine';
 import { useActiveMembership } from '@/stores/session';
 import { AppShell, type NavItem } from '@/features/shell/AppShell';
+import { webNav } from '@/features/shell/menu';
 import { PollingGate } from '@/features/pollingDay/PollingGate';
+import { registerPush } from '@/features/pollingDay/push';
+import { useEffect } from 'react';
+import { AppState } from 'react-native';
+import { queryClient } from '@/features/data';
+import { UNREAD_KEY } from '@/features/notifications/Bell';
 
 const ICONS: Record<string, [string, string]> = {
   home: ['home', 'home-outline'],
@@ -28,17 +34,20 @@ export default function TabsLayout() {
   const guard = useGuard('volunteer');
   const wide = useWide();
   const m = useActiveMembership();
+  // spec message-one-page R3: register this phone for team messages every time the app opens (after sign-out, reinstall, new phone).
+  useEffect(() => { if (m?.id) void registerPush(); }, [m?.id]);
+  // spec web-house-task-ist T2: coming back to the app reloads the task list and the 🔔 count (a new task may be waiting).
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') { void queryClient.invalidateQueries({ queryKey: ['tasks'] }); void queryClient.invalidateQueries({ queryKey: UNREAD_KEY }); }
+    });
+    return () => sub.remove();
+  }, []);
   useSyncEngine(); // sync mode set by the super-admin (spec sync-modes S3)
   const on = (k: 'poll' | 'tasks' | 'surnames') => m?.features?.[k] !== false;
   if (guard) return guard;
-  const nav: NavItem[] = [
-    { path: '/home', label: t('tabs.home'), icon: ICONS.home, also: ['/stats'] },
-    { path: '/voters', label: t('tabs.voters'), icon: ICONS.voters, also: ['/slip'] },
-    { path: '/poll', label: t('tabs.poll'), icon: ICONS.poll, also: ['/help'] },
-    { path: '/tasks', label: t('tasks.title'), icon: ['flag', 'flag-outline'] },
-    { path: '/surnames', label: t('surnames.title'), icon: ['people-circle', 'people-circle-outline'] },
-    { path: '/me', label: t('tabs.me'), icon: ICONS.me },
-  ].filter((it) => !((it.path === '/poll' && !on('poll')) || (it.path === '/tasks' && !on('tasks')) || (it.path === '/surnames' && !on('surnames')))) as NavItem[];
+  // spec web-house-task-ist W2: the website's left menu = the phone's side menu (one shared list).
+  const nav: NavItem[] = webNav('volunteer', t, { features: m?.features, has: { block: false, area: false } });
   const tabs = (
     <Tabs
       key={m?.id ?? 'none'}
