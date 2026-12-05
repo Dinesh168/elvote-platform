@@ -1,10 +1,11 @@
-import { useBoothText, useRegionalData } from '@/features/data';
+import { useRegionalData } from '@/features/data';
 import { useQuery } from '@tanstack/react-query';
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { adminApi, type SurnameCounts, type SurnamePlace } from '@/api/adminApi';
-import { AppText, Group, Icon, LargeTitle, Row, Screen, SegmentedControl, Select, Sheet } from '@/design/components';
+import { AppText, Icon, LargeTitle, Screen, SegmentedControl, Select } from '@/design/components';
 import { MultiSelect } from '@/design/components/MultiSelect';
 import { placeKinds, placeOptions, type PlaceKind } from '@/features/trend/places';
 import { themed } from '@/design/theme';
@@ -32,7 +33,6 @@ export default function AdminSurnames() {
   const [picks, setPicks] = useState<string[]>([]);
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<'count' | 'az'>('count');
-  const [open, setOpen] = useState<Item | null>(null);
   const place: SurnamePlace = kind !== 'assembly' && picks.length ? { kind, keys: [...picks].sort() } : {};
   // The whole-assembly answer carries the place lists for the picker; it stays loaded while places are ticked.
   const baseQ = useQuery({ queryKey: ['surnames', mid, '', ''], queryFn: () => adminApi.surnames(mid), enabled: !!mid });
@@ -91,7 +91,8 @@ export default function AdminSurnames() {
             const met = pct(item.met, item.total);
             const our = pct(item.our, item.total);
             return (
-              <Pressable onPress={() => setOpen(item)} accessibilityRole="button"
+              // spec drive-places S1: the surname opens its own page; Back returns to this list as it was.
+              <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/admin/surname', params: { ...(item.surname === null ? { none: '1' } : { surname: item.surname }), ...(place.kind ? { kind: place.kind, keys: (place.keys ?? []).join('|') } : {}) } })}
                 style={({ pressed }) => [s.row, index === 0 && s.first, index === rows.length - 1 && s.last, pressed && s.pressed]}
                 accessibilityLabel={t('asur.a11y', { name: item.label, n: fmt(item.total), met, our })}>
                 <View style={s.rowTop}>
@@ -109,35 +110,7 @@ export default function AdminSurnames() {
           }}
         />
       )}
-      {open ? <SurnameBoothsSheet mid={mid} item={open} place={place} onClose={() => setOpen(null)} /> : null}
     </Screen>
-  );
-}
-
-/** spec surnames-places A3: one surname booth by booth inside the chosen place (counts only). */
-function SurnameBoothsSheet({ mid, item, place, onClose }: { mid: string; item: Item; place: SurnamePlace; onClose: () => void }) {
-  const { t } = useTranslation();
-  const { boothLabel } = useBoothText();
-  const q = useQuery({
-    queryKey: ['surnameBooths', mid, item.surname ?? '', place.kind ?? '', place.keys?.join('|') ?? ''],
-    queryFn: () => adminApi.surnameBooths(mid, item.surname, place),
-    enabled: !!mid,
-  });
-  const d = q.data;
-  return (
-    <Sheet visible title={item.label} onClose={onClose}>
-      {!d ? <QueryState loading={q.isLoading} error={q.isError} err={q.error} onRetry={() => void q.refetch()} /> : (
-        <View style={s.sheet}>
-          <AppText variant="headline">{t('asur.totalN', { n: fmt(d.total) })}</AppText>
-          <Group header={t('asur.inBooths')}>
-            {d.booths.map((b, i) => (
-              <Row key={b.no} title={boothLabel(b.no, b.name)} value={fmt(b.total)}
-                subtitle={t('asur.boothRow', { n: fmt(b.total), met: pct(b.met, b.total), our: pct(b.our, b.total) })} last={i === d.booths.length - 1} />
-            ))}
-          </Group>
-        </View>
-      )}
-    </Sheet>
   );
 }
 
@@ -156,5 +129,4 @@ const s = themed(() => StyleSheet.create({
   fill: { height: 6 },
   empty: { padding: spacing.xxl },
   pressed: { opacity: 0.7 },
-  sheet: { padding: spacing.lg, gap: spacing.md },
 }));

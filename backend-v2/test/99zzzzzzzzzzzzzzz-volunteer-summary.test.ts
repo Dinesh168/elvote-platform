@@ -148,7 +148,7 @@ describe('B1 / A1 the summary of one volunteer', () => {
   it('TC-VS-7 task completion for the volunteer’s booths', async () => {
     const today = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
     const end = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
-    const c = await adm.post(`/v1/m/${mid}/drives`, { kind: 'women', startsOn: today, endsOn: end, scope: 'booths', booths: [113] });
+    const c = await adm.post(`/v1/m/${mid}/drives`, { kind: 'other', customName: 'VS women test', segment: { gender: 'F' }, startsOn: today, endsOn: end, scope: 'booths', booths: [113] }); // spec drive-places D3: sample data already runs a Women task; an own "Other" task (women only) avoids the duplicate rule
     expect(c.statusCode).toBe(200);
     driveId = c.json().id;
     const target = (await st.query<{ n: number }>(

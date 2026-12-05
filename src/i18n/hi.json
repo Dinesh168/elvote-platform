@@ -460,7 +460,14 @@
     },
     "review": "देखें",
     "visitsToday": "आज {{n}} मुलाक़ातें",
-    "pendingShort": "अनुरोध"
+    "pendingShort": "अनुरोध",
+    "coveredBy": "{{end}} तक {{task}} में पहले से",
+    "leftOutSoon_one": "1 बूथ में यह काम पहले से है — उसे छोड़ दिया जाएगा",
+    "leftOutSoon_other": "{{count}} बूथों में यह काम पहले से है — उन्हें छोड़ दिया जाएगा",
+    "leftOut_one": "1 बूथ में यह काम पहले से था, इसलिए छोड़ा गया: {{booths}}",
+    "leftOut_other": "{{count}} बूथों में यह काम पहले से था, इसलिए छोड़े गए: {{booths}}",
+    "allCovered": "इन सभी बूथों में इन तारीखों के लिए यह काम पहले से है।",
+    "driveCreated": "काम बन गया"
   },
   "platform": {
     "title": "सभी राज्य",

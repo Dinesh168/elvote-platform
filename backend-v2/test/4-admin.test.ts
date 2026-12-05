@@ -156,7 +156,7 @@ describe('B9 drives', () => {
     const zones = (await adm.get(`/v1/m/${mid}/zones`)).json().zones;
     const today = new Date().toISOString().slice(0, 10);
     const end = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
-    const c = await adm.post(`/v1/m/${mid}/drives`, { kind: 'women', startsOn: today, endsOn: end, scope: 'zones', zoneIds: [zones[0].id] });
+    const c = await adm.post(`/v1/m/${mid}/drives`, { kind: 'other', customName: 'B9 women test', segment: { gender: 'F' }, startsOn: today, endsOn: end, scope: 'zones', zoneIds: [zones[0].id] }); // spec drive-places D3: sample data already runs a Women task; an own "Other" task (women only) avoids the duplicate rule
     expect(c.statusCode).toBe(200);
     const list = (await adm.get(`/v1/m/${mid}/drives`)).json();
     const d = list.find((x: { id: string }) => x.id === c.json().id);

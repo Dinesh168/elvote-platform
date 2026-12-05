@@ -57,7 +57,7 @@ export interface VolunteerSummary {
   pollDay: { marked: number; left: number; stillAway: number; locationOff: number } | null;
 }
 export interface TeamMember { membershipId: string; userId: string; name: string; mobile: string; epic: string | null; role: 'admin' | 'volunteer'; status: string; requestedAt: string; rejectReason: string | null; booths: number[]; contactedToday: number; contactedTotal: number; lastSyncAt?: string | null; unsent?: number; paused?: boolean; pausedBy?: 'admin' | 'super_admin' | null }
-export interface Drive { id: string; kind: string; name: string; startsOn: string; endsOn: string; scope: string; status: 'not_started' | 'ongoing' | 'completed'; daysLeft: number; targeted: number; completed: number; pct: number; byZone: { zone: string; targeted: number; completed: number; pct: number }[] }
+export interface Drive { id: string; kind: string; name: string; startsOn: string; endsOn: string; scope: string; scopeKind?: string; scopeNames?: string[]; status: 'not_started' | 'ongoing' | 'completed'; daysLeft: number; targeted: number; completed: number; pct: number; byZone: { zone: string; targeted: number; completed: number; pct: number }[] }
 export interface Poll { total: number; voted: number; pct: number; notVoted: { our: number; target: number; opp: number }; helpPending: number; zones: { name: string; total: number; voted: number; pct: number }[]; booths: { no: number; name: string; total: number; voted: number; pct: number; ourNotVoted: number; helpPending: number }[] }
 export interface MapBooth {
   no: number; name: string; lat: number | null; lng: number | null; total: number; met: number; our: number; target: number; opp: number; strength: string; zone: string | null; pct: number;
@@ -129,8 +129,14 @@ export const adminApi = {
   joinCode: (mid: string) => http.get<{ code: string | null; exists: boolean }>(`${m(mid)}/join-code`),
   adoptJoinCode: (mid: string, code: string) => http.put<{ code: string }>(`${m(mid)}/join-code`, { code }),
   drives: (mid: string) => http.get<Drive[]>(`${m(mid)}/drives`),
-  createDrive: (mid: string, d: { kind: string; customName?: string; startsOn: string; endsOn: string; scope: 'all' | 'zones' | 'booths'; zoneIds?: string[]; booths?: number[] }) =>
-    http.post<{ id: string }>(`${m(mid)}/drives`, d),
+  /** spec drive-places D1/D3: whole assembly or several zones / blocks / areas / booths; booths already in a running task of this type are left out. */
+  createDrive: (mid: string, d: { kind: string; customName?: string; startsOn: string; endsOn: string; scope: 'all' | 'zones' | 'blocks' | 'areas' | 'booths'; zoneIds?: string[]; blocks?: string[]; areas?: string[]; booths?: number[] }) =>
+    http.post<{ id: string; leftOut: number[]; booths: number }>(`${m(mid)}/drives`, d),
+  /** spec drive-places D1: the place lists for the task form. */
+  places: (mid: string) => http.get<TrendPlaces>(`${m(mid)}/places`),
+  /** spec drive-places D3: booths a running task of this type already covers for these dates. */
+  coveredBooths: (mid: string, q: { kind: string; customName?: string; startsOn: string; endsOn: string }) =>
+    http.get<{ booths: { no: number; task: string; endsOn: string }[] }>(`${m(mid)}/drives/covered${qs(q)}`),
   deleteDrive: (mid: string, id: string) => http.del(`${m(mid)}/drives/${id}`),
   poll: (mid: string) => http.get<Poll>(`${m(mid)}/poll`),
   map: (mid: string) => http.get<MapBooth[]>(`${m(mid)}/map`),

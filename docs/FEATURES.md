@@ -289,3 +289,7 @@ block and locations loaded from the owner's sheet.
 - Volunteer Home: no "Go to a house", "Open last house" or tip card at the top.
 - New task → volunteers of its booths get an in-app notice + phone notification; their Tasks list reloads when opened, on a new notice and when the app comes back.
 - Server works in India time (database sessions Asia/Kolkata).
+
+## 2026-12-05: tasks by place + surname page (spec drive-places)
+- New task → Where: Whole assembly · Zones · Blocks · Areas · Booths (tick several). Booths already in a running task of the same type are greyed / left out ("N booths already have this task"). Task list shows what each task covers.
+- Surnames: tapping a surname opens its own page (booth by booth); Back returns to the list as it was.

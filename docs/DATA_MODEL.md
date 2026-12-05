@@ -339,3 +339,6 @@ Block Punjabi names: `backend-v2/scripts/data/pb-blocks.json`.
 
 ## 2026-12-05: contact_events per-person index (state/021, spec volunteer-summary)
 - `CREATE INDEX contact_events_user ON contact_events (party_id, ac_no, user_id, at)` (partitioned: created on every partition). Used by the volunteer summary and the Team list counts. No new tables or columns.
+
+## 2026-12-05: drives.scope_kind / scope_names (state/022, spec drive-places)
+- `drives.scope_kind text NULL` ('all','zones','blocks','areas','booths') and `drives.scope_names text[] NOT NULL DEFAULT '{}'`: what a task was set for. Additive; existing rows unchanged. New tasks store their booths in drive_scope (booth rows) and `scope` = 'all' or 'booths'.

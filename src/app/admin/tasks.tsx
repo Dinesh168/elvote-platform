@@ -4,7 +4,12 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { adminApi, type Drive } from '@/api/adminApi';
-import { AppText, BarList, Button, ChoiceRow, Field, Group, LargeTitle, ProgressBar, Row, Screen, SegmentedControl, Sheet } from '@/design/components';
+import { AppText, BarList, Button, ChoiceRow, Field, Group, LargeTitle, ProgressBar, Row, Screen, Select, Sheet } from '@/design/components';
+import { MultiSelect } from '@/design/components/MultiSelect';
+import { placeKinds, placeOptions, type PlaceKind } from '@/features/trend/places';
+import { leftOutBooths, scopeLine } from '@/features/tasks/drivePlaces';
+import { dayKey } from '@/features/events/logic';
+import { useRegionalData } from '@/features/data';
 import { useWide } from '@/design/layout';
 import { colors, radius, spacing } from '@/design/tokens';
 import { QueryState } from '@/features/common/QueryState';
@@ -13,7 +18,6 @@ import { TeamBar } from '@/features/shell/TeamBar';
 import { SyncBadge } from '@/features/sync/SyncBadge';
 
 const KINDS = ['women', 'first_time', 'young', 'senior', 'target', 'our', 'migrated', 'other'] as const;
-const iso = (d: Date) => d.toISOString().slice(0, 10);
 const fmt = (n: number) => n.toLocaleString('en-IN');
 
 /** A-TASK-1/2: drives with targeted vs completed, status and days left; create a drive. */
@@ -43,6 +47,8 @@ export default function Tasks() {
                   <AppText variant="caption" weight="semibold" color={d.status === 'ongoing' ? colors.accent : colors.textSecondary}>{t(`admin.status.${d.status}`)}</AppText>
                 </View>
               </View>
+              {/* spec drive-places D2: what the task was set for */}
+              <AppText variant="callout" color={colors.textSecondary} numberOfLines={1}>{scopeLine(t, d.scopeKind ?? d.scope, d.scopeNames ?? [])}</AppText>
               <AppText variant="callout" color={colors.textSecondary}>
                 {`${d.startsOn} → ${d.endsOn}${d.status === 'ongoing' ? ` · ${t('admin.daysLeft', { n: d.daysLeft })}` : ''}`}
               </AppText>
@@ -66,22 +72,55 @@ export default function Tasks() {
 
 function NewDrive({ mid, onDone }: { mid: string; onDone: () => void }) {
   const { t } = useTranslation();
-  const zonesQ = useQuery({ queryKey: ['zones', mid], queryFn: () => adminApi.zones(mid) });
+  const regional = useRegionalData();
+  // spec drive-places D1: Whole assembly · Zones · Blocks · Areas · Booths (only kinds this assembly has); tick several.
+  const placesQ = useQuery({ queryKey: ['places', mid], queryFn: () => adminApi.places(mid), enabled: !!mid });
   const [kind, setKind] = useState<(typeof KINDS)[number]>('women');
   const [custom, setCustom] = useState('');
-  const [start, setStart] = useState(() => iso(new Date()));
-  const [end, setEnd] = useState(() => iso(new Date(Date.now() + 14 * 86_400_000)));
-  const [scope, setScope] = useState<'all' | 'zones'>('all');
-  const [zones, setZones] = useState<string[]>([]);
+  const [start, setStart] = useState(() => dayKey(new Date()));
+  const [end, setEnd] = useState(() => dayKey(new Date(Date.now() + 14 * 86_400_000)));
+  const [where, setWhere] = useState<PlaceKind>('assembly');
+  const [picks, setPicks] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<{ leftOut: number[] } | null>(null);
   const [step, setStep] = useState<'kind' | 'details'>('kind');
-  const save = () =>
-    adminApi.createDrive(mid, { kind, customName: kind === 'other' ? custom.trim() : undefined, startsOn: start, endsOn: end, scope, zoneIds: scope === 'zones' ? zones : undefined })
-      .then(onDone, (e: Error) => setError(e.message));
+  const kinds = placeKinds(placesQ.data);
+  // D3: booths a running task of this type already covers for these dates (greyed; left out on save).
+  const datesOk = /^\d{4}-\d{2}-\d{2}$/.test(start) && /^\d{4}-\d{2}-\d{2}$/.test(end) && end >= start;
+  const covQ = useQuery({
+    queryKey: ['driveCovered', mid, kind, custom.trim(), start, end],
+    queryFn: () => adminApi.coveredBooths(mid, { kind, customName: kind === 'other' ? custom.trim() : undefined, startsOn: start, endsOn: end }),
+    enabled: !!mid && datesOk && (kind !== 'other' || custom.trim().length >= 2),
+  });
+  const covered = covQ.data?.booths ?? [];
+  const covMap = new Map(covered.map((c) => [String(c.no), c]));
+  const options = placeOptions(placesQ.data, where, regional).map((o) => {
+    const c = where === 'booth' ? covMap.get(o.value) : undefined;
+    return { ...o, label: o.value === 'none' ? t('trend.noZone') : c ? `${o.label} · ${t('admin.coveredBy', { task: c.task, end: c.endsOn })}` : o.label };
+  });
+  const willLeave = where === 'booth' ? leftOutBooths(picks, covered) : where === 'assembly' ? covered.map((c) => c.no) : [];
+  const SCOPE: Record<PlaceKind, 'all' | 'zones' | 'blocks' | 'areas' | 'booths'> = { assembly: 'all', zone: 'zones', block: 'blocks', area: 'areas', booth: 'booths' };
+  const save = () => {
+    setError(null);
+    const scope = SCOPE[where];
+    const keep = where === 'booth' ? picks.filter((p) => !covMap.has(p)) : picks;
+    adminApi.createDrive(mid, {
+      kind, customName: kind === 'other' ? custom.trim() : undefined, startsOn: start, endsOn: end, scope,
+      zoneIds: scope === 'zones' ? picks : undefined, blocks: scope === 'blocks' ? picks : undefined, areas: scope === 'areas' ? picks : undefined,
+      booths: scope === 'booths' ? keep.map(Number) : undefined,
+    }).then((r) => (r.leftOut.length || willLeave.length ? setResult({ leftOut: [...new Set([...willLeave, ...r.leftOut])] }) : onDone()), (e: Error) => setError(e.message));
+  };
+  const noneLeft = where === 'booth' && picks.length > 0 && picks.every((p) => covMap.has(p));
 
   return (
     <Sheet visible title={t('admin.newDrive')} onClose={onDone}>
-      {step === 'kind' ? (
+      {result ? (
+        <View style={s.form}>
+          <AppText variant="headline" accessibilityRole="alert">{t('admin.driveCreated')}</AppText>
+          <AppText variant="callout" color={colors.textSecondary}>{t('admin.leftOut', { count: result.leftOut.length, booths: result.leftOut.join(', ') })}</AppText>
+          <Button label={t('common.done')} onPress={onDone} />
+        </View>
+      ) : step === 'kind' ? (
         KINDS.map((k, i) => <ChoiceRow key={k} title={t(`admin.kinds.${k}`)} selected={k === kind} onPress={() => { setKind(k); setStep('details'); }} last={i === KINDS.length - 1} />)
       ) : (
         <View style={s.form}>
@@ -91,22 +130,16 @@ function NewDrive({ mid, onDone }: { mid: string; onDone: () => void }) {
             <View style={s.flex}><Field label={t('admin.start')} value={start} onChangeText={setStart} /></View>
             <View style={s.flex}><Field label={t('admin.end')} value={end} onChangeText={setEnd} /></View>
           </View>
-          <SegmentedControl<'all' | 'zones'> label={t('admin.where')} value={scope} onChange={setScope}
-            options={[{ value: 'all', label: t('admin.allBooths') }, { value: 'zones', label: t('admin.someZones') }]} />
-          {scope === 'zones' ? (
-            <View style={s.chips}>
-              {(zonesQ.data?.zones ?? []).map((z) => {
-                const on = zones.includes(z.id);
-                return (
-                  <Pressable key={z.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => setZones((x) => (on ? x.filter((y) => y !== z.id) : [...x, z.id]))} style={[s.chip, on && s.chipOn]}>
-                    <AppText variant="callout" weight="semibold" color={on ? colors.textOnAccent : colors.text}>{`${on ? '✓ ' : ''}${z.name}`}</AppText>
-                  </Pressable>
-                );
-              })}
-            </View>
+          <Select<PlaceKind> label={t('admin.where')} value={where} onChange={(v) => { setWhere(v); setPicks([]); }}
+            options={kinds.map((k) => ({ value: k, label: t(`trend.kind.${k}`) }))} />
+          {where !== 'assembly' ? (
+            <MultiSelect label={t(`trend.pick.${where}`)} placeholder={t(`trend.pick.${where}`)} options={options} values={picks} onChange={setPicks}
+              doneLabel={(n) => t('mv.doneN', { n })} allLabel={t('mv.selectAll')} moreLabel={(n) => t('mv.more', { n })} />
           ) : null}
+          {willLeave.length ? <AppText variant="footnote" color={colors.warning}>{t('admin.leftOutSoon', { count: willLeave.length })}</AppText> : null}
+          {noneLeft ? <AppText variant="footnote" color={colors.danger}>{t('admin.allCovered')}</AppText> : null}
           {error ? <AppText variant="footnote" color={colors.danger}>{error}</AppText> : null}
-          <Button label={t('admin.create')} disabled={(kind === 'other' && custom.trim().length < 2) || (scope === 'zones' && !zones.length)} onPress={() => void save()} />
+          <Button label={t('admin.create')} disabled={(kind === 'other' && custom.trim().length < 2) || (where !== 'assembly' && !picks.length) || noneLeft || !datesOk} onPress={save} />
         </View>
       )}
     </Sheet>

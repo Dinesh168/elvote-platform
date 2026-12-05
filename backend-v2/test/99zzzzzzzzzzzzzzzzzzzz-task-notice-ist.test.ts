@@ -59,7 +59,7 @@ afterAll(async () => {
 describe('T1 a new task reaches the volunteers who should do it', () => {
   it('TC-TN-1 booth-113 volunteer gets the in-app notice and a push; the booth-101 volunteer does not', async () => {
     const today = istToday();
-    const r = await adm.post(`/v1/m/${mid}/drives`, { kind: 'women', startsOn: today, endsOn: today, scope: 'booths', booths: [113] });
+    const r = await adm.post(`/v1/m/${mid}/drives`, { kind: 'other', customName: 'TN test task', startsOn: today, endsOn: today, scope: 'booths', booths: [113] }); // spec drive-places D3: sample data already runs a Women task; an own "Other" task (women only) avoids the duplicate rule
     expect(r.statusCode).toBe(200);
     driveId = r.json().id;
     const got = (await core.query<{ user_id: string; url: string | null }>(

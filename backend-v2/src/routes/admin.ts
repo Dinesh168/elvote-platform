@@ -521,53 +521,84 @@ export async function adminRoutes(app: FastifyInstance) {
   app.get('/v1/m/:mid/drives', async (req) => {
     const { m, pool } = await admin(req, 'tasks');
     return inParty(pool, m.partyId, async (c) => {
-      const d = await c.query<{ id: string; kind: string; custom_name: string | null; segment: Segment; starts_on: string; ends_on: string; scope: string }>(
-        `SELECT id, kind, custom_name, segment, to_char(starts_on, 'YYYY-MM-DD') AS starts_on, to_char(ends_on, 'YYYY-MM-DD') AS ends_on, scope
+      const d = await c.query<{ id: string; kind: string; custom_name: string | null; segment: Segment; starts_on: string; ends_on: string; scope: string; scope_kind: string | null; scope_names: string[] }>(
+        `SELECT id, kind, custom_name, segment, to_char(starts_on, 'YYYY-MM-DD') AS starts_on, to_char(ends_on, 'YYYY-MM-DD') AS ends_on, scope, scope_kind, scope_names
            FROM drives WHERE party_id = $1 AND ac_no = $2 AND deleted_at IS NULL ORDER BY starts_on DESC`, [m.partyId, m.acNo]);
       const out = [];
-      for (const x of d.rows) out.push({ ...(await driveProgress(c, m, x)) });
+      // spec drive-places D2: what the task was set for (older tasks: their scope only).
+      for (const x of d.rows) out.push({ ...(await driveProgress(c, m, x)), scopeKind: x.scope_kind ?? (x.scope === 'all' ? 'all' : x.scope), scopeNames: x.scope_names ?? [] });
       return out;
     });
   });
 
+  // spec drive-places D1: the place lists for the task form (same as Surnames / Trend).
+  app.get('/v1/m/:mid/places', async (req) => {
+    const { m, pool } = await admin(req);
+    return surnamePlaces(pool, m);
+  });
+
+  // spec drive-places D3: booths already in a running task of this type for these dates (the form greys them).
+  app.get('/v1/m/:mid/drives/covered', async (req) => {
+    const { m, pool } = await admin(req, 'tasks');
+    const q = parse(z.object({ kind: DriveKind, customName: z.string().trim().max(60).optional(), startsOn: DateStr, endsOn: DateStr }), req.query);
+    const cov = await inParty(pool, m.partyId, (c) => coveredBooths(c, m, q.kind, q.customName ?? null, q.startsOn, q.endsOn));
+    return { booths: [...cov.entries()].sort((a, b) => a[0] - b[0]).map(([no, x]) => ({ no, task: x.task, endsOn: x.endsOn })) };
+  });
+
   app.post('/v1/m/:mid/drives', async (req) => {
     const { m, pool } = await admin(req, 'tasks');
+    const Name = z.string().trim().min(1).max(120);
     const b = parse(z.object({
-      kind: z.enum(['women', 'first_time', 'young', 'target', 'our', 'senior', 'migrated', 'other']),
+      kind: DriveKind,
       customName: z.string().trim().min(2).max(60).optional(),
       segment: z.object({ gender: z.enum(['M', 'F', 'T']).optional(), ageMin: z.number().int().min(18).max(120).optional(), ageMax: z.number().int().min(18).max(120).optional() }).optional(),
       startsOn: DateStr, endsOn: DateStr,
-      scope: z.enum(['all', 'zones', 'booths']),
-      zoneIds: z.array(Uuid).max(50).optional(),
+      // spec drive-places D1: whole assembly or several zones / blocks / areas / booths
+      scope: z.enum(['all', 'zones', 'blocks', 'areas', 'booths']),
+      zoneIds: z.array(z.string().trim().max(60)).max(50).optional(),
+      blocks: z.array(Name).max(500).optional(),
+      areas: z.array(Name).max(500).optional(),
       booths: z.array(PartNo).max(500).optional(),
     }).refine((x) => x.kind !== 'other' || !!x.customName, 'Type a name for "Other"').refine((x) => x.endsOn >= x.startsOn, 'End date is before the start date'), req.body);
     const segment = b.kind === 'other' ? b.segment ?? {} : DRIVE_SEGMENTS[b.kind];
-    const id = await inParty(pool, m.partyId, async (c) => {
+    const KIND = { zones: 'zone', blocks: 'block', areas: 'area', booths: 'booth' } as const;
+    const keys = b.scope === 'zones' ? b.zoneIds ?? [] : b.scope === 'blocks' ? b.blocks ?? [] : b.scope === 'areas' ? b.areas ?? [] : b.scope === 'booths' ? (b.booths ?? []).map(String) : [];
+    if (b.scope !== 'all' && !keys.length) throw invalid('scope_empty', 'Pick at least one place.');
+    // D2: places → booths now (later zone / booth-data changes cannot empty the task); D3-a: each booth once.
+    const all = (await pool.query<{ part_no: number }>('SELECT part_no FROM booths WHERE ac_no = $1 AND deleted_at IS NULL ORDER BY part_no', [m.acNo])).rows.map((x) => x.part_no);
+    const picked = b.scope === 'all' ? all : (await partsOf(pool, m, KIND[b.scope], keys) ?? []).filter((p) => all.includes(p));
+    const parts = [...new Set(picked)].sort((x, y) => x - y);
+    if (!parts.length) throw invalid('scope_empty', 'Pick at least one place.');
+    const names = b.scope === 'zones'
+      ? await inParty(pool, m.partyId, async (c) => {
+        const z0 = await c.query<{ id: string; name: string }>('SELECT id::text, name FROM zones WHERE party_id = $1 AND ac_no = $2 AND id::text = ANY($3::text[]) ORDER BY number', [m.partyId, m.acNo, keys]);
+        return [...z0.rows.map((x) => x.name), ...(keys.includes('none') ? ['No zone'] : [])];
+      })
+      : b.scope === 'booths' ? parts.map(String) : b.scope === 'all' ? [] : [...new Set(keys.map((k) => k.trim()))];
+    const out = await inParty(pool, m.partyId, async (c) => {
+      // D3-b: one create at a time per assembly, then leave out booths a running task of this type already covers.
+      await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`drive:${m.partyId}:${m.acNo}`]);
+      const cov = await coveredBooths(c, m, b.kind, b.customName ?? null, b.startsOn, b.endsOn);
+      const leftOut = parts.filter((p) => cov.has(p));
+      const keep = parts.filter((p) => !cov.has(p));
+      if (!keep.length) throw conflict('already_covered', 'This task already runs in all these booths for these dates.');
+      const whole = b.scope === 'all' && !leftOut.length;
       const r = await c.query<{ id: string }>(
-        `INSERT INTO drives (party_id, ac_no, kind, custom_name, segment, starts_on, ends_on, scope, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
-        [m.partyId, m.acNo, b.kind, b.kind === 'other' ? b.customName : null, JSON.stringify(segment), b.startsOn, b.endsOn, b.scope, m.userId]);
+        `INSERT INTO drives (party_id, ac_no, kind, custom_name, segment, starts_on, ends_on, scope, created_by, scope_kind, scope_names)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+        [m.partyId, m.acNo, b.kind, b.kind === 'other' ? b.customName : null, JSON.stringify(segment), b.startsOn, b.endsOn, whole ? 'all' : 'booths', m.userId, b.scope, names]);
       const did = r.rows[0].id;
-      if (b.scope === 'zones') {
-        const zs = await c.query<{ id: string }>('SELECT id FROM zones WHERE party_id = $1 AND ac_no = $2 AND id = ANY($3::uuid[])', [m.partyId, m.acNo, b.zoneIds ?? []]);
-        if (!zs.rowCount) throw invalid('scope_empty', 'Pick at least one zone.');
-        for (const z0 of zs.rows) await c.query('INSERT INTO drive_scope (drive_id, zone_id) VALUES ($1,$2)', [did, z0.id]);
-      } else if (b.scope === 'booths') {
-        const bs = await c.query<{ id: string }>('SELECT id FROM booths WHERE ac_no = $1 AND part_no = ANY($2::smallint[])', [m.acNo, b.booths ?? []]);
-        if (!bs.rowCount) throw invalid('scope_empty', 'Pick at least one booth.');
-        for (const b0 of bs.rows) await c.query('INSERT INTO drive_scope (drive_id, booth_id) VALUES ($1,$2)', [did, b0.id]);
-      }
-      return did;
+      if (!whole) await c.query('INSERT INTO drive_scope (drive_id, booth_id) SELECT $1, id FROM booths WHERE ac_no = $2 AND part_no = ANY($3::smallint[]) AND deleted_at IS NULL', [did, m.acNo, keep]);
+      return { id: did, leftOut, keep: whole ? null : keep };
     });
-    await audit({ actor: m.userId, role: actorRole(m), action: 'drive.create', partyId: m.partyId, stateCode: m.stateCode, acNo: m.acNo, entity: 'drive', entityId: id });
-    // spec web-house-task-ist T1: the volunteers of the drive's booths get an in-app notice + phone notification (tap → Tasks).
-    const parts = b.scope === 'all' ? null : b.scope === 'booths' ? b.booths ?? [] : (await inParty(pool, m.partyId, (c) => c.query<{ part_no: number }>(
-      'SELECT DISTINCT b.part_no FROM drive_scope s JOIN zone_booths zb ON zb.zone_id = s.zone_id JOIN booths b ON b.id = zb.booth_id WHERE s.drive_id = $1', [id]))).rows.map((x) => x.part_no);
+    await audit({ actor: m.userId, role: actorRole(m), action: 'drive.create', partyId: m.partyId, stateCode: m.stateCode, acNo: m.acNo, entity: 'drive', entityId: out.id, details: { scope: b.scope, booths: out.keep?.length ?? 'all', leftOut: out.leftOut.length } });
+    // spec web-house-task-ist T1: the volunteers of the task's booths get an in-app notice + phone notification (tap → Tasks).
     const to = (await core.query<{ user_id: string }>(
       `SELECT DISTINCT ms.user_id FROM memberships ms JOIN membership_booths mb ON mb.membership_id = ms.id
         WHERE ms.party_constituency_id = $1 AND ms.status = 'approved' AND ms.role = 'volunteer' AND NOT COALESCE(ms.paused, false) AND NOT mb.requested
-          AND ($2::smallint[] IS NULL OR mb.part_no = ANY($2::smallint[]))`, [m.partyAcId, parts])).rows.map((x) => x.user_id);
+          AND ($2::smallint[] IS NULL OR mb.part_no = ANY($2::smallint[]))`, [m.partyAcId, out.keep])).rows.map((x) => x.user_id);
     await notify(to, 'task_new', { name: b.kind === 'other' ? b.customName ?? '' : DRIVE_NAMES[b.kind], end: b.endsOn }, m.partyAcId);
-    return { id };
+    return { id: out.id, leftOut: out.leftOut, booths: out.keep?.length ?? parts.length };
   });
 
   app.delete('/v1/m/:mid/drives/:driveId', async (req) => {
@@ -693,6 +724,32 @@ export async function adminRoutes(app: FastifyInstance) {
       notInRollList: list.rows.map((x) => ({ epic: x.epic, name: x.name, nameLocal: x.name_local, booth: x.part_no, sno: x.sno })),
     };
   });
+}
+
+const DriveKind = z.enum(['women', 'first_time', 'young', 'target', 'our', 'senior', 'migrated', 'other']);
+
+/**
+ * spec drive-places D3: booths already in a running task of the same type (same kind; "Other" = same name, any case) whose
+ * dates overlap [start, end] → booth number → that task's name and end day. A whole-assembly task covers every booth.
+ */
+async function coveredBooths(c: pg.PoolClient, m: Membership, kind: string, customName: string | null, start: string, end: string) {
+  const r = await c.query<{ kind: string; custom_name: string | null; ends_on: string; scope: string; parts: number[] | null }>(
+    `SELECT d.kind, d.custom_name, to_char(d.ends_on, 'YYYY-MM-DD') AS ends_on, d.scope,
+            (SELECT array_agg(DISTINCT b.part_no) FROM drive_scope s LEFT JOIN zone_booths zb ON zb.zone_id = s.zone_id
+               JOIN booths b ON b.id = COALESCE(s.booth_id, zb.booth_id) WHERE s.drive_id = d.id) AS parts
+       FROM drives d
+      WHERE d.party_id = $1 AND d.ac_no = $2 AND d.deleted_at IS NULL AND d.kind = $3
+        AND (d.kind <> 'other' OR lower(trim(d.custom_name)) = lower(trim($4)))
+        AND d.starts_on <= $6::date AND d.ends_on >= $5::date
+      ORDER BY d.ends_on`, [m.partyId, m.acNo, kind, customName ?? '', start, end]);
+  const out = new Map<number, { task: string; endsOn: string }>();
+  let all: number[] | null = null;
+  for (const d of r.rows) {
+    const task = d.kind === 'other' ? d.custom_name ?? 'Other' : DRIVE_NAMES[d.kind];
+    if (d.scope === 'all') all ??= (await c.query<{ part_no: number }>('SELECT part_no FROM booths WHERE ac_no = $1 AND deleted_at IS NULL', [m.acNo])).rows.map((x) => x.part_no);
+    for (const p of d.scope === 'all' ? all ?? [] : d.parts ?? []) if (!out.has(p)) out.set(p, { task, endsOn: d.ends_on });
+  }
+  return out;
 }
 
 /** Drive progress: targeted = segment voters in scope; completed = of those, contacted within the drive dates. */

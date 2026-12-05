@@ -287,3 +287,9 @@ also return `block`, `blockLocal`, `areaLocal`; `booth-table` rows return `block
 ## 2026-12-05: task notices, India time (spec docs/specs/web-house-task-ist.md)
 - `POST /v1/m/:mid/drives` also notifies the volunteers of the drive's booths (`task_new`: in-app notice + push, url `/tasks`).
 - All API database sessions use `timezone=Asia/Kolkata`; server "today" = India's date.
+
+## 2026-12-05: tasks by place, no duplicates (spec docs/specs/drive-places.md)
+- `POST /v1/m/:mid/drives`: `scope: 'all' | 'zones' | 'blocks' | 'areas' | 'booths'` with `zoneIds` (incl. 'none') / `blocks` / `areas` / `booths`; places become booths on save.
+  Booths already in a running task of the same type (overlapping dates) are left out → `{ id, leftOut: number[], booths }`; nothing left → 409 `already_covered`.
+- `GET /v1/m/:mid/drives` items gain `scopeKind`, `scopeNames`. `GET /v1/m/:mid/drives/covered?kind&customName&startsOn&endsOn` → `{ booths: [{ no, task, endsOn }] }`.
+- `GET /v1/m/:mid/places` → `{ zones, blocks, areas, booths }` (picker lists).

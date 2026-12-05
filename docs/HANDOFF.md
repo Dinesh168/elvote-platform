@@ -326,3 +326,12 @@ tsc / eslint / jest / vitest → deploy demo → `eas update` + new APK only if 
 - App: features/shell/menu.ts (sections + webNav) used by SideMenu and both layouts; Home without house buttons / Tips; Tasks reload on focus, Bell → reload tasks, AppState → reload.
 - Deploy: backup elvote-v2-demo-api-20261205-1034.tgz; 5 files md5-checked (server customers.ts / notify.ts differed from git only in line endings);
   pm2 restarted, /health 200; production connection check shows +05:30. OTA c00bba5b-3458-4845-9621-028e6469d723; website swapped (backup web-elvote-v2-prod-20261205-1039.tgz).
+
+## 2026-12-05: tasks by zone / block / area / booth without duplicates + surname page (DEPLOYED ~11:07–11:20 UTC, NOT committed)
+- Owner "confirm" (D1–D3, S1) + "make sure no data is affected on the production DB". Spec docs/specs/drive-places.md.
+- Server: POST /drives scope all|zones|blocks|areas|booths (places → booths), duplicate rule under an advisory lock (leftOut / 409 already_covered),
+  GET /drives scopeKind/scopeNames, GET /drives/covered, GET /places; state migration 022 (drives.scope_kind, scope_names; additive).
+- App: task form with Where + MultiSelect, covered booths greyed / left out; task list shows what each task covers; admin/(dashboard)/surname.tsx page (sheet removed).
+- Deploy: backups demo_elvote_{pb,up}-20261205-1107.dump + elvote-v2-demo-api-20261205-1107.tgz; 022 rehearsed on a restored pb copy (dropped);
+  2 files md5-checked; db:migrate (pb, up 022); pm2 restarted, /health 200. OTA 5e6b4a15-f5e8-4b65-ac1c-8d13686a38da; website swapped (backup web-elvote-v2-prod-20261205-1113.tgz).
+- Production data check (read-only, /root/backups/fp.py, snapshot fp-before-20261205.json): 81 of 83 tables identical before/after; only schema_migrations +1 row (022) in pb and up.

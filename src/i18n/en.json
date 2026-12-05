@@ -460,7 +460,14 @@
     },
     "review": "Review",
     "visitsToday": "{{n}} visits today",
-    "pendingShort": "Requests"
+    "pendingShort": "Requests",
+    "coveredBy": "already in {{task}} till {{end}}",
+    "leftOutSoon_one": "1 booth already has this task — it will be left out",
+    "leftOutSoon_other": "{{count}} booths already have this task — they will be left out",
+    "leftOut_one": "1 booth already had this task, so it was left out: {{booths}}",
+    "leftOut_other": "{{count}} booths already had this task, so they were left out: {{booths}}",
+    "allCovered": "All these booths already have this task for these dates.",
+    "driveCreated": "Task created"
   },
   "platform": {
     "title": "All states",
