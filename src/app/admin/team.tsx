@@ -15,6 +15,7 @@ import { useActiveMembership } from '@/stores/session';
 import { TeamBar } from '@/features/shell/TeamBar';
 import { SyncBadge } from '@/features/sync/SyncBadge';
 import { VolunteerSummarySheet } from '@/features/team/VolunteerSummary';
+import { ArrivedBack } from '@/features/shell/ArrivedBack';
 
 type Tab = 'pending' | 'approved' | 'rejected';
 
@@ -98,7 +99,7 @@ export default function Team() {
   ];
 
   return (
-    <Screen header={<TeamBar trailing={<SyncBadge />} />}>
+    <Screen header={<><ArrivedBack /><TeamBar trailing={<SyncBadge />} /></>}>
       <LargeTitle title={t('admin.tabs.team')} subtitle={m ? [t('admin.acTitle', { no: m.acNo, name: m.acName }), volN !== undefined ? t('admin.nVolunteers', { count: volN }) : ''].filter(Boolean).join(' · ') : undefined} />
       <View style={s.pad}>
         {/* spec notifications N3 */}

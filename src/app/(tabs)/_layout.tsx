@@ -15,6 +15,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { queryClient } from '@/features/data';
 import { UNREAD_KEY } from '@/features/notifications/Bell';
+import { markTabPress } from '@/features/shell/navHistory';
 
 const ICONS: Record<string, [string, string]> = {
   home: ['home', 'home-outline'],
@@ -53,6 +54,7 @@ export default function TabsLayout() {
       key={m?.id ?? 'none'}
       tabBar={wide ? () => null : undefined}
       backBehavior="history"
+      screenListeners={{ tabPress: markTabPress }} // spec dec06-fixes I8: bottom-bar pages are roots (no Back)
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarActiveTintColor: colors.accent,

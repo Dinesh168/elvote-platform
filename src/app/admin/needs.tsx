@@ -13,6 +13,7 @@ import { useAllBoothStats } from '@/features/easy/admin/scope';
 import { needsCount } from '@/features/easy/logic';
 import { useActiveMembership } from '@/stores/session';
 import { FeatureGate } from '@/features/session/FeatureGate';
+import { goBackOr } from '@/features/shell/navHistory';
 
 function NeedsPagePage() {
   const { t } = useTranslation();
@@ -22,7 +23,7 @@ function NeedsPagePage() {
   const ready = !!bq.data && !!dq.data;
   const n = needsCount(bq.data?.booths ?? [], dq.data?.quiet?.length ?? 0);
   return (
-    <Screen back={t('common.back')} onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/dashboard'))} width="narrow">
+    <Screen back={t('common.back')} onBack={() => goBackOr('/admin/dashboard')} width="narrow">
       <LargeTitle title={t('side.needs')} />
       {!ready ? (
         <QueryState loading={bq.isLoading || dq.isLoading} error={bq.isError || dq.isError} err={bq.error ?? dq.error} onRetry={() => { void bq.refetch(); void dq.refetch(); }} />

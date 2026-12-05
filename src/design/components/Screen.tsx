@@ -1,4 +1,4 @@
-import { router, useFocusEffect, usePathname } from 'expo-router';
+import { useFocusEffect, usePathname } from 'expo-router';
 import { Children, Fragment, isValidElement, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -104,7 +104,7 @@ function DesktopScreen({
                 <View style={s.crumbs} accessibilityRole={'navigation' as never} aria-label="Breadcrumb">
                   <Pressable
                     accessibilityRole="link"
-                    onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))}
+                    onPress={onBack ?? goBack}
                     style={(st) => [s.crumbLink, (st as { hovered?: boolean }).hovered && { opacity: 0.7 }]}
                   >
                     <AppText variant="callout" color={colors.accent}>{back}</AppText>

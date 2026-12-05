@@ -3,7 +3,7 @@
  * Dashboard stack, so Back returns to the Surnames list exactly as it was.
  */
 import { useQuery } from '@tanstack/react-query';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { adminApi, type SurnameKind, type SurnamePlace } from '@/api/adminApi';
 import { AppText, Group, LargeTitle, Row, Screen } from '@/design/components';
@@ -11,6 +11,7 @@ import { colors, spacing } from '@/design/tokens';
 import { QueryState } from '@/features/common/QueryState';
 import { useBoothText } from '@/features/data';
 import { useActiveMembership } from '@/stores/session';
+import { goBackOr } from '@/features/shell/navHistory';
 
 const fmt = (n: number) => n.toLocaleString('en-IN');
 const pct = (n: number, of: number) => (of ? Math.round((n / of) * 100) : 0);
@@ -31,7 +32,7 @@ export default function SurnamePage() {
   });
   const d = q.data;
   return (
-    <Screen width="medium" back={t('asur.title')} onBack={() => (router.canGoBack() ? router.back() : router.replace('/admin/surnames'))}>
+    <Screen width="medium" back={t('asur.title')} onBack={() => goBackOr('/admin/surnames')}>
       <LargeTitle title={surname ?? t('asur.noSurname')} subtitle={d ? t('asur.totalN', { n: fmt(d.total) }) : undefined} />
       {!d ? <QueryState loading={q.isLoading} error={q.isError} err={q.error} onRetry={() => void q.refetch()} /> : !d.booths.length ? (
         <AppText variant="callout" color={colors.textSecondary} align="center" style={{ padding: spacing.xxl }}>{t('asur.none')}</AppText>

@@ -1,5 +1,6 @@
 import { router, useGlobalSearchParams, usePathname, useSegments } from 'expo-router';
 import { useEffect } from 'react';
+import { create } from 'zustand';
 import { BackHandler, Platform } from 'react-native';
 
 /**
@@ -7,7 +8,12 @@ import { BackHandler, Platform } from 'react-native';
  * Each tab keeps its own page stack, so router.back() alone would pop the other tab's stack and land on its first page.
  * We remember the visited screens with their tab; Back goes to the previous one. Android's hardware Back does the same.
  */
-type Entry = { path: string; params: Record<string, string>; tab: string };
+type Entry = { path: string; params: Record<string, string>; tab: string; viaTab?: boolean };
+// spec dec06-fixes I8: was this screen opened from the bottom bar (a root) or from another page (show Back)?
+let lastTabPress = 0;
+export const markTabPress = () => { lastTabPress = Date.now(); };
+/** Bumped whenever the history changes, so screens can re-check cameFromPage. */
+const useNavTick = create<{ n: number }>(() => ({ n: 0 }));
 const history: Entry[] = [];
 const MAX = 40;
 
@@ -22,13 +28,14 @@ export function useTrackHistory() {
   const segments = useSegments() as string[];
   const params = useGlobalSearchParams() as Record<string, string>;
   useEffect(() => {
-    const e: Entry = { path, params: { ...params }, tab: tabOf(segments) };
+    const e: Entry = { path, params: { ...params }, tab: tabOf(segments), viaTab: Date.now() - lastTabPress < 1500 };
     const last = history.at(-1);
-    if (last && last.path === path) { history[history.length - 1] = e; return; }
+    if (last && last.path === path) { history[history.length - 1] = { ...e, viaTab: last.viaTab }; return; }
     const prev = history.at(-2);
     if (prev && prev.path === path) history.pop(); // we came back
     else history.push(e);
     if (history.length > MAX) history.splice(0, history.length - MAX);
+    useNavTick.setState((s) => ({ n: s.n + 1 }));
   }, [path, segments, params]);
 
   // Android hardware Back: same rule as the on-screen Back (sheets / dialogs handle their own back first).
@@ -67,6 +74,23 @@ export function goBack() {
   history.pop();
   if (router.canDismiss()) router.dismiss();
   router.navigate({ pathname: prev.path as never, params: prev.params });
+}
+
+/** spec dec06-fixes I8: Back with a page to go back to; otherwise the given fallback (never a blind jump to the Dashboard). */
+export function goBackOr(fallback: string | (() => void)) {
+  if (history.length >= 2) { goBack(); return; }
+  if (typeof fallback === 'function') fallback();
+  else router.replace(fallback as never);
+}
+
+/** spec dec06-fixes I8: this screen was opened from another page (not the bottom bar) and there is a page to go back to. */
+export function cameFromPage(path: string) {
+  const cur = history.at(-1);
+  return history.length >= 2 && !!cur && cur.path === path && cur.viaTab === false;
+}
+export function useCameFromPage() {
+  useNavTick((s) => s.n);
+  return cameFromPage(usePathname());
 }
 
 /** Test hook. */

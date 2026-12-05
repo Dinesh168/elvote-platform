@@ -16,6 +16,7 @@ import { useEffect } from 'react';
 import { useAdminPolling } from '@/features/pollingDay/adminHooks';
 import { AdminLiveBanner } from '@/features/pollingDay/AdminLiveBanner';
 import { registerPush } from '@/features/pollingDay/push';
+import { markTabPress } from '@/features/shell/navHistory';
 
 const ICONS: Record<string, [string, string]> = {
   dashboard: ['stats-chart', 'stats-chart-outline'],
@@ -60,6 +61,7 @@ export default function AdminLayout() {
       key={m?.id ?? 'none'}
       tabBar={wide ? () => null : undefined}
       backBehavior="history"
+      screenListeners={{ tabPress: markTabPress }} // spec dec06-fixes I8: bottom-bar pages are roots (no Back)
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarActiveTintColor: colors.accent,

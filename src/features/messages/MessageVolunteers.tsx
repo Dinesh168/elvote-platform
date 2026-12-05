@@ -5,7 +5,6 @@
  * fixed "Send to N" button → confirm → ✓ screen. Push + Notifications; 10 a day; one per person per 12 hours.
  */
 import { useQuery } from '@tanstack/react-query';
-import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,6 +23,7 @@ import { groupsOf, useAllBoothStats } from '@/features/easy/admin/scope';
 import { MAX_TEXT } from '@/features/notifications/logic';
 import { useActiveMembership, useSession } from '@/stores/session';
 import { deliveryLine, initialChoice, inPlace, KINDS, MESSAGES, recipients, whyOff, type From, type Kind, type Message, type Place, type Vol } from './logic';
+import { goBackOr } from '@/features/shell/navHistory';
 
 const ICON: Record<Message, { name: string; color: string }> = {
   booth_needs_you: { name: 'home', color: colors.accent },
@@ -120,7 +120,7 @@ export function MessageVolunteers({ from, place, back }: { from: From; place: Pl
       setBusy(false);
     }
   };
-  const close = () => (router.canGoBack() ? router.back() : router.replace('/admin/team'));
+  const close = () => goBackOr('/admin/team'); // spec dec06-fixes I8
 
   if (done) {
     return (

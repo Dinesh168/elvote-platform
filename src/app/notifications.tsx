@@ -16,6 +16,7 @@ import { UNREAD_KEY } from '@/features/notifications/Bell';
 import { safeUrl, since } from '@/features/notifications/logic';
 import { goLanding } from '@/features/session/session';
 import { activeMembership } from '@/stores/session';
+import { goBackOr } from '@/features/shell/navHistory';
 
 const PAGE = 30;
 
@@ -50,7 +51,7 @@ export default function Notifications() {
     return x.unit === 'now' ? t('notif.now') : t(`notif.${x.unit}`, { n: x.n });
   };
   return (
-    <Screen back={t('common.back')} onBack={() => (router.canGoBack() ? router.back() : void goLanding().catch(() => undefined))} width="medium">
+    <Screen back={t('common.back')} onBack={() => goBackOr(() => void goLanding().catch(() => undefined))} width="medium">
       <LargeTitle title={t('notif.title')} />
       {!q.data ? (
         <QueryState loading={q.isLoading} error={q.isError} err={q.error} onRetry={() => void q.refetch()} />

@@ -20,6 +20,7 @@ import { useActiveMembership } from '@/stores/session';
 import { DEFAULT_MAP_MODE, MAP_MODES, type MapMode } from '@/features/map/modes';
 import { meetingTone } from '@/features/events/logic';
 import { searchAll } from '@/lib/search';
+import { ArrivedBack } from '@/features/shell/ArrivedBack';
 
 type Mode = MapMode; // spec map-no-winner R1
 type Located = MapBooth & { lat: number; lng: number };
@@ -151,7 +152,7 @@ export default function MapScreen() {
     : paint({ pct: k === 'low' ? 0 : k === 'mid' ? 30 : 80, workers: k === 'has' ? 1 : 0, strength: k, result: k } as MapBooth, mode).color);
 
   return (
-    <Screen scroll={false} header={<TeamBar trailing={<SyncBadge />} />}>
+    <Screen scroll={false} header={<><ArrivedBack /><TeamBar trailing={<SyncBadge />} /></>}>
       <View style={s.top}>
         <View style={s.searchRow}>
           <View style={s.search}>

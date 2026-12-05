@@ -13,6 +13,7 @@ import { useSignOut } from '@/features/session/useSignOut';
 import { TeamBar } from '@/features/shell/TeamBar';
 import { SyncBadge } from '@/features/sync/SyncBadge';
 import { useActiveMembership, useSession } from '@/stores/session';
+import { ArrivedBack } from '@/features/shell/ArrivedBack';
 
 /** Admin Settings (D18, spec dash-menu-text S1): Zones set-up, overview, branding, language, team code, switch role, log out, delete account. */
 export default function More() {
@@ -28,7 +29,7 @@ export default function More() {
   const langs = useAllowedLangs();
   const langOn = useFeature('langSwitch'); // spec feature-switches F1
   return (
-    <Screen width="narrow" header={<TeamBar trailing={<SyncBadge />} />} trailing={<SyncBadge />}>
+    <Screen width="narrow" header={<><ArrivedBack /><TeamBar trailing={<SyncBadge />} /></>} trailing={<SyncBadge />}>
       <LargeTitle title={t('admin.tabs.more')} />
       <BrandCard roleLabel={t('web.roleAdmin')} />
       {/* spec message-one-page R3 */}
