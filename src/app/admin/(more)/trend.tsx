@@ -111,7 +111,7 @@ export default function TrendScreen() {
           {d.toWin ? <ToWin d={d} /> : null}
           {/* spec flow-fixes O3: vote share as charts; the year rows below stay as the table view. */}
           <Group header={t('trend.shareChart', { year: d.years.at(-1)!.year })}>
-            <PartyShare shares={d.years.at(-1)!.shares} ours={d.party ?? ''} colours={d.colours} a11yLabel={t('trend.shareChart', { year: d.years.at(-1)!.year })} />
+            <PartyShare shares={d.years.at(-1)!.shares} votes={d.years.at(-1)!.votes} ours={d.party ?? ''} colours={d.colours} a11yLabel={t('trend.shareChart', { year: d.years.at(-1)!.year })} />
           </Group>
           {d.years.length > 1 ? (() => {
             const rival = Object.entries(d.years.at(-1)!.shares).filter(([k]) => k !== d.party).sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
@@ -162,7 +162,7 @@ export default function TrendScreen() {
                 <Row key={c.key} title={c.name} chevron onPress={() => open(c)} last={i === rows.length - 1}
                   subtitle={c.margin === null ? undefined : `${c.strength ? t(`bmap.${SNAME[c.strength]}`) : t(`win.${c.group ?? 'swing'}`)} · ${t(c.margin > 0 ? 'trend.wonBy' : 'trend.lostBy', { n: fmt(Math.abs(c.margin)) })}`}
                   leading={<View style={[s.dot, { backgroundColor: c.strength ? SCOLOR[c.strength] : groupColor(c.group) }]} />}
-                  value={c.ours === null ? '' : `${c.ours}%${c.swing === null ? '' : ` ${c.swing >= 0 ? '▲' : '▼'}${Math.abs(c.swing)}`}`}
+                  value={c.ours === null ? '' : `${c.ours}%${c.oursVotes != null ? ` · ${fmt(c.oursVotes)}` : ''}${c.swing === null ? '' : ` ${c.swing >= 0 ? '▲' : '▼'}${Math.abs(c.swing)}`}`}
                   a11yLabel={t('trend.childA11y', { name: c.name, ours: c.ours ?? 0, swing: c.swing ?? 0, margin: c.margin ?? 0 })} />
               ))}
             </Group>
@@ -192,6 +192,8 @@ function Hero({ d }: { d: Trend }) {
       <View style={s.flex}>
         <AppText variant="caption" color={colors.textOnAccent}>{t('trend.ourShare', { party: d.party, year: last.year })}</AppText>
         <AppText variant="largeTitle" color={colors.textOnAccent} tabular>{`${last.ours}%`}</AppText>
+        {/* spec dec06-fixes I10: the votes behind the share */}
+        {d.party && last.votes[d.party] != null ? <AppText variant="callout" weight="semibold" color={colors.textOnAccent} tabular>{t('trend.votesN', { n: fmt(last.votes[d.party]) })}</AppText> : null}
         <AppText variant="footnote" color={colors.textOnAccent}>{t(last.margin > 0 ? 'trend.wonBy' : 'trend.lostBy', { n: fmt(Math.abs(last.margin)) })}</AppText>
         {/* spec trend-multi P4 */}
         {d.strength ? <AppText variant="footnote" weight="bold" color={colors.textOnAccent}>{t('trend.strengthFor', { label: t(`bmap.${SNAME[d.strength]}`), party: d.party })}</AppText> : null}
@@ -200,6 +202,7 @@ function Hero({ d }: { d: Trend }) {
         <View style={s.swing}>
           <AppText variant="title2" color={colors.textOnAccent} tabular>{`${up ? '▲' : '▼'} ${Math.abs(d.swing)}%`}</AppText>
           <AppText variant="caption" color={colors.textOnAccent}>{t('trend.since', { year: prev.year })}</AppText>
+          {d.party && last.votes[d.party] != null && prev.votes[d.party] != null ? <AppText variant="caption" color={colors.textOnAccent} tabular>{t('trend.votesN', { n: `${last.votes[d.party] - prev.votes[d.party] >= 0 ? '+' : '−'}${fmt(Math.abs(last.votes[d.party] - prev.votes[d.party]))}` })}</AppText> : null}
         </View>
       ) : null}
     </View>
@@ -214,7 +217,7 @@ function YearBar({ y, party, last, colours }: { y: TrendYear; party: string; las
     <View style={[s.year, !last && s.sep]} accessible accessibilityLabel={t('trend.yearA11y', { year: y.year, party, ours: y.ours, rival: rival?.[0] ?? '', rivalPct: rival?.[1] ?? 0 })}>
       <View style={s.yearTop}>
         <AppText variant="headline" tabular>{String(y.year)}</AppText>
-        <AppText variant="footnote" color={colors.textSecondary}>{`${party} ${y.ours}% · ${rival?.[0] ?? ''} ${rival?.[1] ?? 0}%${y.estimated ? ` · ${t('trend.estimated', { count: y.estimated })}` : ''}`}</AppText>
+        <AppText variant="footnote" color={colors.textSecondary}>{`${party} ${y.ours}%${y.votes[party] != null ? ` (${fmt(y.votes[party])})` : ''} · ${rival?.[0] ?? ''} ${rival?.[1] ?? 0}%${rival && y.votes[rival[0]] != null ? ` (${fmt(y.votes[rival[0]])})` : ''}${y.estimated ? ` · ${t('trend.estimated', { count: y.estimated })}` : ''}`}</AppText>
       </View>
       <View style={s.bar}>
         <View style={{ width: `${y.ours}%`, backgroundColor: colours ? partyColour(colours, party) : chart.our }} />

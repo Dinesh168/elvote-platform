@@ -76,3 +76,15 @@ describe('I1 task progress down to booths', () => {
     }
   });
 });
+
+/** TC-I10-1: the numbers behind the percentages reach the app (overview contacted / voters; trend rows' votes). */
+describe('I10 exact numbers with percentages', () => {
+  it('TC-I10-1 overview rows carry contacted and voters; trend rows carry our votes', async () => {
+    const o = (await adm.get('/v1/me/overview')).json();
+    const row = o.rows.find((x: { membershipId: string }) => x.membershipId === mid);
+    expect(row).toEqual(expect.objectContaining({ contacted: expect.any(Number), voters: expect.any(Number), contactedPct: expect.any(Number) }));
+    expect(row.voters ? Math.round((row.contacted / row.voters) * 100) : 0).toBe(row.contactedPct);
+    const tr = (await adm.get(`/v1/m/${mid}/trend?level=assembly`)).json();
+    for (const c of tr.children ?? []) if (c.ours !== null) expect(typeof c.oursVotes).toBe('number');
+  });
+});

@@ -45,7 +45,7 @@ export default function AdminPoll() {
           <Group header={t('admin.boothsLowest')}>
             {p.booths.map((b, i) => (
               <Row key={b.no} title={boothLabel(b.no, b.name)} subtitle={`${t('admin.ourNotVoted', { n: b.ourNotVoted })}${b.helpPending ? ` · ${t('admin.helpPending')} ${b.helpPending}` : ''}`}
-                value={`${b.pct}%`} chevron onPress={() => router.push({ pathname: '/admin/booth', params: { no: String(b.no) } })} last={i === p.booths.length - 1} />
+                value={`${b.pct}% · ${fmt(b.voted)}/${fmt(b.total)}`} chevron onPress={() => router.push({ pathname: '/admin/booth', params: { no: String(b.no) } })} last={i === p.booths.length - 1} />
             ))}
           </Group>
         </>

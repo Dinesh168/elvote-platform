@@ -1413,7 +1413,8 @@
     "all": "All",
     "strengthPick": "Pick all {{label}} booths, {{count}}",
     "strengthTitle": "{{label}} booths ({{count}})",
-    "strengthFor": "{{label}} for {{party}}"
+    "strengthFor": "{{label}} for {{party}}",
+    "votesN": "{{n}} votes"
   },
   "results": {
     "title": "Past results",

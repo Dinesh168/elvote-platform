@@ -38,6 +38,8 @@ export default function AdminOverview() {
                 trailing={
                   <View style={s.pct}>
                     <AppText variant="callout" weight="semibold">{`${r.contactedPct}%`}</AppText>
+                    {/* spec dec06-fixes I10: the exact number with the percentage */}
+                    {r.voters ? <AppText variant="caption" color={colors.textSecondary} tabular>{`${r.contacted?.toLocaleString('en-IN') ?? 0}/${r.voters.toLocaleString('en-IN')}`}</AppText> : null}
                     <ProgressBar value={r.contactedPct / 100} />
                   </View>
                 }

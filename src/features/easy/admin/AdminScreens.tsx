@@ -175,7 +175,7 @@ export function AdminBooths() {
               </View>
               <View style={{ alignItems: 'flex-end' }}>
                 <AppText variant="title2" tabular color={metric.tone && metric.tone !== 'grey' ? group[metric.tone].text : colors.text}>{metric.kind === 'pct' ? `${v}%` : fmt(v)}</AppText>
-                <AppText variant="caption" color={colors.textSecondary}>{t(`em.m.${metric.key}`)}</AppText>
+                <AppText variant="caption" color={colors.textSecondary}>{`${t(`em.m.${metric.key}`)}${metric.kind === 'pct' ? ` · ${fmt(b.met)}/${fmt(b.total)}` : ''}`}</AppText>
               </View>
             </View>
             <BarLine label="" value="" pct={(v / max) * 100} color={metric.tone && metric.tone !== 'grey' ? chart[metric.tone] : chart.series} />

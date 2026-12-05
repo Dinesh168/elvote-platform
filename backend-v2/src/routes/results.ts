@@ -132,7 +132,7 @@ function series(res: AcResults, party: string, parts?: Set<number>) {
 
 function child(res: AcResults, party: string, key: string, name: string, parts?: Set<number>, t = 100) {
   const s = series(res, party, parts);
-  return { key, name, ours: s.last?.ours ?? null, swing: s.swing, winner: s.last?.winner ?? null, margin: s.last?.margin ?? null, group: s.last ? groupOf(s.last.margin, t) : null,
+  return { key, name, ours: s.last?.ours ?? null, oursVotes: s.last?.oursVotes ?? null /* spec dec06-fixes I10 */, swing: s.swing, winner: s.last?.winner ?? null, margin: s.last?.margin ?? null, group: s.last ? groupOf(s.last.margin, t) : null,
     strength: s.last ? shareStrength(s.last.oursVotes, s.last.total) : null as 'S' | 'M' | 'W' | null };
 }
 

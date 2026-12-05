@@ -88,3 +88,15 @@ describe('I4 directions to the booth', () => {
     expect(src('src/app/(tabs)/(poll)/poll.tsx')).toContain('<DirectionsButton compact />');
   });
 });
+
+describe('I10 percentage with the exact number', () => {
+  it('TC-I10-2 every place that showed only a % now shows the count too', () => {
+    expect(src('src/app/admin/(more)/overview.tsx')).toContain('r.contacted');
+    expect(src('src/app/admin/(more)/poll.tsx')).toContain('`${b.pct}% · ${fmt(b.voted)}/${fmt(b.total)}`');
+    expect(src('src/features/easy/admin/AdminScreens.tsx')).toContain("metric.kind === 'pct' ? ` · ${fmt(b.met)}/${fmt(b.total)}`");
+    expect(src('src/features/easy/admin/Reports.tsx')).toContain('show(mt, v, b)');
+    expect(src('src/app/admin/(more)/trend.tsx')).toContain("t('trend.votesN'");
+    expect(src('src/design/components/Charts.tsx')).toContain('votes?.[k]');
+    expect(src('src/features/map/LastResult.tsx')).toContain('l.oursVotes');
+  });
+});

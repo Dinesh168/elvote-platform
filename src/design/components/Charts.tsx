@@ -155,7 +155,7 @@ export function Columns({ items, a11yLabel }: { items: { key: string; label: str
 
 /** Vote share by party for one year: a column per party, our party in the "our" colour, others neutral; % on top. */
 /** colours: each party's own colour (spec booth-issues-events-colours A8); without it, ours green and the rest blue. */
-export function PartyShare({ shares, ours, a11yLabel, colours }: { shares: Record<string, number>; ours: string; a11yLabel: string; colours?: Record<string, string> }) {
+export function PartyShare({ shares, votes, ours, a11yLabel, colours }: { shares: Record<string, number>; votes?: Record<string, number>; ours: string; a11yLabel: string; colours?: Record<string, string> }) {
   const col = (k: string) => (colours ? colours[k] ?? NO_PARTY : k === ours ? chart.our : chart.series);
   const [w, onLayout] = useWidth();
   const rows = Object.entries(shares).sort((a, b) => b[1] - a[1]);
@@ -196,8 +196,8 @@ export function PartyShare({ shares, ours, a11yLabel, colours }: { shares: Recor
         />
       </View>
       <View style={s.legendInline}>
-        {colours ? rows.map(([k, v]) => (
-          <View key={k} style={s.legendRow}><View style={[s.swatch, { backgroundColor: col(k) }]} /><AppText variant="footnote" weight={k === ours ? 'semibold' : undefined} color={colors.textSecondary}>{`${k} ${v}%`}</AppText></View>
+        {colours || votes ? rows.map(([k, v]) => ( /* spec dec06-fixes I10: votes with each share */
+          <View key={k} style={s.legendRow}><View style={[s.swatch, { backgroundColor: col(k) }]} /><AppText variant="footnote" weight={k === ours ? 'semibold' : undefined} color={colors.textSecondary}>{`${k} ${v}%${votes?.[k] != null ? ` · ${fmt(votes[k])}` : ''}`}</AppText></View>
         )) : (
           <>
             <View style={s.legendRow}><View style={[s.swatch, { backgroundColor: chart.our }]} /><AppText variant="footnote" color={colors.textSecondary}>{ours}</AppText></View>

@@ -26,7 +26,8 @@ import { scopeFromParams, scopeName, scopeParams, useAdminRoutes, useAllBoothSta
 import { searchAll } from '@/lib/search';
 
 const fmt = (n: number) => Math.round(n).toLocaleString('en-IN');
-const show = (mt: Metric, v: number) => (mt.kind === 'pct' ? `${v}%` : mt.kind === 'last' ? `${v > 0 ? '+' : ''}${fmt(v)}` : fmt(v));
+// spec dec06-fixes I10: a percentage also shows the count (met of voters)
+const show = (mt: Metric, v: number, r?: { met: number }) => (mt.kind === 'pct' ? `${v}%${r ? ` · ${fmt(r.met)}` : ''}` : mt.kind === 'last' ? `${v > 0 ? '+' : ''}${fmt(v)}` : fmt(v));
 function useScopeRows(scope: Scope) {
   const q = useBoothStats(scope);
   const rows = useMemo(() => (q.data?.booths ?? []).filter((b) => !scope.booth || b.no === scope.booth), [q.data, scope.booth]);
@@ -52,7 +53,7 @@ export function ReportsHub() {
       <View style={s.head}><AppText variant="largeTitle">{t('easy.reports')}</AppText><AppText variant="callout" color={colors.textSecondary}>{t('easy.reportsSub')}</AppText></View>
       {!q.data ? <QueryState loading={q.isLoading} error={q.isError} err={q.error} onRetry={() => void q.refetch()} /> : (
         <Card>
-          <Donut a11y={t('easy.byGroup')} centre={`${tot.total ? Math.round((tot.met / tot.total) * 100) : 0}%`} centreSub={t('easy.metWord')}
+          <Donut a11y={t('easy.byGroup')} centre={`${tot.total ? Math.round((tot.met / tot.total) * 100) : 0}%`} centreSub={`${t('easy.metWord')} ${fmt(tot.met)}`}
             parts={[...(['our', 'target', 'opp'] as const).map((g) => ({ key: g, label: t(`groups.${g}`), value: tot[g], color: chart[g], onPress: () => go(metricOf(g)!) })),
               { key: 'none', label: t('groups.none'), value: tot.total - tot.met, color: chart.none, onPress: () => go(metricOf('notMet')!) }]} />
         </Card>
@@ -142,7 +143,7 @@ export function MatrixReport() {
                     return (
                       <Pressable key={c?.no ?? 'tot'} accessibilityRole="button" accessibilityLabel={`${t(`em.m.${l.metric.key}`)}, ${c ? t('easy.boothNo', { no: c.no }) : t('easy.total')}: ${show(l.metric, v)}`}
                         onPress={() => go(l.metric, c?.no)} style={({ pressed }) => [s.cell, !c && { backgroundColor: easy.helpTint }, pressed && { opacity: 0.6 }]}>
-                        <AppText variant="callout" weight={c ? 'semibold' : 'bold'} tabular color={l.metric.kind === 'last' ? (v >= 0 ? group.our.text : group.opp.text) : colors.text}>{show(l.metric, v)}</AppText>
+                        <AppText variant="callout" weight={c ? 'semibold' : 'bold'} tabular color={l.metric.kind === 'last' ? (v >= 0 ? group.our.text : group.opp.text) : colors.text}>{show(l.metric, v, c ?? tot)}</AppText>
                         {pct ? <AppText variant="caption" color={colors.textSecondary}>{pct}</AppText> : null}
                       </Pressable>
                     );
@@ -207,7 +208,7 @@ export function CompareReport() {
             const v = mt.value(b);
             const p = (n: number) => (b.total ? (n / b.total) * 100 : 0);
             return (
-              <BarLine key={b.no} label={boothLabel(b.no, b.name)} value={k === 'groups' ? `${Math.round(p(b.our))}% ${t('groups.our')}` : show(mt, v)}
+              <BarLine key={b.no} label={boothLabel(b.no, b.name)} value={k === 'groups' ? `${Math.round(p(b.our))}% ${t('groups.our')}` : show(mt, v, b)}
                 segs={k === 'groups' ? [{ pct: p(b.our), color: chart.our }, { pct: p(b.target), color: chart.target }, { pct: p(b.opp), color: chart.opp }] : undefined}
                 pct={(v / max) * 100} color={mt.tone && mt.tone !== 'grey' ? chart[mt.tone] : chart.series}
                 onPress={() => router.push({ pathname: routes.place as never, params: { ...scopeParams({ ...scope, booth: b.no }), from: title } })} />

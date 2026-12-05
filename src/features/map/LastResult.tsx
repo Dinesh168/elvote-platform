@@ -14,7 +14,8 @@ export function LastResult({ b }: { b: MapBooth }) {
     <View style={st.row} accessible accessibilityLabel={t('bmap.lastA11y', { year: l.year, party: l.party, ours: l.ours, rival: l.rival ?? '', rivalPct: l.rivalPct, n: Math.abs(l.margin), won: l.margin >= 0 ? t('bmap.wonWord') : t('bmap.lostWord') })}>
       <View style={[st.dot, { backgroundColor: c }]} />
       <AppText variant="footnote" style={{ flex: 1 }}>
-        {`${l.year} · ${l.party} ${l.ours}%${l.rival ? ` vs ${l.rival} ${l.rivalPct}%` : ''} · `}
+        {/* spec dec06-fixes I10: votes with the shares */}
+        {`${l.year} · ${l.party} ${l.ours}% (${l.oursVotes.toLocaleString('en-IN')})${l.rival ? ` vs ${l.rival} ${l.rivalPct}% (${l.rivalVotes.toLocaleString('en-IN')})` : ''} · `}
         <AppText variant="footnote" weight="semibold" color={c}>{l.margin >= 0 ? t('bmap.wonN', { n: l.margin }) : t('bmap.lostN', { n: -l.margin })}</AppText>
       </AppText>
     </View>

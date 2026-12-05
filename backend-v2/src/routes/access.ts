@@ -116,6 +116,7 @@ export async function accessUserRoutes(app: FastifyInstance) {
          FROM memberships WHERE party_constituency_id = ANY($1::uuid[]) GROUP BY party_constituency_id`, [ms.map((m) => m.partyAcId)]);
     const cnt = new Map(counts.rows.map((c) => [c.party_constituency_id, c]));
     const pct = new Map<string, number>();
+    const nums = new Map<string, { contacted: number; voters: number }>();
     for (const st of [...new Set(ms.map((m) => m.stateCode))]) {
       const pool = await statePool(st);
       const mine = ms.filter((m) => m.stateCode === st);
@@ -124,13 +125,16 @@ export async function accessUserRoutes(app: FastifyInstance) {
         `SELECT party_id, ac_no, sum(total)::int AS total, sum(met)::int AS met FROM stats_booth
           WHERE (party_id, ac_no) IN (SELECT * FROM unnest($1::uuid[], $2::smallint[])) GROUP BY party_id, ac_no`,
         [mine.map((m) => m.partyId), mine.map((m) => m.acNo)]));
-      for (const x of r.rows) pct.set(`${x.party_id}:${x.ac_no}`, x.total ? Math.round((x.met / x.total) * 100) : 0);
+      for (const x of r.rows) {
+        pct.set(`${x.party_id}:${x.ac_no}`, x.total ? Math.round((x.met / x.total) * 100) : 0);
+        nums.set(`${x.party_id}:${x.ac_no}`, { contacted: x.met, voters: x.total }); // spec dec06-fixes I10
+      }
     }
     return {
       rows: ms.map((m) => ({
         membershipId: m.id, partyName: m.partyName, stateCode: m.stateCode, acNo: m.acNo, acName: m.acName,
         volunteers: cnt.get(m.partyAcId)?.volunteers ?? 0, pending: cnt.get(m.partyAcId)?.pending ?? 0,
-        contactedPct: pct.get(`${m.partyId}:${m.acNo}`) ?? 0, active: m.active,
+        contactedPct: pct.get(`${m.partyId}:${m.acNo}`) ?? 0, ...(nums.get(`${m.partyId}:${m.acNo}`) ?? { contacted: 0, voters: 0 }), active: m.active,
       })),
     };
   });

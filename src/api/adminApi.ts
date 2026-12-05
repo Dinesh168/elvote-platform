@@ -179,7 +179,7 @@ export interface TeamPerson { membershipId: string; userId: string; name: string
 
 export interface TrendYear { year: number; total: number; votes: Record<string, number>; shares: Record<string, number>; ours: number; winner: string | null; margin: number; estimated?: number }
 /** spec trend-multi P1/P2: `strength` is for the selected party. */
-export interface TrendChild { key: string; name: string; ours: number | null; swing: number | null; winner: string | null; margin: number | null; group: BoothGroup | null; strength?: Strength | null }
+export interface TrendChild { key: string; name: string; ours: number | null; oursVotes?: number | null; swing: number | null; winner: string | null; margin: number | null; group: BoothGroup | null; strength?: Strength | null }
 export interface Trend {
   acNo: number; acName: string; level: TrendLevel; key: string | null; name: string; parties: string[]; party: string | null; sample: boolean; strength?: Strength | null;
   /** spec booth-issues-events-colours A8: each party's own colour. */
@@ -378,7 +378,7 @@ export interface AccessRequestRow {
   status: 'pending' | 'approved' | 'rejected' | 'withdrawn'; reason: string | null; createdAt: string; decidedAt: string | null;
 }
 export interface OverviewRow {
-  membershipId: string; partyName: string; stateCode: string; acNo: number; acName: string; volunteers: number; pending: number; contactedPct: number; active?: boolean;
+  membershipId: string; partyName: string; stateCode: string; acNo: number; acName: string; volunteers: number; pending: number; contactedPct: number; contacted?: number; voters?: number; active?: boolean;
 }
 export interface AdminAccess {
   states: { partyId: string; partyName: string; stateCode: string; since: string }[];
