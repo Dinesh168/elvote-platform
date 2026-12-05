@@ -185,10 +185,12 @@ export async function adminRoutes(app: FastifyInstance) {
   app.get('/v1/m/:mid/booth-stats', async (req) => {
     const { m, pool } = await admin(req);
     const q = parse(z.object({ zone: Uuid.optional(), area: z.string().trim().min(1).max(80).optional(), block: z.string().trim().min(1).max(80).optional(), booth: PartNo.optional() }), req.query);
-    const team = await core.query<{ part_no: number; vols: number }>(
-      `SELECT mb.part_no, count(DISTINCT ms.id)::int AS vols FROM memberships ms JOIN membership_booths mb ON mb.membership_id = ms.id
+    // spec dec06-fixes I11: + who they are, so a place with several booths counts each volunteer once.
+    const team = await core.query<{ part_no: number; vols: number; ids: string[] }>(
+      `SELECT mb.part_no, count(DISTINCT ms.id)::int AS vols, array_agg(DISTINCT ms.id::text) AS ids FROM memberships ms JOIN membership_booths mb ON mb.membership_id = ms.id
         WHERE ms.party_constituency_id = $1 AND ms.status = 'approved' AND ms.role = 'volunteer' AND NOT mb.requested GROUP BY mb.part_no`, [m.partyAcId]);
     const vols = new Map(team.rows.map((x) => [x.part_no, x.vols]));
+    const volIds = new Map(team.rows.map((x) => [x.part_no, x.ids]));
     const sOf = await strengthOf(pool, m);
     const ac = await areaCols(pool, m.acNo);
     return inParty(pool, m.partyId, async (c) => {
@@ -213,7 +215,7 @@ export async function adminRoutes(app: FastifyInstance) {
         const last = sOf.last.get(b.part_no);
         return {
           no: b.part_no, name: b.name, area: b.area, areaLocal: b.area_local, block: b.block, blockLocal: b.block_local, zoneId: b.zone_id, zone: b.zone, lat: b.lat ? Number(b.lat) : null, lng: b.lng ? Number(b.lng) : null,
-          ...counters, volunteers: vols.get(b.part_no) ?? 0, metToday: todayOf.get(b.part_no) ?? 0, lastMargin: last ? last.margin : null,
+          ...counters, volunteers: vols.get(b.part_no) ?? 0, volIds: volIds.get(b.part_no) ?? [], metToday: todayOf.get(b.part_no) ?? 0, lastMargin: last ? last.margin : null,
           // spec dash-menu-text D2: the Map's Strong / Moderate / Weak (admin setting, else worked out).
           strength: sOf(b.part_no, b.strength_set).strength,
         };

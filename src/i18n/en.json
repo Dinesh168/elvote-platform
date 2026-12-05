@@ -467,7 +467,9 @@
     "leftOut_one": "1 booth already had this task, so it was left out: {{booths}}",
     "leftOut_other": "{{count}} booths already had this task, so they were left out: {{booths}}",
     "allCovered": "All these booths already have this task for these dates.",
-    "driveCreated": "Task created"
+    "driveCreated": "Task created",
+    "nVolunteers_one": "{{count}} volunteer",
+    "nVolunteers_other": "{{count}} volunteers"
   },
   "platform": {
     "title": "All states",

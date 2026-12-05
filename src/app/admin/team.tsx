@@ -66,6 +66,10 @@ export default function Team() {
   const q = useQuery({ queryKey: ['team', mid, tab, search], queryFn: () => adminApi.team(mid, tab, search || undefined), enabled: !!mid });
   const pendingQ = useQuery({ queryKey: ['team', mid, 'pending', ''], queryFn: () => adminApi.team(mid, 'pending'), enabled: !!mid });
   const pendingN = pendingQ.data?.length ?? 0;
+  // spec dec06-fixes I11: how many are approved (tab) and how many volunteers the team has (title).
+  const approvedQ = useQuery({ queryKey: ['team', mid, 'approved', ''], queryFn: () => adminApi.team(mid, 'approved'), enabled: !!mid });
+  const approvedN = approvedQ.data?.length;
+  const volN = approvedQ.data ? approvedQ.data.filter((p) => p.role === 'volunteer').length : undefined;
   const rows = (q.data ?? [])
     .filter((p) => (!boothNo || p.booths.includes(boothNo)) && (tab !== 'approved' || act === 'all' || (act === 'out' ? p.contactedToday > 0 : p.contactedToday === 0)))
     .sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : sort === 'booth' ? (a.booths[0] ?? 0) - (b.booths[0] ?? 0) : sort === 'least' ? a.contactedTotal - b.contactedTotal : b.contactedToday - a.contactedToday || b.contactedTotal - a.contactedTotal));
@@ -95,7 +99,7 @@ export default function Team() {
 
   return (
     <Screen header={<TeamBar trailing={<SyncBadge />} />}>
-      <LargeTitle title={t('admin.tabs.team')} subtitle={m ? t('admin.acTitle', { no: m.acNo, name: m.acName }) : undefined} />
+      <LargeTitle title={t('admin.tabs.team')} subtitle={m ? [t('admin.acTitle', { no: m.acNo, name: m.acName }), volN !== undefined ? t('admin.nVolunteers', { count: volN }) : ''].filter(Boolean).join(' · ') : undefined} />
       <View style={s.pad}>
         {/* spec notifications N3 */}
         {msgOn ? (
@@ -107,7 +111,7 @@ export default function Team() {
           onChange={setTab}
           options={[
             { value: 'pending', label: `${t('admin.pendingShort')}${pendingN ? ` (${pendingN})` : ''}` },
-            { value: 'approved', label: t('admin.approved') },
+            { value: 'approved', label: `${t('admin.approved')}${approvedN ? ` (${approvedN})` : ''}` },
             { value: 'rejected', label: t('admin.rejected') },
           ]}
         />

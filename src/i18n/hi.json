@@ -467,7 +467,9 @@
     "leftOut_one": "1 बूथ में यह काम पहले से था, इसलिए छोड़ा गया: {{booths}}",
     "leftOut_other": "{{count}} बूथों में यह काम पहले से था, इसलिए छोड़े गए: {{booths}}",
     "allCovered": "इन सभी बूथों में इन तारीखों के लिए यह काम पहले से है।",
-    "driveCreated": "काम बन गया"
+    "driveCreated": "काम बन गया",
+    "nVolunteers_one": "{{count}} स्वयंसेवक",
+    "nVolunteers_other": "{{count}} स्वयंसेवक"
   },
   "platform": {
     "title": "सभी राज्य",

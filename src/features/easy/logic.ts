@@ -224,10 +224,12 @@ export interface BoothStatRow {
   firstTime: number; young: number; mid: number; senior: number; male: number; female: number; third: number; helpNeeded: number;
   voted: number; ourVoted: number; targetVoted: number; oppVoted: number; helpVoted: number; died: number; notFound: number;
   volunteers: number; metToday: number; lastMargin: number | null;
+  /** spec dec06-fixes I11: the booth's volunteers (membership ids), to count each person once over several booths. */
+  volIds?: string[];
   /** spec dash-menu-text D2: the Map's Strong / Moderate / Weak (absent from an older server). */
   strength?: 'S' | 'M' | 'W' | null;
 }
-export type StatTotals = Omit<BoothStatRow, 'no' | 'name' | 'area' | 'areaLocal' | 'block' | 'blockLocal' | 'zoneId' | 'zone' | 'lat' | 'lng' | 'lastMargin' | 'strength'> & { lastMargin: number; booths: number };
+export type StatTotals = Omit<BoothStatRow, 'no' | 'name' | 'area' | 'areaLocal' | 'block' | 'blockLocal' | 'zoneId' | 'zone' | 'lat' | 'lng' | 'lastMargin' | 'strength' | 'volIds'> & { lastMargin: number; booths: number };
 
 const NUM_KEYS = ['total', 'met', 'our', 'target', 'opp', 'moved', 'withMobile', 'ourMobile', 'targetMobile', 'oppMobile', 'houses', 'housesVisited',
   'housesWithMobile', 'ourHouses', 'targetHouses', 'oppHouses', 'housesXl', 'housesL', 'housesM', 'housesS', 'houseVotersXl', 'houseVotersL', 'houseVotersM', 'houseVotersS', 'firstTime', 'young', 'mid', 'senior', 'male', 'female', 'third', 'helpNeeded',
@@ -240,6 +242,8 @@ export function sumStats(rows: BoothStatRow[]): StatTotals {
     for (const k of NUM_KEYS) (t as Record<string, number>)[k] += r[k] ?? 0;
     t.lastMargin += r.lastMargin ?? 0;
   }
+  // spec dec06-fixes I11: a volunteer with several booths is one person (was: added once per booth).
+  if (rows.some((r) => Array.isArray(r.volIds))) t.volunteers = new Set(rows.flatMap((r) => r.volIds ?? [])).size;
   return t;
 }
 

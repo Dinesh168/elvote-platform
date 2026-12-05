@@ -467,7 +467,9 @@
     "leftOut_one": "1 ਬੂਥ ਵਿੱਚ ਇਹ ਕੰਮ ਪਹਿਲਾਂ ਹੀ ਸੀ, ਇਸ ਲਈ ਛੱਡਿਆ ਗਿਆ: {{booths}}",
     "leftOut_other": "{{count}} ਬੂਥਾਂ ਵਿੱਚ ਇਹ ਕੰਮ ਪਹਿਲਾਂ ਹੀ ਸੀ, ਇਸ ਲਈ ਛੱਡੇ ਗਏ: {{booths}}",
     "allCovered": "ਇਹਨਾਂ ਸਾਰੇ ਬੂਥਾਂ ਵਿੱਚ ਇਹਨਾਂ ਤਾਰੀਖ਼ਾਂ ਲਈ ਇਹ ਕੰਮ ਪਹਿਲਾਂ ਹੀ ਹੈ।",
-    "driveCreated": "ਕੰਮ ਬਣ ਗਿਆ"
+    "driveCreated": "ਕੰਮ ਬਣ ਗਿਆ",
+    "nVolunteers_one": "{{count}} ਵਲੰਟੀਅਰ",
+    "nVolunteers_other": "{{count}} ਵਲੰਟੀਅਰ"
   },
   "platform": {
     "title": "ਸਾਰੇ ਰਾਜ",

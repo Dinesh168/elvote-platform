@@ -67,7 +67,7 @@ export interface Segment {
 
 export const DRIVE_SEGMENTS: Record<string, Segment> = {
   women: { gender: 'F' },
-  first_time: { ageMin: 18, ageMax: 20 },
+  first_time: { ageMin: 18, ageMax: 22 }, // spec dec06-fixes I6: same as the dashboard (stats first_time, filter a1)
   young: { ageMin: 18, ageMax: 34 },
   senior: { ageMin: 60 },
   target: { group: 'target' },

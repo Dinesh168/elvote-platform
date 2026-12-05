@@ -128,7 +128,7 @@ export function createSeed(seed = 20261118): Seed {
 
   const tasks: Task[] = [
     { id: 'women', name: 'Women outreach', booths: [112, 113], criteria: { gender: 'F' }, dueDate: '2026-11-25', lastWorkedAt: '2026-11-17T16:20:00Z' },
-    { id: 'first', name: 'First-time voters', booths: [112, 113], criteria: { ageMax: 20 }, dueDate: '2026-11-29' },
+    { id: 'first', name: 'First-time voters', booths: [112, 113], criteria: { ageMax: 22 }, dueDate: '2026-11-29' },
     { id: 'seniors', name: 'Senior citizens', booths: [112, 113], criteria: { ageMin: 61 }, dueDate: '2026-12-05' },
   ];
 
