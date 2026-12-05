@@ -23,10 +23,11 @@ import { matchesTask } from '@/features/voters/nextVoter';
 import { VoterRow } from '@/features/voters/VoterRow';
 import { usePrefs } from '@/stores/prefs';
 import {
-  activeKeys, houseLabel, houseList, houseSections, houseSizeOf, voterHouseKeys, isCloseOnly, isLeaving, matchVoter, sortHouses, toggleFilter, visibleVoters, withoutKey,
+  activeKeys, houseLabel, houseList, housePhone, houseSections, houseSizeOf, voterHouseKeys, isCloseOnly, isLeaving, matchVoter, sortHouses, toggleFilter, visibleVoters, withoutKey,
   type Keep,
   type HouseColour, type HouseSort, type VoterFilters, type VoterSort, VOTER_SORTS,
 } from './logic';
+import { useActiveMembership } from '@/stores/session';
 import { filterTitle, filterWord, filtersFromParams, houseWord, sectionKey, sectionLabel, sortWord } from './labels';
 import { inWhere, useWhereFor, WhereBar } from './WhereBar';
 import { houseBand, HOUSE_BANDS } from './houseKeys';
@@ -38,7 +39,7 @@ type Item =
 
 export function VoterListScreen({ pushed, housePath, admin }: { pushed?: boolean; housePath: string; admin?: boolean }) {
   const { t } = useTranslation();
-  const params = useLocalSearchParams<{ f?: string; chip?: string; preset?: string; mode?: string; hc?: string; hs?: string; open?: string; task?: string; q?: string; from?: string; booth?: string; sec?: string }>();
+  const params = useLocalSearchParams<{ f?: string; chip?: string; preset?: string; mode?: string; hc?: string; hs?: string; hm?: string; open?: string; task?: string; q?: string; from?: string; booth?: string; sec?: string }>();
   const myBooth = usePrefs((s) => s.booth);
   // Admin pages name the booth (and section) in the route; volunteers use their picked booth.
   const booth = admin && Number(params.booth) > 0 ? Number(params.booth) : myBooth;
@@ -47,9 +48,14 @@ export function VoterListScreen({ pushed, housePath, admin }: { pushed?: boolean
   const whereV = useWhereFor(booth);
   const where = admin ? { sec: params.sec ?? null, house: null } : whereV;
 
-  const [mode, setMode] = useState<'voters' | 'houses'>(params.mode === 'houses' ? 'houses' : 'voters');
+  const housesOn = useActiveMembership()?.features?.houses !== false; // spec feature-switches F1
+  const [mode, setMode] = useState<'voters' | 'houses'>(params.mode === 'houses' && housesOn ? 'houses' : 'voters');
   const [f, setF] = useState<VoterFilters>(() => filtersFromParams(params));
+  const isAdmin = useActiveMembership()?.role === 'admin';
   const [hc, setHc] = useState<HouseColour | 'all'>((params.hc as HouseColour) || 'all');
+  // spec house-phone H2: houses with / without a phone number (house list only)
+  const hmOf = (x?: string) => (x === 'with' || x === 'without' ? x : undefined);
+  const [hm, setHm] = useState<'with' | 'without' | undefined>(hmOf(params.hm));
   const [sort, setSort] = useState<VoterSort>('sno');
   const [hsort, setHsort] = useState<HouseSort>('sno');
   const [q, setQ] = useState(params.q ?? '');
@@ -65,8 +71,9 @@ export function VoterListScreen({ pushed, housePath, admin }: { pushed?: boolean
     if (pushed) return;
     /* eslint-disable react-hooks/set-state-in-effect -- a navigation (new params) resets the filters on purpose */
     setF(filtersFromParams(params));
-    setMode(params.mode === 'houses' ? 'houses' : 'voters');
+    setMode(params.mode === 'houses' && housesOn ? 'houses' : 'voters');
     setHc((params.hc as HouseColour) || 'all');
+    setHm(hmOf(params.hm));
     setTaskId(params.task ?? null);
     setQ(params.q ?? '');
     if (params.open) setOpenId(params.open);
@@ -90,10 +97,10 @@ export function VoterListScreen({ pushed, housePath, admin }: { pushed?: boolean
   const [keep, setKeep] = useState<Keep | null>(null);
   const voters = useMemo(() => visibleVoters(scoped, f, q, sort, keep, sizeOf), [scoped, f, q, sort, keep, sizeOf]);
   const houses = useMemo(() => {
-    const all = houseList(scoped, hkeys).filter((h) => (hc === 'all' || h.colour === hc) && (!f.hs || houseBand(h.size) === f.hs));
+    const all = houseList(scoped, hkeys).filter((h) => (hc === 'all' || h.colour === hc) && (!f.hs || houseBand(h.size) === f.hs) && (!hm || (hm === 'with') === housePhone(h)));
     // spec phones-meetings-search A8: house number from the start, head's name by word start / close spelling
     return sortHouses(searchAll(all, q, (h) => [h.head.name], (h) => [h.house]), hsort);
-  }, [scoped, hkeys, hc, f.hs, q, hsort]);
+  }, [scoped, hkeys, hc, f.hs, hm, q, hsort]);
 
   const items = useMemo<Item[]>(() => {
     const out: Item[] = [];
@@ -146,7 +153,8 @@ export function VoterListScreen({ pushed, housePath, admin }: { pushed?: boolean
   }));
   const pills = mode === 'voters'
     ? activeKeys(f).filter((k) => k !== 'grp').map((k) => ({ label: filterWord(t, k, String(f[k])), onRemove: () => setF(withoutKey(f, k)) }))
-    : f.hs ? [{ label: filterWord(t, 'hs', f.hs), onRemove: () => setF(withoutKey(f, 'hs')) }] : [];
+    : [...(f.hs ? [{ label: filterWord(t, 'hs', f.hs), onRemove: () => setF(withoutKey(f, 'hs')) }] : []),
+       ...(hm ? [{ label: filterWord(t, 'mobile', hm), onRemove: () => setHm(undefined) }] : [])];
   if (task) pills.unshift({ label: task.name, onRemove: () => setTaskId(null) });
   const opt = (k: keyof VoterFilters, vals: string[]) => vals.map((val) => ({
     key: val, label: filterWord(t, k, val), count: cnt({ ...f, [k]: val } as VoterFilters), selected: f[k] === val, onPress: () => setF(toggleFilter(f, k, val)),
@@ -166,9 +174,11 @@ export function VoterListScreen({ pushed, housePath, admin }: { pushed?: boolean
     sizeCat,
   ] : [
     sizeCat,
+    // spec house-phone H2: admins only (decision 1)
+    ...(isAdmin ? [{ title: t('easy.cat.phone'), icon: 'call', opts: (['with', 'without'] as const).map((x) => ({ key: x, label: filterWord(t, 'mobile', x), count: hs.filter((h) => (x === 'with') === housePhone(h)).length, selected: hm === x, onPress: () => setHm(hm === x ? undefined : x) })) }] : []),
     { title: t('easy.cat.houseColour'), icon: 'home', opts: (['our', 'target', 'opp', 'left'] as HouseColour[]).map((c) => ({ key: c, label: houseWord(t, c), count: hs.filter((h) => h.colour === c).length, selected: hc === c, onPress: () => setHc(hc === c ? 'all' : c) })) },
   ];
-  const fCount = mode === 'voters' ? activeKeys(f).length : (hc === 'all' ? 0 : 1) + (f.hs ? 1 : 0);
+  const fCount = mode === 'voters' ? activeKeys(f).length : (hc === 'all' ? 0 : 1) + (f.hs ? 1 : 0) + (hm ? 1 : 0);
   const title = mode === 'houses' ? houseWord(t, hc) : filterTitle(t, f);
   const resultLine = mode === 'houses' ? t('easy.nHouses', { n: houses.length }) : t('easy.nVoters', { n: voters.length });
 
@@ -188,7 +198,7 @@ export function VoterListScreen({ pushed, housePath, admin }: { pushed?: boolean
       <View style={s.top}>
         {!pushed ? <WhereBar voters={(votersQ.data ?? []).filter((v) => v.booth === booth)} /> : null}
         <View style={s.modes}>
-          {(['voters', 'houses'] as const).map((md) => {
+          {(housesOn ? (['voters', 'houses'] as const) : (['voters'] as const)).map((md) => {
             const on = mode === md;
             return (
               <Pressable key={md} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => setMode(md)} style={({ pressed }) => [s.mode, on && s.modeOn, pressed && { opacity: 0.8 }]}>

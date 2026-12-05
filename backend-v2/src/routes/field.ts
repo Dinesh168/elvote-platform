@@ -63,6 +63,7 @@ export async function fieldRoutes(app: FastifyInstance) {
       age: z.coerce.number().int().min(18).max(125).optional(),
     }).refine((x) => !!x.q || !!x.epic || !!x.name, { message: 'Type an EPIC number or a name.' }), req.query);
     const m = await requireMembership(req.userId, mid);
+    requireFeature(m, 'search'); // spec feature-switches F2 (admin Search voter)
     const pool = await statePool(m.stateCode);
     if (!q.q) {
       return inParty(pool, m.partyId, async (c) => {

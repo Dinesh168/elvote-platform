@@ -55,13 +55,17 @@ export const VoterRow = memo(function VoterRow({ voter: v, open, onToggle, onGro
   const slipOn = useFeature('slip');
   const phoneOn = useFeature('addPhone');
   const residenceOn = useFeature('residence');
+  // spec feature-switches F1: voter card buttons the super-admin can switch off
+  const callOn = useFeature('callBtn');
+  const waOn = useFeature('whatsapp');
+  const epicOn = useFeature('copyEpic');
   const deny = useActiveMembership()?.deny ?? [];
   const canMark = !deny.includes('mark');
   const canAddPhone = phoneOn && !deny.includes('addPhone');
   const [mobile, setMobile] = useState(v.mobile ?? '');
   const [addingPhone, setAddingPhone] = useState(false);
   const [copied, setCopied] = useState(false);
-  const onEpic = () => void copyEpic(v.epic).then((ok) => { if (ok) { setCopied(true); setTimeout(() => setCopied(false), 2000); } });
+  const onEpic = () => epicOn && void copyEpic(v.epic).then((ok) => { if (ok) { setCopied(true); setTimeout(() => setCopied(false), 2000); } });
   // spec voter-surname-epic V1 (owner 2026-11-29): long-press or double tap copies and never opens / closes the card;
   // a single tap opens / closes it after DOUBLE_TAP_MS (so a double tap can cancel it).
   const pendingTap = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -121,7 +125,7 @@ export const VoterRow = memo(function VoterRow({ voter: v, open, onToggle, onGro
             <Pressable accessibilityRole="button" accessibilityLabel={t('voters.copyEpicA11y', { epic: v.epic })} accessibilityHint={t('voters.copyEpicHint')} onPress={onEpicTap} onLongPress={onEpicLong} onPressIn={onEpicIn} onPressOut={onEpicOut}
               hitSlop={8} style={({ pressed }) => [s.epic, pressed && { opacity: 0.6 }]}>
               <AppText variant="callout" weight="bold" tabular>{`EPIC ${v.epic}`}</AppText>
-              <Icon name={copied ? 'checkmark' : 'copy-outline'} size={16} color={colors.textSecondary} />
+              {epicOn ? <Icon name={copied ? 'checkmark' : 'copy-outline'} size={16} color={colors.textSecondary} /> : null}
               {copied ? <AppText variant="footnote" weight="semibold" color={colors.textSecondary}>{t('voters.epicCopied')}</AppText> : null}
             </Pressable>
           ) : null}
@@ -159,12 +163,12 @@ export const VoterRow = memo(function VoterRow({ voter: v, open, onToggle, onGro
           )}
           <View style={s.acts}>
             {v.mobile ? (
-              <ActBtn icon="call" label={t('voters.call')} onPress={() => void Linking.openURL(`tel:${v.mobile}`)} />
+              callOn ? <ActBtn icon="call" label={t('voters.call')} onPress={() => void Linking.openURL(`tel:${v.mobile}`)} /> : null
             ) : canAddPhone ? (
               <ActBtn icon="add-circle" label={t('easy.addPhone')} onPress={() => setAddingPhone((x) => !x)} on={addingPhone} />
             ) : null}
             {/* spec whatsapp-mylocation W1: just open the voter's WhatsApp chat (no slip, no text). */}
-            {waChatUrl ? <ActBtn icon="logo-whatsapp" label={t('easy.whatsapp')} onPress={() => void Linking.openURL(waChatUrl).catch(() => undefined)} /> : null}
+            {waOn && waChatUrl ? <ActBtn icon="logo-whatsapp" label={t('easy.whatsapp')} onPress={() => void Linking.openURL(waChatUrl).catch(() => undefined)} /> : null}
             {slipOn ? <ActBtn icon="document-text" label={t('easy.slip')} onPress={() => router.push({ pathname: '/slip', params: { id: v.id, booth: String(v.booth) } })} /> : null}
             {canMark ? <ActBtn icon="accessibility" label={v.needsHelp ? t('easy.needsHelpOn') : t('easy.needsHelp')} on={v.needsHelp} onPress={() => onPatch(v, { needsHelp: !v.needsHelp })} /> : null}
             {onSameAddress && v.house && sameCount >= 2 ? (

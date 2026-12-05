@@ -70,24 +70,25 @@ describe('M4 quiet-volunteer messages on the one page', () => {
   });
 });
 
-describe('M6 one message per volunteer per 12 hours', () => {
-  it('TC-MV-6 the same volunteer again within 12 h is refused; preview says skipped', async () => {
+// spec message-no-limit R2 (owner 2026-12-06): M6 removed: no 12-hour skip; only an identical message within a minute is refused.
+describe('M6 (changed) no 12-hour skip', () => {
+  it('TC-MV-6 the same volunteer again: preview counts them; identical message at once is refused', async () => {
     await fresh();
     expect((await send({ audience: { kind: 'people', ids: [volMs] }, template: 'thanks' })).statusCode).toBe(200);
     const p = (await send({ audience: { kind: 'people', ids: [volMs] }, template: 'thanks', preview: true })).json();
-    expect(p).toMatchObject({ count: 0, skipped: 1 });
+    expect(p).toMatchObject({ count: 1, skipped: 0 });
     const r = await send({ audience: { kind: 'people', ids: [volMs] }, template: 'thanks' });
-    expect(r.statusCode).toBe(429);
-    expect(r.json().error).toBe('remind_limit');
+    expect(r.statusCode).toBe(409);
+    expect(r.json().error).toBe('already_sent');
   });
 
-  it('TC-MV-7 with one of two messaged recently, the other gets it and the first is listed as skipped', async () => {
+  it('TC-MV-7 with one of two messaged recently, both get the next message and nobody is skipped', async () => {
     await fresh();
     expect((await send({ audience: { kind: 'people', ids: [volMs] }, text: 'First' })).statusCode).toBe(200);
     const r = await send({ audience: { kind: 'people', ids: [volMs, tmpMs] }, text: 'Second' });
     expect(r.statusCode).toBe(200);
-    expect(r.json()).toMatchObject({ sent: 1, count: 1 });
-    expect(r.json().skipped).toHaveLength(1);
+    expect(r.json()).toMatchObject({ sent: 2, count: 2 });
+    expect(r.json().skipped).toHaveLength(0);
     const tmpNotes = await core.query<{ body: string }>('SELECT body FROM notifications WHERE user_id = $1', [tmpUser]);
     expect(tmpNotes.rows.map((x) => x.body)).toContain('Second');
   });

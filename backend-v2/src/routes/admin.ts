@@ -413,7 +413,7 @@ export async function adminRoutes(app: FastifyInstance) {
 
   /** spec volunteer-summary B1: what one approved member of this team has done (counts only). */
   app.get('/v1/m/:mid/team/:membershipId/summary', async (req) => {
-    const { m, pool } = await admin(req);
+    const { m, pool } = await admin(req, 'vsummary');
     const { membershipId } = parse(z.object({ mid: Uuid, membershipId: Uuid }), req.params);
     const q = parse(z.object({ range: z.enum(RANGES).default('7d') }), req.query);
     return volunteerSummary(pool, m, membershipId, q.range);
@@ -669,7 +669,7 @@ export async function adminRoutes(app: FastifyInstance) {
 
   /** C9 vote trace for this party in this AC: by EPIC, or booth + serial no. */
   app.get('/v1/m/:mid/trace', async (req) => {
-    const { m } = await admin(req);
+    const { m } = await admin(req, 'trace');
     const q = parse(z.object({ epic: z.string().trim().min(3).max(20).optional(), booth: z.coerce.number().int().min(1).max(999).optional(), sno: z.coerce.number().int().min(1).max(5000).optional() }), req.query);
     if (q.epic) return traceVoter(m.stateCode, m.acNo, { epic: q.epic }, m.partyId);
     if (q.booth && q.sno) return traceVoter(m.stateCode, m.acNo, { booth: q.booth, sno: q.sno }, m.partyId);
@@ -691,7 +691,7 @@ export async function adminRoutes(app: FastifyInstance) {
     return { keys: [] };
   };
   app.get('/v1/m/:mid/surnames', async (req) => {
-    const { m, pool } = await admin(req);
+    const { m, pool } = await admin(req, 'surnames');
     const place = placeOf(parse(SurnamePlace, req.query));
     const parts = await partsOf(pool, m, place.kind, place.keys);
     const list = await inParty(pool, m.partyId, (c) => surnameList(c, m, parts));
@@ -700,7 +700,7 @@ export async function adminRoutes(app: FastifyInstance) {
 
   // spec surnames-places A3: one surname (or none=1 for "No surname") booth by booth inside the place.
   app.get('/v1/m/:mid/surnames/booths', async (req) => {
-    const { m, pool } = await admin(req);
+    const { m, pool } = await admin(req, 'surnames');
     const q = parse(SurnamePlace.extend({ surname: z.string().trim().min(2).max(80).optional(), none: z.enum(['1', 'true']).optional() })
       .refine((x) => !!x.surname !== !!x.none, 'Give a surname or none=1'), req.query);
     const place = placeOf(q);

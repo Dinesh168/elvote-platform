@@ -70,7 +70,10 @@ export default function Team() {
     .filter((p) => (!boothNo || p.booths.includes(boothNo)) && (tab !== 'approved' || act === 'all' || (act === 'out' ? p.contactedToday > 0 : p.contactedToday === 0)))
     .sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : sort === 'booth' ? (a.booths[0] ?? 0) - (b.booths[0] ?? 0) : sort === 'least' ? a.contactedTotal - b.contactedTotal : b.contactedToday - a.contactedToday || b.contactedTotal - a.contactedTotal));
   const wide = useWide();
-  const press = (p: TeamMember) => (tab === 'pending' ? setOpen(p) : tab === 'approved' ? setSummary(p) : p.mobile ? dial(p) : undefined);
+  // spec feature-switches F1: Volunteer summary and Team messages can be switched off (then a tap calls, as before).
+  const vsumOn = m?.features?.vsummary !== false;
+  const msgOn = m?.features?.messages !== false;
+  const press = (p: TeamMember) => (tab === 'pending' ? setOpen(p) : tab === 'approved' && vsumOn ? setSummary(p) : p.mobile ? dial(p) : undefined);
   const cols: Column<TeamMember>[] = [
     { key: 'name', label: t('admin.col.name'), value: (p) => p.name, flex: 2 },
     { key: 'mobile', label: t('admin.col.mobile'), value: (p) => (p.mobile ? `+91 ${p.mobile}` : '—'), flex: 1.4 },
@@ -95,7 +98,9 @@ export default function Team() {
       <LargeTitle title={t('admin.tabs.team')} subtitle={m ? t('admin.acTitle', { no: m.acNo, name: m.acName }) : undefined} />
       <View style={s.pad}>
         {/* spec notifications N3 */}
+        {msgOn ? (
         <Button kind="tinted" icon={<Icon name="megaphone" size={20} color={colors.accent} />} label={t('tmsg.button')} onPress={() => router.push('/admin/message')} />
+        ) : null}
         <SegmentedControl<Tab>
           label={t('admin.tabs.team')}
           value={tab}
@@ -142,7 +147,7 @@ export default function Team() {
                   ) : null}
                 </View>
               ) : tab === 'approved' ? <View style={s.acts}>{callButton(p)}{pauseButton(p)}</View> : undefined}
-              onPress={tab === 'pending' ? undefined : tab === 'approved' ? () => setSummary(p) : p.mobile ? () => dial(p) : undefined}
+              onPress={tab === 'pending' ? undefined : tab === 'approved' && vsumOn ? () => setSummary(p) : p.mobile ? () => dial(p) : undefined}
               last={i === rows.length - 1}
             />
           ))}

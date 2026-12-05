@@ -22,8 +22,8 @@ import { TeamBanner } from '@/features/shell/TeamBanner';
 import { TeamBar } from '@/features/shell/TeamBar';
 import { SyncBadge } from '@/features/sync/SyncBadge';
 import { usePrefs } from '@/stores/prefs';
-import { useActiveMembership } from '@/stores/session';
 import { BoothIssuesCard } from '@/features/issues/BoothIssuesCard';
+import { useActiveMembership, type FeatureKey } from '@/stores/session';
 
 const fmt = (n: number) => n.toLocaleString('en-IN');
 
@@ -34,6 +34,9 @@ export default function HomeScreen() {
   const tasksOn = useFeature('tasks');
   const surnamesOn = useFeature('surnames');
   const booth = usePrefs((s) => s.booth);
+  // spec feature-switches F1: tile groups the super-admin can switch off (for volunteers or everyone)
+  const feats = useActiveMembership()?.features;
+  const fOn = (k: FeatureKey) => feats?.[k] !== false;
   const votersQ = useVoters(booth);
   const where = useWhereFor(booth);
   const all = useMemo(() => (votersQ.data ?? []).filter((v) => v.booth === booth), [votersQ.data, booth]);
@@ -80,10 +83,13 @@ export default function HomeScreen() {
               tile('opp', 'thumbs-down', t('groups.opp'), 'opp', true), tile('none', 'help-circle', t('groups.none'), 'grey', true),
               tile('help', 'accessibility', t('easy.needsHelp'), 'blue', true), tile('moved', 'walk', t('em.m.moved'), 'grey', true)]}
           </TileGroup>
+          {fOn('houses') ? (
           <TileGroup title={t('easy.housesTitle')} icon="home">
             {[tile('houses', 'home', t('easy.allHouses')), tile('ourHouses', 'home', t('easy.houses.our'), 'our'), tile('targetHouses', 'home', t('easy.houses.target'), 'target'),
               tile('oppHouses', 'home', t('easy.houses.opp'), 'opp'), tile('leftHouses', 'enter-outline', t('easy.notVisited'), 'grey')]}
           </TileGroup>
+          ) : null}
+          {fOn('houses') ? (
           <TileGroup title={t('easy.g.houseSize')} icon="business" cols={2}>
             {(['xl', 'l', 'm', 's'] as const).map((b) => (
               <ShortcutTile key={b} icon={BAND_ICON[b]} num={fmt(bands.n[b])} word={t(`em.m.${BAND_KEY[b]}`)}
@@ -91,16 +97,23 @@ export default function HomeScreen() {
                 onPress={() => router.push({ pathname: '/h-list', params: { mode: 'houses', hs: b, from } })} />
             ))}
           </TileGroup>
+          ) : null}
+          {fOn('dashPhones') ? (
           <TileGroup title={t('easy.phones')} icon="call">
             {[tile('withPhone', 'call', t('easy.f.withPhone')), tile('noPhone', 'call-outline', t('easy.f.noPhone'), 'grey'), tile('ourWithPhone', 'call', t('easy.ourWithPhone'), 'our'),
               tile('targetWithPhone', 'call', t('easy.targetWithPhone'), 'target'), tile('oppWithPhone', 'call', t('easy.oppWithPhone'), 'opp')]}
           </TileGroup>
+          ) : null}
+          {fOn('dashAge') ? (
           <TileGroup title={t('easy.g.age')} icon="calendar">
             {[tile('a1', 'star', t('easy.f.a1')), tile('a2', 'person', t('easy.f.a2')), tile('a3', 'person', t('easy.f.a3')), tile('a4', 'person', t('easy.f.a4'))]}
           </TileGroup>
+          ) : null}
+          {fOn('dashGender') ? (
           <TileGroup title={t('easy.g.gender')} icon="male-female">
             {[tile('men', 'man', t('easy.f.sexM')), tile('women', 'woman', t('easy.f.sexF'))]}
           </TileGroup>
+          ) : null}
           <TileGroup title={t('easy.notLiving')} icon="walk">
             {[tile('died', 'person-remove', t('voters.res.died'), 'grey'), tile('notFound', 'help-buoy', t('voters.res.not_found'), 'grey')]}
           </TileGroup>

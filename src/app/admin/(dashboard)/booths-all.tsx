@@ -17,11 +17,12 @@ import { Legend } from '@/features/easy/admin/PlaceView';
 import { groupKey, scopeParams, useAllBoothStats, type Scope } from '@/features/easy/admin/scope';
 import { useActiveMembership } from '@/stores/session';
 import { searchList } from '@/lib/search';
+import { FeatureGate } from '@/features/session/FeatureGate';
 
 type By = 'zone' | 'block' | 'area' | 'booth';
 interface Line { id: string; name: string; sub: string; rows: BoothStatRow[]; scope: Scope; no?: number }
 
-export default function Places() {
+function PlacesPage() {
   const { boothLabel } = useBoothText();
   const { t } = useTranslation();
   const m = useActiveMembership();
@@ -116,3 +117,8 @@ const s = themed(() => StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   badge: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: easy.active },
 }));
+
+/** spec feature-switches F2: switched off for this team → a short note instead. */
+export default function Places() {
+  return <FeatureGate k="places"><PlacesPage /></FeatureGate>;
+}

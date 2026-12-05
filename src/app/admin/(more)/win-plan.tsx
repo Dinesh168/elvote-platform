@@ -8,6 +8,7 @@ import { themed } from '@/design/theme';
 import { colors, radius, spacing } from '@/design/tokens';
 import { QueryState } from '@/features/common/QueryState';
 import { useActiveMembership } from '@/stores/session';
+import { FeatureGate } from '@/features/session/FeatureGate';
 
 const fmt = (n: number) => n.toLocaleString('en-IN');
 const GROUPS: { key: BoothGroup; color: string }[] = [
@@ -20,7 +21,7 @@ const GROUPS: { key: BoothGroup; color: string }[] = [
  * Admin → Win plan (spec map-trend W1): votes needed to win the assembly, how many "ours" the team has found, and the
  * booths in three groups by the last margin (Safe ≥ 100, Swing within 100, Tough lost by > 100). Swing comes first.
  */
-export default function WinPlanScreen() {
+function WinPlanScreenPage() {
   const { t } = useTranslation();
   const m = useActiveMembership();
   const mid = m?.id ?? '';
@@ -77,3 +78,8 @@ const s = themed(() => StyleSheet.create({
   alert: { marginHorizontal: spacing.lg, marginTop: spacing.md, padding: spacing.lg, gap: spacing.sm, borderRadius: radius.lg, backgroundColor: colors.dangerTint },
   dot: { width: 14, height: 14, borderRadius: 7 },
 }));
+
+/** spec feature-switches F2: switched off for this team → a short note instead. */
+export default function WinPlanScreen() {
+  return <FeatureGate k="winPlan"><WinPlanScreenPage /></FeatureGate>;
+}

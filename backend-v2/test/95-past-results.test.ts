@@ -191,15 +191,18 @@ describe('volunteer and win plan (T6, W1, G1–G2)', () => {
 });
 
 describe('remind quiet volunteers (Q1)', () => {
-  it('TC-MT-18 sends once per 12 hours', async () => {
+  // spec message-no-limit R3 (owner 2026-12-06): no 12-hour wait; only the same reminder again within a minute is refused.
+  it('TC-MT-18 a different reminder goes at once; the same one again within a minute is refused', async () => {
     const team = (await adm.get(`/v1/m/${amid}/team`)).json();
     const ids = (team.approved ?? team.members ?? team).filter((x: { role?: string }) => !x.role || x.role === 'volunteer').slice(0, 2).map((x: { userId: string }) => x.userId);
     expect(ids.length).toBeGreaterThan(0);
     const r = await adm.post(`/v1/m/${amid}/remind`, { userIds: ids, template: 'booth_needs_you' });
     expect(r.statusCode).toBe(200);
     expect(r.json().sent).toBe(ids.length);
+    const other = await adm.post(`/v1/m/${amid}/remind`, { userIds: ids, template: 'call_me' });
+    expect(other.statusCode).toBe(200);
     const again = await adm.post(`/v1/m/${amid}/remind`, { userIds: ids, template: 'call_me' });
-    expect(again.statusCode).toBe(429);
+    expect(again.statusCode).toBe(409);
   });
 
   it('TC-MT-19 people outside the team are skipped', async () => {

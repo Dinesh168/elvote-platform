@@ -141,6 +141,9 @@ export function houseList(voters: Voter[], keys: Map<string, string> = voterHous
     })
     .sort((a, b) => houseKey(a.house) - houseKey(b.house) || a.house.localeCompare(b.house));
 }
+/** spec house-phone H1: at least one voter in the house has a phone number (same rule as the server's houses_with_mobile). */
+export const housePhone = (h: Pick<House, 'voters'>) => h.voters.some((v) => !!v.mobile);
+
 /** spec house-size V1: voter id → size band of their house (from the whole booth list). */
 export function houseSizeOf(voters: Voter[]): Map<string, HouseBand> {
   const out = new Map<string, HouseBand>();
@@ -279,6 +282,9 @@ export const METRICS: Metric[] = [
   m('targetHouses', 'houses', 'house', 'home', (r) => r.targetHouses, undefined, 'target'),
   m('oppHouses', 'houses', 'house', 'home', (r) => r.oppHouses, undefined, 'opp'),
   m('leftHouses', 'houses', 'house', 'enter-outline', (r) => r.houses - r.housesVisited, undefined, 'grey'),
+  // spec house-phone H1: a house has a phone when at least one voter in it has a number (roll or added).
+  m('housesMobile', 'houses', 'house', 'call', (r) => r.housesWithMobile),
+  m('housesNoMobile', 'houses', 'house', 'call-outline', (r) => r.houses - r.housesWithMobile, undefined, 'grey'),
   // spec house-size A1: houses by how many voters live in them
   m('housesXl', 'houseSize', 'house', 'business', (r) => r.housesXl ?? 0),
   m('housesL', 'houseSize', 'house', 'home', (r) => r.housesL ?? 0),

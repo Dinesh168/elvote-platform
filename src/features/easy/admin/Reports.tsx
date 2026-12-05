@@ -279,6 +279,7 @@ export function VolunteerWork() {
   const [sheet, setSheet] = useState(false);
   // spec volunteer-summary: a volunteer opens their summary (it used to open the Team tab).
   const [summary, setSummary] = useState<TeamMember | null>(null);
+  const vsumOn = useActiveMembership()?.features?.vsummary !== false; // spec feature-switches F1
   const nos = new Set(rows.map((r) => r.no));
   const list = searchAll((q.data ?? []).filter((v) => v.role === 'volunteer' && v.booths.some((b) => nos.has(b))), qq, (v) => [v.name], (v) => v.booths)
     .sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : sort === 'low' ? a.contactedTotal - b.contactedTotal : b.contactedTotal - a.contactedTotal));
@@ -294,7 +295,7 @@ export function VolunteerWork() {
         <Card>
           {list.map((v) => (
             <BarLine key={v.membershipId} label={`${v.name} · ${v.booths.join(', ')}`} value={fmt(v.contactedTotal)} sub={t('easy.todayN', { n: v.contactedToday })}
-              pct={(v.contactedTotal / max) * 100} color={v.contactedToday ? chart.our : chart.opp} onPress={() => setSummary(v)} />
+              pct={(v.contactedTotal / max) * 100} color={v.contactedToday ? chart.our : chart.opp} onPress={vsumOn ? () => setSummary(v) : undefined} />
           ))}
           {!list.length ? <AppText variant="callout" color={colors.textSecondary}>{t('voters.empty')}</AppText> : null}
         </Card>

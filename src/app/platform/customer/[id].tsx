@@ -19,11 +19,23 @@ import { fileUrl } from '@/features/session/customer';
 import { LANG_LABEL } from '@/i18n';
 
 type Tab = 'look' | 'candidate' | 'features' | 'language' | 'limits' | 'messages' | 'sync' | 'polling';
-const FEATURES: FeatureKey[] = ['poll', 'voice', 'reports', 'trend', 'map', 'tasks', 'surnames', 'zones', 'slip', 'addPhone', 'residence', 'tips', 'issues', 'help', 'boothGps'];
+// spec feature-switches F1/F4: every switch, grouped by area (missing = On for existing teams).
+const FEATURE_GROUPS: { key: string; items: FeatureKey[] }[] = [
+  { key: 'work', items: ['tasks', 'surnames', 'houses', 'slip', 'addPhone', 'residence', 'help', 'tips', 'voice', 'langSwitch'] },
+  { key: 'polling', items: ['poll', 'callList', 'boothGps'] },
+  { key: 'team', items: ['issues', 'meetings', 'messages', 'needs', 'vsummary', 'bell'] },
+  { key: 'analysis', items: ['reports', 'trend', 'map', 'zones', 'winPlan', 'trace', 'search', 'places'] },
+  { key: 'dash', items: ['dashBooths', 'dashHouses', 'dashPhones', 'dashAge', 'dashGender', 'dashTeam', 'dashLast'] },
+  { key: 'buttons', items: ['callBtn', 'whatsapp', 'shareSlip', 'copyEpic'] },
+];
+const FEATURES: FeatureKey[] = FEATURE_GROUPS.flatMap((g) => g.items);
 type Who = 'all' | 'admin' | 'volunteer';
 const PLANS: Record<'basic' | 'pro' | 'all', FeatureKey[]> = {
-  basic: ['tasks', 'surnames', 'issues'],
-  pro: ['tasks', 'surnames', 'issues', 'map', 'zones', 'slip', 'help', 'boothGps'],
+  // spec feature-switches decision 3: Basic = core field work; Pro = + team, analysis, dashboard groups; All = everything.
+  basic: ['tasks', 'surnames', 'issues', 'houses', 'slip', 'addPhone', 'residence', 'langSwitch', 'bell', 'callBtn', 'whatsapp', 'shareSlip', 'copyEpic'],
+  pro: ['tasks', 'surnames', 'issues', 'houses', 'slip', 'addPhone', 'residence', 'langSwitch', 'bell', 'callBtn', 'whatsapp', 'shareSlip', 'copyEpic',
+    'map', 'zones', 'help', 'boothGps', 'meetings', 'messages', 'needs', 'vsummary', 'reports', 'trend', 'winPlan', 'trace', 'search', 'places',
+    'dashBooths', 'dashHouses', 'dashPhones', 'dashAge', 'dashGender', 'dashTeam', 'dashLast'],
   all: FEATURES,
 };
 
@@ -165,19 +177,22 @@ export default function CustomerPage() {
               ))}
             </View>
           </Group>
-          <Group header={t('cms.tab.features')} footer={t('cms.featuresHint')}>
-            {FEATURES.map((k, i) => {
-              const who: Who = d.featureWho?.[k] ?? 'all';
-              const next: Who = who === 'all' ? 'admin' : who === 'admin' ? 'volunteer' : 'all';
-              return (
-                <Row key={k} title={t(`cms.feature.${k}`, { defaultValue: t(`easy.feat.${k}`) })} last={i === FEATURES.length - 1}
-                  subtitle={`${t(`cms.featureSub.${k}`, { defaultValue: t(`easy.featSub.${k}`) })} · ${t(`easy.who.${who}`)}`}
-                  onPress={d.features[k] ? () => set({ featureWho: { ...(d.featureWho ?? {}), [k]: next } }) : undefined}
-                  a11yLabel={`${t(`cms.feature.${k}`, { defaultValue: t(`easy.feat.${k}`) })}: ${t(`easy.who.${who}`)}. ${t('easy.who.tap')}`}
-                  trailing={<Switch value={d.features[k]} onValueChange={(v) => set({ features: { ...d.features, [k]: v } })} accessibilityLabel={t(`cms.feature.${k}`, { defaultValue: t(`easy.feat.${k}`) })} trackColor={{ true: colors.success, false: colors.ringTrack }} />} />
-              );
-            })}
-          </Group>
+          {FEATURE_GROUPS.map((g, gi) => (
+            <Group key={g.key} header={t(`cms.fgroup.${g.key}`)} footer={gi === FEATURE_GROUPS.length - 1 ? t('cms.featuresHint') : undefined}>
+              {g.items.map((k, i) => {
+                const who: Who = d.featureWho?.[k] ?? 'all';
+                const next: Who = who === 'all' ? 'admin' : who === 'admin' ? 'volunteer' : 'all';
+                const on = d.features[k] !== false;
+                return (
+                  <Row key={k} title={t(`cms.feature.${k}`, { defaultValue: t(`easy.feat.${k}`) })} last={i === g.items.length - 1}
+                    subtitle={`${t(`cms.featureSub.${k}`, { defaultValue: t(`easy.featSub.${k}`) })} · ${t(`easy.who.${who}`)}`}
+                    onPress={on ? () => set({ featureWho: { ...(d.featureWho ?? {}), [k]: next } }) : undefined}
+                    a11yLabel={`${t(`cms.feature.${k}`, { defaultValue: t(`easy.feat.${k}`) })}: ${t(`easy.who.${who}`)}. ${t('easy.who.tap')}`}
+                    trailing={<Switch value={on} onValueChange={(v) => set({ features: { ...d.features, [k]: v } })} accessibilityLabel={t(`cms.feature.${k}`, { defaultValue: t(`easy.feat.${k}`) })} trackColor={{ true: colors.success, false: colors.ringTrack }} />} />
+                );
+              })}
+            </Group>
+          ))}
         </>
       ) : null}
 

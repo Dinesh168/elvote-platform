@@ -189,7 +189,7 @@ API: `POST/DELETE /v1/m/:mid/banner`; `POST /v1/admin/customers/:id/upload?kind=
 ## Easy redesign (spec easy-redesign, 2026-11-25)
 - Volunteer: Home (Go to a house, last house, where bar, shortcut groups), Voters | Houses list with search / Filter / Sort / chips, house page, tinted voter card with EPIC, Poll day location first, spoken help (feature `voice`).
 - Admin tabs: Dashboard (Group by Zone | Area, donut, 14-day line, shortcut groups, booths here) · Reports (Complete data table, Compare, Daily work, Volunteer work, People, Not living here) · Map · Poll day (when on) or Trend · Team. Pushed pages: `/admin/place`, `/admin/booths`, `/admin/avoters`, `/admin/ahouse`, reports `/admin/r-*`.
-- Super-admin: feature switches with "who gets it" (tap the row), per-person Access sheet (pause, mark, see phones, add phones, poll day).
+- Super-admin: feature switches with "who gets it" (tap the row), per-person Access sheet (pause, mark, see phones, add phones, poll day). Since 2026-12-06 there are 38 switches in six groups (field work, polling day, team, analysis, dashboard tiles, voter card buttons) with Basic / Pro / All presets; Off hides it in app + website and the server refuses it (spec `docs/specs/feature-switches.md`).
 
 ## Admin and volunteer fixes, round 1 (spec admin-fixes-r1, 2026-11-25)
 - Admin ☰ menu: **Search voter** (`/admin/search`, EPIC or name + address + age), **Zones · areas · booths** (`/admin/booths-all`, Zones | Areas | Booths switch), Win plan, Map & Trend, **Zone setup** (`/admin/zones`), Settings, **Sign out**; tap the name → **My profile** (`/admin/profile`). Quiet volunteers and Map rows removed. Pages under "More" open again (they were unreachable).
@@ -293,3 +293,6 @@ block and locations loaded from the owner's sheet.
 ## 2026-12-05: tasks by place + surname page (spec drive-places)
 - New task → Where: Whole assembly · Zones · Blocks · Areas · Booths (tick several). Booths already in a running task of the same type are greyed / left out ("N booths already have this task"). Task list shows what each task covers.
 - Surnames: tapping a surname opens its own page (booth by booth); Back returns to the list as it was.
+
+## 2026-12-06: houses with / without a phone (spec house-phone)
+- Admin dashboard / place pages → Houses: "Houses with phone" and "Houses without phone" (at least one voter with a number). Booth page → house list filtered by phone; house list Filter → Phone (admins).

@@ -13,12 +13,14 @@ import { fileUrl } from '@/features/session/customer';
 import { slipHtml, slipRows, slipText, waLink, type SlipLabels } from '@/features/slip/slip';
 import { useActiveMembership } from '@/stores/session';
 import { localeOf } from '@/i18n';
+import { useFeature } from '@/features/session/customer';
 
 /**
  * V-CARD-5 / D16: voter slip. spec whatsapp-slip W1/W2: voter with a number → open their WhatsApp chat with the slip text;
  * the PDF goes through the share sheet (WhatsApp asks whom). Web prints the PDF.
  */
 export default function Slip() {
+  const shareOn = useFeature('shareSlip');
   const { t, i18n } = useTranslation();
   const { id, booth } = useLocalSearchParams<{ id: string; booth: string }>();
   const votersQ = useVoters(Number(booth));
@@ -100,9 +102,12 @@ export default function Slip() {
             </View>
           </View>
           {error ? <AppText variant="footnote" color={colors.danger}>{error}</AppText> : null}
+          {/* spec feature-switches F1: the share / send buttons can be switched off */}
+          {shareOn ? (<>
           {wa && v?.mobile ? <Button kind="success" label={t('slip.toWhatsApp', { number: `+91 ${v.mobile.replace(/\D/g, '').slice(-10)}` })} onPress={sendWhatsApp} /> : null}
           <Button kind={wa ? 'tinted' : 'filled'} label={Platform.OS === 'web' ? t('slip.print') : t('slip.share')} onPress={() => void sharePdf()} />
           <Button kind="tinted" label={t('slip.shareText')} onPress={shareText} />
+          </>) : null}
           <AppText variant="footnote" color={colors.textSecondary} align="center">{wa ? t('slip.hintNumber') : t('slip.hint')}</AppText>
         </View>
       )}

@@ -6,8 +6,10 @@ import type { Href } from 'expo-router';
 import type { TFunction } from 'i18next';
 import { colors } from '@/design/tokens';
 import type { NavItem } from './AppShell';
+import type { FeatureKey } from '@/stores/session';
 
-export type Item = { href: Href; label: string; icon: string; color: string; feature?: 'poll' | 'tasks' | 'surnames' | 'zones' | 'map' | 'issues'; needs?: 'block' | 'area' };
+// spec feature-switches F2: an item shows only when all its features are on for this person.
+export type Item = { href: Href; label: string; icon: string; color: string; feature?: FeatureKey | FeatureKey[]; needs?: 'block' | 'area' };
 export type Section = { title: string; items: Item[] };
 
 export function sections(role: 'admin' | 'volunteer', t: TFunction): Section[] {
@@ -18,30 +20,30 @@ export function sections(role: 'admin' | 'volunteer', t: TFunction): Section[] {
       { title: t('side.today'), items: [
         { href: '/admin/dashboard', label: t('admin.tabs.dashboard'), icon: 'speedometer', color: colors.accent },
         // spec message-one-page N1: moved off the dashboard; the badge counts booths with nobody out today + quiet volunteers.
-        { href: '/admin/needs', label: t('side.needs'), icon: 'notifications', color: colors.danger },
-        { href: '/admin/search', label: t('side.search'), icon: 'search', color: colors.accent },
+        { href: '/admin/needs', label: t('side.needs'), icon: 'notifications', color: colors.danger, feature: 'needs' },
+        { href: '/admin/search', label: t('side.search'), icon: 'search', color: colors.accent, feature: 'search' },
         // spec nav-places P2: one item per place kind, all open the same page with that kind selected.
-        { href: '/admin/booths-all?by=zone', label: t('places.zones'), icon: 'location', color: colors.success },
-        { href: '/admin/booths-all?by=block', label: t('places.blocks'), icon: 'grid', color: colors.success, needs: 'block' },
-        { href: '/admin/booths-all?by=area', label: t('places.areas'), icon: 'layers', color: colors.success, needs: 'area' },
-        { href: '/admin/booths-all?by=booth', label: t('places.booths'), icon: 'business', color: colors.success },
+        { href: '/admin/booths-all?by=zone', label: t('places.zones'), icon: 'location', color: colors.success, feature: 'places' },
+        { href: '/admin/booths-all?by=block', label: t('places.blocks'), icon: 'grid', color: colors.success, needs: 'block', feature: 'places' },
+        { href: '/admin/booths-all?by=area', label: t('places.areas'), icon: 'layers', color: colors.success, needs: 'area', feature: 'places' },
+        { href: '/admin/booths-all?by=booth', label: t('places.booths'), icon: 'business', color: colors.success, feature: 'places' },
         { href: '/admin/team', label: t('admin.tabs.team'), icon: 'people', color: colors.success },
         { href: '/admin/tasks', label: t('admin.tabs.tasks'), icon: 'flag', color: colors.iconTask, feature: 'tasks' },
         { href: '/admin/issues', label: t('side.issues'), icon: 'alert-circle', color: colors.warning, feature: 'issues' },
-        { href: '/admin/calendar', label: t('events.title'), icon: 'calendar', color: colors.iconTask },
+        { href: '/admin/calendar', label: t('events.title'), icon: 'calendar', color: colors.iconTask, feature: 'meetings' },
       ] },
       { title: t('side.win'), items: [
-        { href: '/admin/win-plan', label: t('win.title'), icon: 'trophy', color: colors.success },
-        { href: '/admin/trend', label: t('trend.title'), icon: 'trending-up', color: colors.warning },
+        { href: '/admin/win-plan', label: t('win.title'), icon: 'trophy', color: colors.success, feature: 'winPlan' },
+        { href: '/admin/trend', label: t('trend.title'), icon: 'trending-up', color: colors.warning, feature: 'trend' },
         { href: '/admin/surnames', label: t('asur.title'), icon: 'people-circle', color: colors.iconGender, feature: 'surnames' },
       ] },
       { title: t('side.polling'), items: [
-        { href: '/admin/polling', label: t('pd.title'), icon: 'navigate', color: colors.danger },
+        { href: '/admin/polling', label: t('pd.title'), icon: 'navigate', color: colors.danger, feature: 'poll' },
         { href: '/admin/poll', label: t('admin.poll'), icon: 'checkbox', color: colors.success, feature: 'poll' },
       ] },
       { title: t('side.setup'), items: [
         // spec dash-menu-text S1: Zone setup, Team QR and Banner are in Settings only.
-        { href: '/admin/trace', label: t('trace.title'), icon: 'git-commit', color: colors.text },
+        { href: '/admin/trace', label: t('trace.title'), icon: 'git-commit', color: colors.text, feature: 'trace' },
         { href: '/admin/more', label: t('side.settings'), icon: 'settings', color: colors.textSecondary },
       ] },
     ];
@@ -57,11 +59,11 @@ export function sections(role: 'admin' | 'volunteer', t: TFunction): Section[] {
     ] },
     { title: t('side.polling'), items: [
       { href: '/poll', label: t('tabs.poll'), icon: 'checkbox', color: colors.success, feature: 'poll' },
-      { href: '/call-list', label: t('call.row'), icon: 'call', color: colors.success, feature: 'poll' },
+      { href: '/call-list', label: t('call.row'), icon: 'call', color: colors.success, feature: ['poll', 'callList'] },
     ] },
     { title: t('side.me'), items: [
       { href: '/me', label: t('tabs.me'), icon: 'person-circle', color: colors.accent },
-      { href: '/language', label: t('side.language'), icon: 'language', color: colors.textSecondary },
+      { href: '/language', label: t('side.language'), icon: 'language', color: colors.textSecondary, feature: 'langSwitch' },
     ] },
   ];
 }
@@ -69,9 +71,13 @@ export function sections(role: 'admin' | 'volunteer', t: TFunction): Section[] {
 
 type Features = Partial<Record<string, boolean>> | undefined;
 
+/** spec feature-switches F2: every feature of the item is on (missing = on), and its place data exists. */
+export const itemOn = (i: Item, features: Features, has: { block: boolean; area: boolean }) =>
+  (!i.feature || (Array.isArray(i.feature) ? i.feature : [i.feature]).every((k) => features?.[k] !== false)) && (!i.needs || has[i.needs]);
+
 /** The side-menu items that apply to this team (switched-off features and missing block / area data left out). */
 export function menuItems(role: 'admin' | 'volunteer', t: TFunction, features: Features, has: { block: boolean; area: boolean }): Item[] {
-  const on = (i: Item) => (!i.feature || features?.[i.feature] !== false) && (!i.needs || has[i.needs]);
+  const on = (i: Item) => itemOn(i, features, has);
   return sections(role, t).flatMap((sec) => sec.items).filter(on);
 }
 

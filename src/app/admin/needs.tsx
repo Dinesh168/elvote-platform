@@ -12,8 +12,9 @@ import { QueryState } from '@/features/common/QueryState';
 import { useAllBoothStats } from '@/features/easy/admin/scope';
 import { needsCount } from '@/features/easy/logic';
 import { useActiveMembership } from '@/stores/session';
+import { FeatureGate } from '@/features/session/FeatureGate';
 
-export default function NeedsPage() {
+function NeedsPagePage() {
   const { t } = useTranslation();
   const mid = useActiveMembership()?.id ?? '';
   const bq = useAllBoothStats();
@@ -41,4 +42,9 @@ export default function NeedsPage() {
       )}
     </Screen>
   );
+}
+
+/** spec feature-switches F2: switched off for this team → a short note instead. */
+export default function NeedsPage() {
+  return <FeatureGate k="needs"><NeedsPagePage /></FeatureGate>;
 }

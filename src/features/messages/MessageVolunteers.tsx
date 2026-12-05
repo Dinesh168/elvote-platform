@@ -11,6 +11,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { adminApi } from '@/api/adminApi';
+import { ApiError } from '@/api/http';
 import { notificationsApi } from '@/api/notificationsApi';
 import { AppText, Button, Field, Icon, LargeTitle, Screen, Select } from '@/design/components';
 import { ConfirmDialog } from '@/design/components/ConfirmDialog';
@@ -113,7 +114,8 @@ export function MessageVolunteers({ from, place, back }: { from: From; place: Pl
       const r = await notificationsApi.teamMessage(mid, { audience: { kind: 'people', ids }, ...(message ? { template: message } : { text: text.trim() }) });
       setDone({ sent: r.sent, skipped: Array.isArray(r.skipped) ? r.skipped : [], phones: r.phones, appOnly: r.appOnly });
     } catch (e) {
-      setErr((e as Error).message);
+      // spec message-no-limit D2: an identical message within a minute is refused; say so in the person's language.
+      setErr(e instanceof ApiError && e.code === 'already_sent' ? t('mv.alreadySent') : (e as Error).message);
     } finally {
       setBusy(false);
     }

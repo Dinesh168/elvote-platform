@@ -26,6 +26,7 @@ export default function More() {
   const wide = useWide();
   const zones = useFeature('zones');
   const langs = useAllowedLangs();
+  const langOn = useFeature('langSwitch'); // spec feature-switches F1
   return (
     <Screen width="narrow" header={<TeamBar trailing={<SyncBadge />} />} trailing={<SyncBadge />}>
       <LargeTitle title={t('admin.tabs.more')} />
@@ -41,7 +42,7 @@ export default function More() {
       ) : null}
       <Group header={t('me2.settings')}>
         <Row title={t('banner.title')} subtitle={m?.look?.bannerUrl ? t('banner.set') : t('banner.none')} leading={<IconSquare name="image" bg={colors.accent} />} chevron onPress={() => router.push('/admin/banner')} />
-        <LanguageRow langs={langs} />
+        {langOn ? <LanguageRow langs={langs} /> : null}
       </Group>
       <Group header={t('admin.joinCode')}>
         <Row title={t('qr.title')} subtitle={t('qr.rowSub')} leading={<IconSquare name="qr-code" bg={colors.success} />} chevron onPress={() => router.push('/admin/team-qr')} last />

@@ -7,7 +7,7 @@ import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
 import { inParty, statePool } from '../db/pools.js';
-import { actorRole, audit, requireMembership, type Membership } from '../lib/access.js';
+import { actorRole, audit, requireFeature, requireMembership, type Membership } from '../lib/access.js';
 import { ApiError, invalid, notFound } from '../lib/errors.js';
 import { DateStr, Mobile, parse, PartNo, Uuid } from '../lib/http.js';
 import { areaCols } from '../lib/places.js';
@@ -170,6 +170,7 @@ export async function teamEventRoutes(app: FastifyInstance) {
       list: z.enum(['scheduled', 'completed', 'cancelled']).optional(),
     }), req.query);
     const m = await requireMembership(req.userId, mid, 'admin');
+    requireFeature(m, 'meetings'); // spec feature-switches F2
     const pool = await statePool(m.stateCode);
     return inParty(pool, m.partyId, async (c) => {
       const params: unknown[] = [m.partyAcId];
@@ -193,6 +194,7 @@ export async function teamEventRoutes(app: FastifyInstance) {
     const days = (Date.parse(q.to) - Date.parse(q.from)) / 86_400_000;
     if (!(days >= 0) || days > MAX_DAYS) throw invalid('range', `Pick at most ${MAX_DAYS} days.`);
     const m = await requireMembership(req.userId, mid);
+    requireFeature(m, 'meetings'); // spec feature-switches F2
     // spec phones-meetings-search A5: meetings are for admins only; volunteers get an empty calendar.
     if (m.role !== 'admin') return { events: [], canEdit: false };
     const pool = await statePool(m.stateCode);
@@ -211,6 +213,7 @@ export async function teamEventRoutes(app: FastifyInstance) {
   app.post('/v1/m/:mid/events', async (req) => {
     const { mid } = parse(Mid, req.params);
     const m = await requireMembership(req.userId, mid);
+    requireFeature(m, 'meetings'); // spec feature-switches F2
     adminOnly(m);
     const b = parse(Create, req.body);
     const start = new Date(b.startsAt);
@@ -236,6 +239,7 @@ export async function teamEventRoutes(app: FastifyInstance) {
   app.patch('/v1/m/:mid/events/:id', async (req) => {
     const { mid, id } = parse(MidId, req.params);
     const m = await requireMembership(req.userId, mid);
+    requireFeature(m, 'meetings'); // spec feature-switches F2
     adminOnly(m);
     const b = parse(Patch, req.body);
     const pool = await statePool(m.stateCode);
@@ -275,6 +279,7 @@ export async function teamEventRoutes(app: FastifyInstance) {
     // spec phones-meetings-search A3: ?hard=1 deletes (any meeting, also past / cancelled); without it = Cancel.
     const { hard } = parse(z.object({ hard: z.enum(['0', '1']).optional() }), req.query);
     const m = await requireMembership(req.userId, mid);
+    requireFeature(m, 'meetings'); // spec feature-switches F2
     adminOnly(m);
     const pool = await statePool(m.stateCode);
     await inParty(pool, m.partyId, async (c) => {

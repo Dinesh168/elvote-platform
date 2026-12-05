@@ -7,8 +7,8 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { allStateCodes, core, inParty, statePool } from '../db/pools.js';
-import { actorRole, audit, requireBooth, requireMembership, type Membership } from '../lib/access.js';
-import { invalid, notFound, tooMany } from '../lib/errors.js';
+import { actorRole, audit, requireBooth, requireFeature, requireMembership, type Membership } from '../lib/access.js';
+import { conflict, invalid, notFound } from '../lib/errors.js';
 import { parse, PartNo, Uuid } from '../lib/http.js';
 import { areaCols } from '../lib/places.js';
 import { areaOf, notify, type NoticeType } from '../lib/notify.js';
@@ -161,6 +161,7 @@ const same = (a: string | null, b: string) => (a ?? '').toLowerCase() === b.toLo
 export async function resultsRoutes(app: FastifyInstance) {
   app.get('/v1/m/:mid/trend', async (req) => {
     const { m, pool, res } = await context(req, 'admin');
+    requireFeature(m, 'trend'); // spec feature-switches F2 (BUG-111)
     // spec trend-meetings-places B3: + block, area. 'village' stays for app versions before this change.
     const q = parse(z.object({ level: z.enum(['assembly', 'zone', 'block', 'area', 'booth', 'village']).default('assembly'), key: z.string().trim().max(120).optional(), keys: z.union([z.string(), z.array(z.string())]).optional(), party: Party.optional() }).passthrough(), req.query);
     // spec trend-multi T2: several places of one kind (?keys=a&keys=b) give one combined result. A single `key` still works.
@@ -326,6 +327,7 @@ export async function resultsRoutes(app: FastifyInstance) {
 
   app.get('/v1/m/:mid/win-plan', async (req) => {
     const { m, pool, res } = await context(req, 'admin');
+    requireFeature(m, 'winPlan'); // spec feature-switches F2
     const q = parse(z.object({ party: Party.optional() }), req.query);
     const party = pickParty(res, q.party, await teamParty(m));
     const year = years(res).at(-1);
@@ -407,17 +409,16 @@ export async function resultsRoutes(app: FastifyInstance) {
   app.post('/v1/m/:mid/remind', async (req) => {
     const { mid } = parse(Mid, req.params);
     const m = await requireMembership(req.userId, mid, 'admin');
+    requireFeature(m, 'messages'); // spec feature-switches F2
     const b = parse(z.object({ userIds: z.array(Uuid).min(1).max(500), template: z.enum(['booth_needs_you', 'days_left', 'call_me']) }), req.body);
-    const team = await core.query<{ user_id: string; last: Date | null }>(
-      `SELECT ms.user_id, (SELECT max(r.sent_at) FROM reminders_sent r WHERE r.party_constituency_id = $1 AND r.user_id = ms.user_id) AS last
+    // spec message-no-limit R3: no 12-hour wait; only the same reminder to the same people within a minute is refused (D2).
+    const team = await core.query<{ user_id: string; just: boolean }>(
+      `SELECT ms.user_id, EXISTS (SELECT 1 FROM reminders_sent r WHERE r.party_constituency_id = $1 AND r.user_id = ms.user_id
+              AND r.template = $3 AND r.sent_at > now() - interval '60 seconds') AS just
          FROM memberships ms WHERE ms.party_constituency_id = $1 AND ms.role = 'volunteer' AND ms.status = 'approved' AND ms.user_id = ANY($2::uuid[])`,
-      [m.partyAcId, b.userIds]);
-    const cutoff = Date.now() - 12 * 3600_000;
-    const due = team.rows.filter((x) => !x.last || x.last.getTime() < cutoff).map((x) => x.user_id);
-    if (team.rows.length && !due.length) {
-      const next = Math.min(...team.rows.map((x) => x.last!.getTime())) + 12 * 3600_000;
-      throw tooMany('remind_limit', `Already reminded. You can remind again in ${Math.ceil((next - Date.now()) / 3600_000)} h.`);
-    }
+      [m.partyAcId, b.userIds, b.template]);
+    if (team.rows.length && team.rows.every((x) => x.just)) throw conflict('already_sent', 'This reminder was just sent. Wait a minute to send it again.');
+    const due = team.rows.map((x) => x.user_id);
     if (due.length) {
       await core.query(
         `INSERT INTO reminders_sent (party_constituency_id, user_id, sent_by, template) SELECT $1, u, $2, $3 FROM unnest($4::uuid[]) AS u`,

@@ -222,7 +222,11 @@ export interface AdminBooth { no: number; name: string; locality: string | null;
 export interface TraceEvent { at: string; by: string; party: string; change: Record<string, unknown>; source: string }
 export interface Trace { voter: { id: string; name: string; epic: string; booth: number; sno: number; house: string | null; age: number | null; relative: string | null }; events: TraceEvent[] }
 
-export type FeatureKey = 'map' | 'poll' | 'zones' | 'tasks' | 'slip' | 'surnames' | 'help' | 'boothGps' | 'voice' | 'reports' | 'trend' | 'addPhone' | 'residence' | 'tips' | 'issues';
+export type FeatureKey = 'map' | 'poll' | 'zones' | 'tasks' | 'slip' | 'surnames' | 'help' | 'boothGps' | 'voice' | 'reports' | 'trend' | 'addPhone' | 'residence' | 'tips' | 'issues'
+  // spec feature-switches F1
+  | 'meetings' | 'messages' | 'needs' | 'vsummary' | 'bell' | 'winPlan' | 'trace' | 'search' | 'places'
+  | 'dashBooths' | 'dashHouses' | 'dashPhones' | 'dashAge' | 'dashGender' | 'dashTeam' | 'dashLast'
+  | 'callBtn' | 'whatsapp' | 'shareSlip' | 'copyEpic' | 'houses' | 'callList' | 'langSwitch';
 export interface Customer {
   id: string; partyName: string; stateCode: string; acNo: number; acName: string;
   appName: string | null; logoUrl: string | null; bannerUrl?: string | null; colour: string | null; candidateName: string | null; candidatePhotoUrl: string | null;

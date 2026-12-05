@@ -10,6 +10,7 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { Voter } from '@/api/types';
 import { adminApi, type TeamMember } from '@/api/adminApi';
+import type { FeatureKey } from '@/stores/session';
 import { VolunteerSummarySheet } from '@/features/team/VolunteerSummary';
 import {
   AppText, BarLine, Card, ChoiceRow, GroupBar, Icon, LineChart, SearchBox, Sheet, ShortcutTile, TileGroup, ToolRow, type DonutPart, type Tone,
@@ -62,7 +63,8 @@ export function useMetricGo(scope: Scope) {
     if (sc.booth && mt.kind === 'house') {
       const hc = mt.key === 'ourHouses' ? 'our' : mt.key === 'targetHouses' ? 'target' : mt.key === 'oppHouses' ? 'opp' : mt.key === 'leftHouses' ? 'left' : 'all';
       const hs = BAND_OF_METRIC[mt.key]; // spec house-size A1/A2: houses of this size
-      router.push({ pathname: r.voters as never, params: { ...scopeParams(sc), mode: 'houses', hc, ...(hs ? { hs } : {}), from } });
+      const hm = mt.key === 'housesMobile' ? 'with' : mt.key === 'housesNoMobile' ? 'without' : undefined; // spec house-phone H2
+      router.push({ pathname: r.voters as never, params: { ...scopeParams(sc), mode: 'houses', hc, ...(hs ? { hs } : {}), ...(hm ? { hm } : {}), from } });
       return;
     }
     if (sc.booth && mt.filter) { router.push({ pathname: r.voters as never, params: { ...scopeParams(sc), f: JSON.stringify(mt.filter), from } }); return; }
@@ -72,11 +74,12 @@ export function useMetricGo(scope: Scope) {
 }
 
 export function PlaceView({ scope, root }: { scope: Scope; root?: boolean }) {
+  // spec feature-switches F1/F2: switches for this person's role (missing = on)
+  const feats = useActiveMembership()?.features;
+  const fOn = (k: FeatureKey) => feats?.[k] !== false;
   const { boothText } = useBoothText();
   const { t } = useTranslation();
   const routes = useAdminRoutes();
-  const m = useActiveMembership();
-  const mid = m?.id ?? '';
   const allQ = useAllBoothStats();
   const groupQ = useBoothStats(scope);
   const votersQ = useVoters(scope.booth ?? 0);
@@ -107,7 +110,8 @@ export function PlaceView({ scope, root }: { scope: Scope; root?: boolean }) {
   const lead = boothRow ? leadOf(boothRow) : null;
   const name = scopeName(t, scope, all, regional);
   const pct = (n: number) => (tot.total ? `${Math.round((n / tot.total) * 100)}%` : '');
-  const groups = DASH_GROUPS; // spec admin-fixes-r1 A8: no Polling day group here
+  const GROUP_SWITCH: Partial<Record<MetricGroup, FeatureKey>> = { houses: 'dashHouses', houseSize: 'dashHouses', phones: 'dashPhones', age: 'dashAge', gender: 'dashGender', team: 'dashTeam' };
+  const groups = DASH_GROUPS.filter((g) => !GROUP_SWITCH[g] || fOn(GROUP_SWITCH[g]!)); // spec admin-fixes-r1 A8 + feature-switches F1
   const toneOf = (mt: Metric): Tone | undefined => (mt.tone === 'grey' ? 'grey' : mt.tone);
   const booths = searchAll(rows, bq, (b) => [b.name, b.area], (b) => [b.no])
     .sort((a, b) => bsort === 'no' ? a.no - b.no : bsort === 'notMet' ? (b.total - b.met) - (a.total - a.met) : (b.our - b.opp) / Math.max(1, b.total) - (a.our - a.opp) / Math.max(1, a.total));
@@ -122,7 +126,7 @@ export function PlaceView({ scope, root }: { scope: Scope; root?: boolean }) {
             <View style={{ flex: 1, gap: 2 }}>
               <AppText variant="title2">{name}</AppText>
               {boothRow ? <AppText variant="callout" color={colors.textSecondary}>{[boothRow.name, boothRow.zone, (regional && boothRow.blockLocal) || boothRow.block, (regional && boothRow.areaLocal) || boothRow.area].filter(Boolean).join(' · ')}</AppText> : <AppText variant="callout" color={colors.textSecondary}>{t('easy.nBooths', { n: rows.length })}</AppText>}
-              {lead ? <AppText variant="callout" weight="bold" color={group[lead].text}>{[t(`easy.lead.${lead}`), boothRow?.lastMargin != null ? t(boothRow.lastMargin >= 0 ? 'easy.wonBy' : 'easy.lostBy', { n: Math.abs(boothRow.lastMargin) }) : null].filter(Boolean).join(' · ')}</AppText> : null}
+              {lead ? <AppText variant="callout" weight="bold" color={group[lead].text}>{[t(`easy.lead.${lead}`), boothRow?.lastMargin != null && fOn('dashLast') ? t(boothRow.lastMargin >= 0 ? 'easy.wonBy' : 'easy.lostBy', { n: Math.abs(boothRow.lastMargin) }) : null].filter(Boolean).join(' · ')}</AppText> : null}
             </View>
           </View>
         </Card>
@@ -131,7 +135,9 @@ export function PlaceView({ scope, root }: { scope: Scope; root?: boolean }) {
       {/* spec message-volunteers M1/M3: message this place's volunteers (they are pre-ticked) */}
       {!root ? (
         <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.md }}>
+          {fOn('messages') ? (
           <Need icon="megaphone" text={t('mv.open')} tone="our" onPress={() => router.push({ pathname: '/admin/message', params: { from: 'place', ...scopeParams(scope) } })} />
+          ) : null}
         </View>
       ) : null}
 
@@ -179,7 +185,7 @@ export function PlaceView({ scope, root }: { scope: Scope; root?: boolean }) {
       })}
 
       {/* spec dash-menu-text D2: booths with / without a volunteer and by strength; each opens the filtered booth list */}
-      {!scope.booth && rows.length ? (() => {
+      {!scope.booth && rows.length && fOn('dashBooths') ? (() => {
         const bt = boothTiles(rows);
         const open = (f: { vol?: 'with' | 'none'; str?: 'S' | 'M' | 'W' }) => router.push({ pathname: routes.booths as never, params: { ...scopeParams(scope), metric: 'total', ...f, from: name } });
         return (
@@ -270,6 +276,9 @@ export function Legend() {
 
 function BoothTeam({ booth }: { booth: number }) {
   const { t } = useTranslation();
+  // spec feature-switches F1/F2: switches for this person's role (missing = on)
+  const feats = useActiveMembership()?.features;
+  const fOn = (k: FeatureKey) => feats?.[k] !== false;
   // spec volunteer-summary: tapping a volunteer's name opens their summary (the Call button still dials).
   const [summary, setSummary] = useState<TeamMember | null>(null);
   const mid = useActiveMembership()?.id ?? '';
@@ -281,7 +290,7 @@ function BoothTeam({ booth }: { booth: number }) {
       <View style={s.secHead}><Icon name="people" size={20} color={colors.text} /><AppText variant="headline" style={{ fontSize: 18 }}>{t('easy.volsHere')}</AppText></View>
       {vols.map((v) => (
         <View key={v.membershipId} style={[s.secRow, { borderColor: v.contactedToday ? group.our.strong : group.opp.strong, backgroundColor: v.contactedToday ? group.our.card : group.opp.card }]}>
-          <Pressable style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={`${v.name}, ${t('easy.todayN', { n: v.contactedToday })}`} onPress={() => setSummary(v)}>
+          <Pressable style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={`${v.name}, ${t('easy.todayN', { n: v.contactedToday })}`} onPress={fOn('vsummary') ? () => setSummary(v) : undefined}>
             <AppText variant="headline">{v.name}</AppText>
             <AppText variant="footnote" color={colors.textSecondary}>{t('easy.todayN', { n: v.contactedToday })}</AppText>
           </Pressable>

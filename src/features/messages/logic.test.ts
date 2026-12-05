@@ -88,3 +88,13 @@ describe('TC-MV-8 strings', () => {
     for (const k of keys) expect(typeof get(json, k)).toBe('string');
   });
 });
+
+/** TC-ML-6 (docs/test-cases/message-no-limit.md): with no `left` from the server the page never says "limit". */
+describe('message-no-limit R1', () => {
+  it('TC-ML-6 no left → never "limit"; Send allowed', () => {
+    expect(whyOff({ ticked: 3, due: 3, message: 'thanks', text: '', left: undefined })).toBeNull();
+    const fs = jest.requireActual<typeof import('node:fs')>('node:fs');
+    const path = jest.requireActual<typeof import('node:path')>('node:path');
+    for (const l of ['en', 'hi', 'pa']) expect(JSON.parse(fs.readFileSync(path.join(__dirname, `../../i18n/${l}.json`), 'utf8')).mv.alreadySent).toBeTruthy();
+  });
+});

@@ -23,6 +23,8 @@ export function TeamBar({ trailing, say }: { trailing?: ReactNode; say?: string 
   const logo = fileUrl(m?.look?.logoUrl);
   const tint = m?.look?.colour || colors.accent;
   const { t, i18n } = useTranslation();
+  const bellOn = useFeature('bell');
+  const langOn = useFeature('langSwitch');
   const [menu, setMenu] = useState(false);
   const voiceOn = useFeature('voice');
   const [speaking, setSpeaking] = useState(false);
@@ -56,8 +58,9 @@ export function TeamBar({ trailing, say }: { trailing?: ReactNode; say?: string 
             <Icon name={speaking ? 'stop' : 'volume-high'} size={24} color={speaking ? colors.textOnAccent : easy.active} />
           </Pressable>
         ) : null}
-        <Bell />
-        <LangPill />
+        {/* spec feature-switches F1: bell and language switch can be turned off by the super-admin */}
+        {bellOn ? <Bell /> : null}
+        {langOn ? <LangPill /> : null}
         {trailing}
       </View>
     </View>

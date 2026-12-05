@@ -45,7 +45,11 @@ export type Who = 'all' | 'admin' | 'volunteer';
 export const ABILITIES = ['mark', 'phones', 'addPhone', 'poll'] as const;
 export type Ability = (typeof ABILITIES)[number];
 
-export const FEATURE_KEYS = ['map', 'poll', 'zones', 'tasks', 'slip', 'surnames', 'help', 'boothGps', 'voice', 'reports', 'trend', 'addPhone', 'residence', 'tips', 'issues'] as const;
+export const FEATURE_KEYS = ['map', 'poll', 'zones', 'tasks', 'slip', 'surnames', 'help', 'boothGps', 'voice', 'reports', 'trend', 'addPhone', 'residence', 'tips', 'issues',
+  // spec feature-switches F1: a switch for every feature and button (missing = On, so existing teams keep everything)
+  'meetings', 'messages', 'needs', 'vsummary', 'bell', 'winPlan', 'trace', 'search', 'places',
+  'dashBooths', 'dashHouses', 'dashPhones', 'dashAge', 'dashGender', 'dashTeam', 'dashLast',
+  'callBtn', 'whatsapp', 'shareSlip', 'copyEpic', 'houses', 'callList', 'langSwitch'] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 export type Features = Record<FeatureKey, boolean>;
 export interface Look {
@@ -152,7 +156,8 @@ export async function requireMembership(userId: string, membershipId: string, ro
 
 /** C3: a feature turned off for this customer is refused by the server too. */
 export function requireFeature(m: Membership, key: FeatureKey) {
-  if (!m.features[key]) throw new ApiError(403, 'feature_off', 'This feature is not part of your plan.');
+  // spec feature-switches F2 (fixes BUG-111): the team switch AND who it is for (everyone / admins / volunteers).
+  if (!effectiveFeatures(m)[key]) throw new ApiError(403, 'feature_off', 'This feature is not part of your plan.');
 }
 
 /** CD8: blocked users are refused on every request. Status is cached for 60 s per user. */

@@ -8,6 +8,7 @@ import { QueryState } from '@/features/common/QueryState';
 import { useVoters } from '@/features/data';
 import { usePollingDay } from '@/features/pollingDay/PollingGate';
 import { usePrefs } from '@/stores/prefs';
+import { FeatureGate } from '@/features/session/FeatureGate';
 
 const IST_OFFSET_MS = 5.5 * 3600_000;
 
@@ -24,7 +25,7 @@ function minutesLeft(day: { date: string; closesAt: string } | null, now: number
  * with a call button (or the house number when there is no phone), and a countdown to closing. Works offline from the
  * voters already on the phone.
  */
-export default function CallListScreen() {
+function CallListScreenPage() {
   const { t } = useTranslation();
   const booth = usePrefs((s) => s.booth);
   const q = useVoters(booth);
@@ -99,3 +100,8 @@ const s = themed(() => StyleSheet.create({
   callBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.success, alignItems: 'center', justifyContent: 'center' },
   visit: { minWidth: 48, alignItems: 'center' },
 }));
+
+/** spec feature-switches F2: switched off for this team → a short note instead. */
+export default function CallListScreen() {
+  return <FeatureGate k="callList"><CallListScreenPage /></FeatureGate>;
+}

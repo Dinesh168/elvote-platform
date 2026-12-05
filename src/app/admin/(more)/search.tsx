@@ -16,10 +16,11 @@ import { colors, easy, group, spacing } from '@/design/tokens';
 import { loadErrorText } from '@/features/common/QueryState';
 import { relText } from '@/features/voters/rel';
 import { useActiveMembership } from '@/stores/session';
+import { FeatureGate } from '@/features/session/FeatureGate';
 
 type By = 'epic' | 'name';
 
-export default function SearchVoter() {
+function SearchVoterPage() {
   const { t } = useTranslation();
   const m = useActiveMembership();
   const mid = m?.id ?? '';
@@ -104,3 +105,8 @@ const s = themed(() => StyleSheet.create({
   msg: { padding: spacing.lg },
   card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginHorizontal: spacing.lg, padding: spacing.md, borderRadius: 16, borderWidth: 2, borderColor: easy.tileBorder },
 }));
+
+/** spec feature-switches F2: switched off for this team → a short note instead. */
+export default function SearchVoter() {
+  return <FeatureGate k="search"><SearchVoterPage /></FeatureGate>;
+}

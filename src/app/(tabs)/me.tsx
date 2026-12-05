@@ -1,5 +1,5 @@
 import { useSyncStatus } from '@/features/sync/SyncStatus';
-import { useAllowedLangs } from '@/features/session/customer';
+import { useAllowedLangs, useFeature } from '@/features/session/customer';
 import { themed } from '@/design/theme';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
@@ -39,6 +39,7 @@ export default function MeScreen() {
   const signOut = useSignOut();
   // spec easy-redesign V4 (owner): booth locations come with the data; volunteers cannot set them.
   const langs = useAllowedLangs();
+  const langOn = useFeature('langSwitch'); // spec feature-switches F1
   const roles = session ? rolesOf(session) : [];
 
 
@@ -57,7 +58,7 @@ export default function MeScreen() {
       </Group>
 
       <Group header={t('me2.settings')}>
-        <LanguageRow langs={langs} />
+        {langOn ? <LanguageRow langs={langs} /> : null}
       </Group>
 
       <PollingDayMe />

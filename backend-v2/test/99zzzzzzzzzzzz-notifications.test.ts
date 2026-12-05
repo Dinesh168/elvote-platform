@@ -161,13 +161,13 @@ describe('N3 send', () => {
     expect(r.statusCode).toBe(403);
   });
 
-  it('TC-TM-6 at most 10 messages per team per day', async () => {
+  // spec message-no-limit R1 (owner 2026-12-06): no daily cap any more.
+  it('TC-TM-6 an 11th message in a day is sent', async () => {
     await core.query(
       `INSERT INTO team_messages (party_constituency_id, sent_by, audience_kind, template, recipients)
        SELECT $1, $2, 'all', 'thanks', 1 FROM generate_series(1, 10)`, [pacId, volUser]);
     const r = await send({ audience: { kind: 'all', ids: [] }, template: 'thanks' });
-    expect(r.statusCode).toBe(429);
-    expect(r.json().error).toBe('message_limit');
+    expect(r.statusCode).toBe(200);
     await core.query('DELETE FROM team_messages WHERE party_constituency_id = $1', [pacId]);
   });
 });

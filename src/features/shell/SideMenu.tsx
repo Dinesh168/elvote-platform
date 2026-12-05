@@ -15,7 +15,7 @@ import { useActiveMembership, useSession } from '@/stores/session';
 import { useSignOut } from '@/features/session/useSignOut';
 import { adminApi } from '@/api/adminApi';
 import { needsCount } from '@/features/easy/logic';
-import { sections, type Item } from './menu';
+import { itemOn, sections, type Item } from './menu';
 
 export function SideMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation();
@@ -30,7 +30,7 @@ export function SideMenu({ open, onClose }: { open: boolean; onClose: () => void
   const dq = useQuery({ queryKey: ['dash', mid, '', 0], queryFn: () => adminApi.dashboard(mid, {}), enabled: open && m?.role === 'admin' && !!mid, staleTime: 5 * 60_000 });
   const needs = needsCount(bq.data?.booths ?? [], dq.data?.quiet?.length ?? 0).total;
   if (!m) return null;
-  const on = (f?: Item['feature'], needs?: Item['needs']) => (!f || m.features?.[f] !== false) && (!needs || has[needs]);
+  const on = (i: Item) => itemOn(i, m.features, has); // spec feature-switches F2
   const go = (href: Href) => { onClose(); router.push(href); };
   return (
     <>
@@ -53,7 +53,7 @@ export function SideMenu({ open, onClose }: { open: boolean; onClose: () => void
           </View>
           <ScrollView contentContainerStyle={s.list}>
             {sections(m.role, t).map((sec) => {
-              const items = sec.items.filter((i) => on(i.feature, i.needs));
+              const items = sec.items.filter((i) => on(i));
               if (!items.length) return null;
               return (
                 <View key={sec.title} style={s.section}>

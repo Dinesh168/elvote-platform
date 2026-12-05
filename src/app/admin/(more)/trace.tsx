@@ -7,9 +7,10 @@ import { AppText, Button, Field, LargeTitle, Screen, SegmentedControl } from '@/
 import { colors, spacing } from '@/design/tokens';
 import { TraceView } from '@/features/trace/TraceView';
 import { useActiveMembership } from '@/stores/session';
+import { FeatureGate } from '@/features/session/FeatureGate';
 
 /** C9: admin checks who changed a voter (own party, own AC). */
-export default function AdminTrace() {
+function AdminTracePage() {
   const { t } = useTranslation();
   const m = useActiveMembership();
   const [by, setBy] = useState<'epic' | 'sno'>('epic');
@@ -62,3 +63,8 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', gap: spacing.md },
   flex: { flex: 1 },
 });
+
+/** spec feature-switches F2: switched off for this team → a short note instead. */
+export default function AdminTrace() {
+  return <FeatureGate k="trace"><AdminTracePage /></FeatureGate>;
+}

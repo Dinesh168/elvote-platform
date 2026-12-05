@@ -73,6 +73,9 @@ export async function applyChange(c: pg.PoolClient, m: Membership, electionId: s
   if ('votedAt' in p) requireAbility(m, 'poll');
   if ('group' in p || 'residence' in p || 'needsHelp' in p) requireAbility(m, 'mark');
   if ('mobile' in p) requireAbility(m, 'addPhone');
+  // spec feature-switches F2 (BUG-111): the team's switches are enforced here too, not only hidden in the app.
+  if ('mobile' in p) requireFeature(m, 'addPhone');
+  if ('residence' in p) requireFeature(m, 'residence');
 
   const fresh = await c.query('INSERT INTO applied_ops (op_id, party_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [op.opId, m.partyId]);
   if (!fresh.rowCount) return { status: 'duplicate', boothId };

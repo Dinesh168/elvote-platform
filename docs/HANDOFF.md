@@ -335,3 +335,27 @@ tsc / eslint / jest / vitest → deploy demo → `eas update` + new APK only if 
 - Deploy: backups demo_elvote_{pb,up}-20261205-1107.dump + elvote-v2-demo-api-20261205-1107.tgz; 022 rehearsed on a restored pb copy (dropped);
   2 files md5-checked; db:migrate (pb, up 022); pm2 restarted, /health 200. OTA 5e6b4a15-f5e8-4b65-ac1c-8d13686a38da; website swapped (backup web-elvote-v2-prod-20261205-1113.tgz).
 - Production data check (read-only, /root/backups/fp.py, snapshot fp-before-20261205.json): 81 of 83 tables identical before/after; only schema_migrations +1 row (022) in pb and up.
+- 2026-12-05 ~11:45 UTC: APK af3c8a79 (release profile, versionCode 10, package com.akamit.elvotemax) FINISHED:
+  https://expo.dev/artifacts/eas/QoEkIBWUCP5nNmWflg5uKbKvCW_g2D02bo_5jp9vOtE.apk — signed with EAS "Build Credentials L6T7wK5Azw (default)":
+  SHA-1 57:7F:CA:BB:60:1D:2C:11:84:A4:18:1A:34:CB:A5:30:B2:2B:4A:0A, SHA-256 78:7B:7C:4C:96:40:33:3B:42:24:F7:4B:D1:E9:25:D5:8D:55:88:23:6B:4C:E7:25:1C:DC:9F:68:73:05:90:46.
+
+## 2026-12-06: houses with / without a phone on the dashboard (RELEASED, NOT committed)
+- Owner "confirm" (H1–H2, admins only, Houses group). Spec docs/specs/house-phone.md. App only (counter houses_with_mobile already existed). App 301/301.
+- Production read-only check: every booth's with-phone houses ≤ houses and > 0 exactly when the booth has a voter with a phone (PB AC 3/50/150, UP AC 361).
+
+## 2026-12-06: super-admin switches for every feature and button (DEPLOYED, NOT committed)
+- Owner "confirm" (F1–F4: list as proposed; per team + everyone/admins/volunteers; presets Basic/Pro/All). Spec docs/specs/feature-switches.md, TCs docs/test-cases/feature-switches.md.
+- Server: FEATURE_KEYS +23 (38 total, missing = On → no migration); requireFeature now role-aware (BUG-111 fixed); 403 feature_off added to messages/remind, vsummary, trace, win-plan, trend, search, events, surnames, voter mobile/residence changes.
+- App: Features tab in 6 groups + new presets; menus, bell, language, dashboard tile groups, Booths tiles, last election, message buttons, volunteer summary, voter-card Call/WhatsApp/copy EPIC, slip share, Houses mode, Call list; FeatureGate "Switched off" page on 8 pages.
+- Tests: backend 409/409, app 305/305, lint + tsc clean. Local API validation 56/56 (On works, Off 403 + /v1/me false, back On, who=volunteer refuses admin, team restored).
+- Deploy: server backup /root/backups/elvote-v2-demo-api-20261205-2012.tgz, 7 files, pm2 restart, health ok. Production fingerprint before/after: 83/83 tables identical (693,448 rows). Read-only check: no production team has any switch off.
+- App update 61e93403-44d2-4958-b717-60fa772e1889 (production channel). Website entry-46477c7f… live, backup /root/backups/web-elvote-v2-prod-20261205-2018.tgz. Owner manual check TC-FS-11 pending.
+- 2026-12-06 (02:22 IST): owner asked, FOR TEST: PB AC 50 booth 1 (Plata) location set to 30.7598480, 76.9150700 (source 'edited'). Old value 31.263083, 76.349800 (source gps, 2026-12-04); full old row in /root/backups/booth-PB-50-1-before-20261205-2052.csv. PUT BACK when the owner says the test is over.
+- 2026-12-06 (02:29 IST): owner asked, FOR TEST: PB AC 50 booth 159 (Pyara Singh Colony, Model Middle School-1) location set to 30.7598480, 76.9150700. Old value 30.970337, 76.521889 (source upload); old row in /root/backups/booth-PB-50-159-before-20261205-2059.csv. PUT BACK with booth 1 when the test is over.
+- 2026-12-06 (02:32 IST): owner asked: account delete of volunteer Dinesh (AC 50 INC) was marked, but the phone signed in again a minute later and cancelled it (sign-in cancels a pending delete) — account kept. Owner then asked: Dinesh's booths 1, 2 → only 159. Old booths in /root/backups/dinesh-booths-before-20261205-2102.csv; full pre-delete copy in /root/backups/account-dinesh-before-delete-20261205-2100/.
+- 2026-12-06 (~02:45 IST): owner "put back": booths 1 and 159 restored exactly from the saved rows (1 → 31.263083, 76.349800 gps; 159 → 30.970337, 76.521889 upload). Dinesh account kept (owner: no delete); booth 159 attendance test not continued.
+
+## 2026-12-06: no limit on team messages and reminders (DEPLOYED, committed with this note)
+- Owner "confirm" (R1 no daily cap, R2 no 12-hour skip, R3 Remind too; D2 keep a 60-second double-tap guard → 409 already_sent; D3 keep phone / app-only counts). Spec docs/specs/message-no-limit.md, TCs docs/test-cases/message-no-limit.md.
+- Changed (spec change, owner-approved): TC-MT-18, TC-TM-6, TC-MV-6, TC-MV-7. Tests: backend 414/414, app 306/306 (outbox suite load-flaky, 11/11 alone), lint + tsc clean.
+- Deploy: server backup /root/backups/elvote-v2-demo-api-20261205-2133.tgz (notifications.ts, results.ts only; diffed against live first), health ok; fingerprint 83/83 tables identical. App update f143de68-c2fd-42df-8609-3ddcf45766d7; website entry-6aa283fb…, backup web-elvote-v2-prod-20261205-2138.tgz.

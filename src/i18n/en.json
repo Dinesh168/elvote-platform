@@ -686,7 +686,30 @@
       "surnames": "Surnames",
       "help": "Help-to-vote list",
       "boothGps": "Booth GPS location",
-      "issues": "Booth issues"
+      "issues": "Booth issues",
+      "meetings": "Meetings & events",
+      "messages": "Team messages",
+      "needs": "Needs you today",
+      "vsummary": "Volunteer summary",
+      "bell": "Notifications bell",
+      "winPlan": "Win plan",
+      "trace": "Vote trace",
+      "search": "Search voter",
+      "places": "Zones / blocks / areas / booths lists",
+      "dashBooths": "Booths tiles",
+      "dashHouses": "Houses tiles",
+      "dashPhones": "Phone tiles",
+      "dashAge": "Age tiles",
+      "dashGender": "Men / women tiles",
+      "dashTeam": "Team tiles",
+      "dashLast": "Last election",
+      "callBtn": "Call button",
+      "whatsapp": "WhatsApp button",
+      "shareSlip": "Share voter slip",
+      "copyEpic": "Copy EPIC",
+      "houses": "Houses list",
+      "callList": "Call list",
+      "langSwitch": "Language switch"
     },
     "featureSub": {
       "map": "Admin map of booths by % contacted",
@@ -697,7 +720,30 @@
       "surnames": "Families by surname",
       "help": "Voters who need help to vote",
       "boothGps": "Volunteers save the booth location",
-      "issues": "Volunteers report local problems; admins track them"
+      "issues": "Volunteers report local problems; admins track them",
+      "meetings": "Calendar, scheduling and meeting reminders",
+      "messages": "Send message / quiet-volunteer messages",
+      "needs": "Booths with nobody out, quiet volunteers",
+      "vsummary": "Tap a volunteer to see their work",
+      "bell": "🔔 and the notifications list",
+      "winPlan": "Seats to win, booths to target",
+      "trace": "Who changed a voter",
+      "search": "Admin search by EPIC or name",
+      "places": "Side-menu place lists",
+      "dashBooths": "With / without volunteer, Strong / Moderate / Weak",
+      "dashHouses": "Houses by colour, size and phone",
+      "dashPhones": "Voters with / without phone",
+      "dashAge": "Age groups",
+      "dashGender": "Men, women, third gender",
+      "dashTeam": "Volunteers, met today",
+      "dashLast": "Won / lost by N last time",
+      "callBtn": "Call a voter from the card",
+      "whatsapp": "Open the voter’s WhatsApp",
+      "shareSlip": "Share / print / send the slip",
+      "copyEpic": "Tap or hold to copy the EPIC",
+      "houses": "Houses mode and house tiles",
+      "callList": "Polling-day call list",
+      "langSwitch": "Change the app language"
     },
     "langHint": "The team’s app opens in the default language the first time. People can switch only between the languages that are on.",
     "default": "Default",
@@ -732,6 +778,14 @@
       "live": "Live",
       "offline": "Offline",
       "scheduled": "Scheduled"
+    },
+    "fgroup": {
+      "work": "Field work",
+      "polling": "Polling day",
+      "team": "Team",
+      "analysis": "Analysis",
+      "dash": "Dashboard tiles",
+      "buttons": "Voter card buttons"
     }
   },
   "users": {
@@ -2021,7 +2075,9 @@
       "housesM": "3–4 voters",
       "housesS": "1–2 voters",
       "targetMobile": "Target with phone",
-      "oppMobile": "Opposition with phone"
+      "oppMobile": "Opposition with phone",
+      "housesMobile": "Houses with phone",
+      "housesNoMobile": "Houses without phone"
     }
   },
   "asearch": {
@@ -2371,7 +2427,8 @@
     "deliverySent_one": "Sent to {{count}}",
     "deliverySent_other": "Sent to {{count}}",
     "deliveryPhone": "{{n}} on their phone",
-    "deliveryApp": "{{n}} only in the app"
+    "deliveryApp": "{{n}} only in the app",
+    "alreadySent": "This message was just sent. Wait a minute to send it again."
   },
   "vsum": {
     "call": "Call",
@@ -2427,5 +2484,9 @@
     "unsent": "Changes not sent yet",
     "lastMessaged": "Last message from the team",
     "joined": "Joined the team"
+  },
+  "fs": {
+    "offTitle": "Switched off",
+    "offText": "This is switched off for your team. Ask your provider if you need it."
   }
 }

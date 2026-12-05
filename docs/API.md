@@ -190,6 +190,8 @@ The server enforces super-admin with `validatePrivateUser(userId)` in `private.j
 - `PATCH /v1/admin/customers/:id` takes `featureWho: { <featureKey>: 'all' | 'admin' | 'volunteer' }`; customers return `featureWho`.
 - `PATCH /v1/admin/memberships/:id/access` (super-admin) `{ paused?, deny?: ('mark'|'phones'|'addPhone'|'poll')[] }` → `{ paused, deny }`.
 - `/v1/me` memberships: `features` are effective for the person's role; plus `paused`, `deny`. Team routes answer 403 `paused` for a paused membership; denied writes 403 `not_allowed`; voter lists mask mobiles when `phones` is denied.
+- No message limits (spec message-no-limit, 2026-12-06): `POST /v1/m/:mid/team/message` and `POST /v1/m/:mid/remind` have no daily cap and no 12-hour skip (`message_limit` / `remind_limit` are gone, `left` is no longer returned, `skipped` is always empty). The identical message / reminder to the same people within 60 s answers **409 `already_sent`**.
+- Feature switches (spec feature-switches, 2026-12-06): `features` has 38 keys (missing = on). A switched-off feature, or one not given to the caller's role (`featureWho`), answers **403 `feature_off`** on: team message / remind (`messages`), volunteer summary (`vsummary`), trace, win-plan, trend, search, all `/events` routes (`meetings`), surnames, and voter changes with `mobile` (`addPhone`) or `residence`.
 - `PUT /v1/m/:mid/booths/:no/location`: volunteers 403 `admin_only` (admins only).
 - New feature keys: voice, reports, trend, addPhone, residence, tips.
 

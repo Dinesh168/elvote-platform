@@ -6,13 +6,12 @@ import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
 import { core, inParty, statePool } from '../db/pools.js';
-import { actorRole, audit, requireMembership, type Membership } from '../lib/access.js';
-import { invalid, tooMany } from '../lib/errors.js';
+import { actorRole, audit, requireFeature, requireMembership, type Membership } from '../lib/access.js';
+import { conflict, invalid } from '../lib/errors.js';
 import { parse, Uuid } from '../lib/http.js';
 import { notify, TEAM_TEMPLATES } from '../lib/notify.js';
 import { areaCols } from '../lib/places.js';
 
-const DAILY_LIMIT = 10;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Keep line breaks; drop other control characters. The text is stored and shown as plain text.
 const clean = (s: string) => s.replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, '').trim();
@@ -64,12 +63,17 @@ async function recipients(m: Membership, a: Audience): Promise<Person[]> {
   return r.rows;
 }
 
-/** spec message-volunteers M6: who already got a message (alert or team message) in the last 12 hours. */
-async function messagedRecently(c: pg.Pool | pg.PoolClient, partyAcId: string, ids: string[]): Promise<Set<string>> {
-  const r = await c.query<{ user_id: string }>(
-    `SELECT DISTINCT user_id FROM reminders_sent WHERE party_constituency_id = $1 AND user_id = ANY($2::uuid[]) AND sent_at > now() - interval '12 hours'`,
-    [partyAcId, ids]);
-  return new Set(r.rows.map((x) => x.user_id));
+/** spec message-no-limit D2: the same message to the same people in the last minute (a double tap or a slow network). */
+const AGAIN_GAP = `interval '60 seconds'`;
+async function justSent(c: pg.PoolClient, partyAcId: string, ids: string[], template: string | null, text: string | null): Promise<boolean> {
+  const same = await c.query(
+    `SELECT 1 FROM team_messages WHERE party_constituency_id = $1 AND created_at > now() - ${AGAIN_GAP}
+        AND template IS NOT DISTINCT FROM $2 AND text IS NOT DISTINCT FROM $3 LIMIT 1`, [partyAcId, template, text]);
+  if (!same.rowCount) return false;
+  const r = await c.query<{ n: number }>(
+    `SELECT count(DISTINCT user_id)::int AS n FROM reminders_sent WHERE party_constituency_id = $1 AND user_id = ANY($2::uuid[])
+        AND template = $3 AND sent_at > now() - ${AGAIN_GAP}`, [partyAcId, ids, template ?? 'text']);
+  return r.rows[0].n === ids.length;
 }
 
 const TODAY = `(date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')`;
@@ -107,28 +111,20 @@ export async function notificationRoutes(app: FastifyInstance) {
   app.post('/v1/m/:mid/team/message', async (req) => {
     const { mid } = parse(z.object({ mid: Uuid }), req.params);
     const m = await requireMembership(req.userId, mid, 'admin');
+    requireFeature(m, 'messages'); // spec feature-switches F2
     const b = parse(Message, req.body);
     const to = await recipients(m, b.audience);
-    const used = async () => (await core.query<{ n: number }>(
-      `SELECT count(*)::int AS n FROM team_messages WHERE party_constituency_id = $1 AND created_at >= ${TODAY}`, [m.partyAcId])).rows[0].n;
-    if (b.preview) {
-      const recent = await messagedRecently(core, m.partyAcId, to.map((x) => x.user_id));
-      return { count: to.length - recent.size, sent: 0, skipped: recent.size, left: Math.max(0, DAILY_LIMIT - (await used())) };
-    }
+    // spec message-no-limit R1/R2: no daily cap and no 12-hour skip; everyone in the group gets every message.
+    if (b.preview) return { count: to.length, sent: 0, skipped: 0 };
     if (!to.length) throw invalid('no_recipients', 'No volunteers in this group.');
-    let due: Person[] = [];
-    let skipped: Person[] = [];
+    const due: Person[] = to;
     const c = await core.connect();
     try {
       await c.query('BEGIN');
       await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`team_message:${m.partyAcId}`]);
-      const n = (await c.query<{ n: number }>(
-        `SELECT count(*)::int AS n FROM team_messages WHERE party_constituency_id = $1 AND created_at >= ${TODAY}`, [m.partyAcId])).rows[0].n;
-      if (n >= DAILY_LIMIT) throw tooMany('message_limit', `You can send ${DAILY_LIMIT} team messages a day. Try again tomorrow.`);
-      const recent = await messagedRecently(c, m.partyAcId, to.map((x) => x.user_id));
-      due = to.filter((x) => !recent.has(x.user_id));
-      skipped = to.filter((x) => recent.has(x.user_id));
-      if (!due.length) throw tooMany('remind_limit', 'Already messaged in the last 12 hours. Try again later.');
+      if (await justSent(c, m.partyAcId, due.map((x) => x.user_id), b.template ?? null, b.text ?? null)) {
+        throw conflict('already_sent', 'This message was just sent. Wait a minute to send it again.');
+      }
       await c.query(
         'INSERT INTO team_messages (party_constituency_id, sent_by, audience_kind, template, text, recipients) VALUES ($1, $2, $3, $4, $5, $6)',
         [m.partyAcId, req.userId, b.audience.kind, b.template ?? null, b.text ?? null, due.length]);
@@ -147,10 +143,10 @@ export async function notificationRoutes(app: FastifyInstance) {
       b.template ? { template: b.template, name: me?.name ?? '', mobile: me?.mobile ?? '' } : { text: b.text! }, m.partyAcId);
     await audit({
       actor: req.userId, role: actorRole(m), action: 'team.message', partyId: m.partyId, stateCode: m.stateCode, acNo: m.acNo,
-      details: { count: due.length, skipped: skipped.length, kind: b.audience.kind, groups: b.audience.ids.length, template: b.template ?? null },
+      details: { count: due.length, kind: b.audience.kind, groups: b.audience.ids.length, template: b.template ?? null },
     });
     // spec message-one-page R4: how many got a phone / browser notification (a registered device) and how many only the in-app notice.
     const phones = (await core.query<{ n: number }>('SELECT count(DISTINCT user_id)::int AS n FROM push_tokens WHERE user_id = ANY($1::uuid[])', [due.map((x) => x.user_id)])).rows[0].n;
-    return { count: due.length, sent: due.length, skipped: skipped.map((x) => x.name), left: Math.max(0, DAILY_LIMIT - (await used())), phones, appOnly: due.length - phones };
+    return { count: due.length, sent: due.length, skipped: [] as string[], phones, appOnly: due.length - phones };
   });
 }
