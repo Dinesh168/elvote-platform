@@ -1,6 +1,7 @@
 /**
  * Top of every main tab on phones (spec usability-r2 H1, easy-redesign O1/V5): a clearly visible ☰ button (grey
- * square, so it shows even before the icon font paints), team logo + name, the speaker (spoken help, when the
+ * square, so it shows even before the icon font paints), the person (spec candidate-first: admin's own name / the team's
+ * candidate, photo) with the party small underneath, the speaker (spoken help, when the
  * super-admin turned it on), the 🔔 notifications bell (spec notifications N2) and the language pill. Status (sync) on the right.
  */
 import * as Speech from 'expo-speech';
@@ -11,16 +12,21 @@ import { AppText, Icon, LangPill } from '@/design/components';
 import { themed } from '@/design/theme';
 import { colors, easy, spacing } from '@/design/tokens';
 import { fileUrl, useFeature } from '@/features/session/customer';
-import { useActiveMembership } from '@/stores/session';
+import { useActiveMembership, useSession } from '@/stores/session';
 import { Bell } from '@/features/notifications/Bell';
 import { SideMenu } from './SideMenu';
+import { identity } from './identity';
 
 const VOICE: Record<string, string> = { en: 'en-IN', hi: 'hi-IN', pa: 'pa-IN' };
 
 export function TeamBar({ trailing, say }: { trailing?: ReactNode; say?: string }) {
   const m = useActiveMembership();
-  const name = m?.look?.appName || m?.partyName || 'ElVote';
-  const logo = fileUrl(m?.look?.logoUrl);
+  const userName = useSession((st) => st.me?.user.name);
+  // spec candidate-first A2 / V1: admin → own name; volunteer → the team's candidate; party small underneath (once).
+  const who = m ? identity(m.role, m, userName) : { title: 'ElVote', party: null, photo: null, initials: 'E' };
+  const name = who.title;
+  const photo = fileUrl(who.photo);
+  const logo = photo ?? fileUrl(m?.look?.logoUrl);
   const tint = m?.look?.colour || colors.accent;
   const { t, i18n } = useTranslation();
   const bellOn = useFeature('bell');
@@ -41,15 +47,18 @@ export function TeamBar({ trailing, say }: { trailing?: ReactNode; say?: string 
         <Icon name="menu" size={26} color={colors.text} />
       </Pressable>
       <SideMenu open={menu} onClose={() => setMenu(false)} />
-      <View style={s.team} accessible accessibilityLabel={name}>
+      <View style={s.team} accessible accessibilityLabel={[name, who.party].filter(Boolean).join(', ')}>
         {logo ? (
-          <Image source={{ uri: logo }} style={s.logo} />
+          <Image source={{ uri: logo }} style={[s.logo, photo ? null : s.logoSquare]} />
         ) : (
           <View style={[s.logo, { backgroundColor: tint }]}>
-            <AppText variant="footnote" weight="bold" color={colors.textOnAccent}>{name.slice(0, 1).toUpperCase()}</AppText>
+            <AppText variant="footnote" weight="bold" color={colors.textOnAccent}>{who.initials}</AppText>
           </View>
         )}
-        <AppText variant="callout" weight="semibold" numberOfLines={1} style={s.name}>{name}</AppText>
+        <View style={s.name}>
+          <AppText variant="headline" weight="bold" numberOfLines={1}>{name}</AppText>
+          {who.party ? <AppText variant="caption" color={colors.textSecondary} numberOfLines={1}>{who.party}</AppText> : null}
+        </View>
       </View>
       <View style={s.right}>
         {voiceOn && say ? (
@@ -71,7 +80,8 @@ const s = themed(() => StyleSheet.create({
   bar: { minHeight: 56, flexDirection: 'row', alignItems: 'center', paddingLeft: spacing.md, paddingRight: spacing.md, gap: spacing.sm },
   menu: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill },
   team: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  logo: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  name: { flexShrink: 1 },
+  logo: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  logoSquare: { borderRadius: 9 },
+  name: { flex: 1, minWidth: 0 },
   right: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
 }));

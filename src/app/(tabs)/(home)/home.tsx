@@ -9,7 +9,6 @@ import { useTranslation } from 'react-i18next';
 import { Group, IconSquare, Row, Screen, ShortcutTile, TileGroup } from '@/design/components';
 import { themed } from '@/design/theme';
 import { colors, easy, spacing } from '@/design/tokens';
-import { CandidateBanner } from '@/features/customers/BrandPreview';
 import { QueryState } from '@/features/common/QueryState';
 import { useVoters } from '@/features/data';
 import {
@@ -17,7 +16,7 @@ import {
 } from '@/features/easy/logic';
 import { inWhere, useWhereFor, WhereBar } from '@/features/easy/WhereBar';
 import { ProgressCard } from '@/features/home/Progress';
-import { useFeature, useLook } from '@/features/session/customer';
+import { useFeature } from '@/features/session/customer';
 import { TeamBanner } from '@/features/shell/TeamBanner';
 import { TeamBar } from '@/features/shell/TeamBar';
 import { SyncBadge } from '@/features/sync/SyncBadge';
@@ -30,8 +29,6 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
 
 export default function HomeScreen() {
   const { t } = useTranslation();
-  const look = useLook();
-  const m = useActiveMembership();
   const tasksOn = useFeature('tasks');
   const surnamesOn = useFeature('surnames');
   const booth = usePrefs((s) => s.booth);
@@ -63,9 +60,7 @@ export default function HomeScreen() {
     <Screen header={<TeamBar trailing={<SyncBadge />} say={t('easy.say.home')} />} trailing={<SyncBadge />}>
       {/* spec admin-fixes-r1 V2: the team's welcome banner is the first thing on Home. */}
       <TeamBanner />
-      {look?.candidateName && m ? (
-        <View style={s.bannerWrap}><CandidateBanner look={{ ...look, partyName: m.partyName }} /></View>
-      ) : null}
+      {/* spec candidate-first V2: no candidate card under the banner (the candidate is in the header). */}
       {/* spec web-house-task-ist H1 (owner 2026-12-05): no tip card or button at the top of Home. */}
       <WhereBar voters={all} />
       {/* spec dec06-fixes I4: directions to the booth (pick one if several) */}
@@ -149,5 +144,4 @@ const s = themed(() => StyleSheet.create({
   big: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, minHeight: 76, borderRadius: 20, backgroundColor: easy.active },
   last: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 54, borderRadius: 16, borderWidth: 1.5, borderColor: easy.tileBorder, backgroundColor: colors.surface },
   wide: { paddingHorizontal: spacing.lg, marginTop: spacing.lg },
-  bannerWrap: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg },
 }));

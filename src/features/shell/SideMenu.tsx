@@ -43,7 +43,7 @@ export function SideMenu({ open, onClose }: { open: boolean; onClose: () => void
               accessibilityLabel={m.role === 'admin' ? `${t('side.profile')}, ${name}` : undefined} onPress={() => go('/admin/profile')}>
               <AppText variant="headline" numberOfLines={1}>{name}</AppText>
               <AppText variant="footnote" color={colors.textSecondary} numberOfLines={1}>
-                {`${t(m.role === 'admin' ? 'web.roleAdmin' : 'side.volunteer')} · ${m.look?.appName || m.partyName}`}
+                {`${t(m.role === 'admin' ? 'web.roleAdmin' : 'side.volunteer')} · ${m.partyName}`}
               </AppText>
               {m.role === 'admin' ? <AppText variant="footnote" weight="semibold" color={colors.accent}>{`${t('side.profile')} ›`}</AppText> : null}
             </Pressable>
