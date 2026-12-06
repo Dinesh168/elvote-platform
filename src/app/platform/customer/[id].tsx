@@ -17,6 +17,10 @@ import { BrandPreview } from '@/features/customers/BrandPreview';
 import { ColourPicker } from '@/features/customers/ColourPicker';
 import { fileUrl } from '@/features/session/customer';
 import { LANG_LABEL } from '@/i18n';
+import { DateField } from '@/features/events/DateField';
+import { dayKey } from '@/features/events/logic';
+/** YYYY-MM-DD plus n days (calendar day). */
+const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 type Tab = 'look' | 'candidate' | 'features' | 'language' | 'limits' | 'messages' | 'sync' | 'polling';
 // spec feature-switches F1/F4: every switch, grouped by area (missing = On for existing teams).
@@ -225,8 +229,10 @@ export default function CustomerPage() {
             <View style={s.pad}>
               <SegmentedControl<Customer['status']> label={t('platform.status')} value={d.status} onChange={(v) => set({ status: v })}
                 options={(['active', 'paused', 'closed'] as const).map((v) => ({ value: v, label: t(`platform.statuses.${v}`) }))} />
-              <Field label={t('cms.validUntil')} value={d.validUntil ?? ''} placeholder="YYYY-MM-DD" maxLength={10} onChangeText={(x) => set({ validUntil: x.trim() || null })}
-                error={d.validUntil && !/^\d{4}-\d{2}-\d{2}$/.test(d.validUntil) ? 'YYYY-MM-DD' : null} hint={t('cms.validHint')} />
+              {/* owner 2026-12-06: picked on a calendar; optional (Clear) */}
+              <DateField label={t('cms.validUntil')} value={d.validUntil ?? ''} onChange={(x) => set({ validUntil: x })} onClear={() => set({ validUntil: null })}
+                today={dayKey(new Date())} min={dayKey(new Date())} max={addDays(dayKey(new Date()), 5 * 366)} placeholder={t('cms.noEndDate')} />
+              <AppText variant="footnote" color={colors.textSecondary}>{t('cms.validHint')}</AppText>
             </View>
           </Group>
           <Group header={t('cms.limits')} footer={t('cms.limitsHint', { v: d.volunteers, a: d.admins, z: d.zoneCount })}>

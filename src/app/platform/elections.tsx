@@ -10,6 +10,9 @@ import { colors, radius, spacing } from '@/design/tokens';
 import { QueryState } from '@/features/common/QueryState';
 import { useStateChoice } from '@/features/common/useStateChoice';
 import { localeOf } from '@/i18n';
+import { DateField } from '@/features/events/DateField';
+/** YYYY-MM-DD plus n days (calendar day). */
+const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 const todayIst = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 const KINDS: ElectionInput['kind'][] = ['assembly', 'parliament', 'bye', 'local'];
@@ -115,8 +118,9 @@ function ElectionSheet({ election, onClose, onSaved }: { election: Election | nu
         )}
         <SegmentedControl<ElectionInput['kind']> label={t('pd.el.kind')} value={kind} onChange={setKind} options={KINDS.map((k) => ({ value: k, label: t(`pd.el.k.${k}`) }))} />
         <Field label={t('pd.el.name')} value={name} onChangeText={setName} maxLength={80} placeholder={t('pd.el.namePh')} />
-        <Field label={t('pd.el.date')} value={date} onChangeText={setDate} placeholder="2027-02-20" maxLength={10} autoCorrect={false}
-          hint={t('pd.el.dateHint')} error={date && !dateOk ? t('pd.el.dateBad') : past ? t('pd.el.datePast') : null} />
+        {/* owner 2026-12-06: dates are picked on a calendar, never typed */}
+        <DateField label={t('pd.el.date')} value={date} onChange={setDate} today={todayIst()} min={todayIst()} max={addDays(todayIst(), 3 * 366)} placeholder={t('events.pickDate')} />
+        <AppText variant="footnote" color={past ? colors.danger : colors.textSecondary}>{past ? t('pd.el.datePast') : t('pd.el.dateHint')}</AppText>
         <View style={s.row}>
           <View style={s.flex}>
             <Field label={t('pd.el.opens')} value={opens} onChangeText={setOpens} placeholder="05:00" maxLength={5} error={opens && !timeOk(opens) ? '00:00–23:59' : null} />

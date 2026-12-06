@@ -9,6 +9,8 @@ import { AppText, Button, Field, Group, LargeTitle, Row, Screen, SegmentedContro
 import { themed } from '@/design/theme';
 import { colors, radius, spacing, web } from '@/design/tokens';
 import { useStateChoice } from '@/features/common/useStateChoice';
+import { DateField } from '@/features/events/DateField';
+import { dayKey } from '@/features/events/logic';
 
 type Picked = { name: string; uri: string; mimeType?: string; file?: File };
 const LIST_SHOWN = 20;
@@ -129,8 +131,9 @@ export default function Upload() {
             <SegmentedControl<RollKind> label={t('roll.kindLabel')} value={kind} onChange={setKind}
               options={(['draft', 'final', 'supplement'] as const).map((k) => ({ value: k, label: t(`roll.kind.${k}`) }))} />
           </View>
-          <Field label={t('roll.publishedOn')} value={publishedOn} onChangeText={setPublishedOn} placeholder="2026-11-25" maxLength={10} autoCorrect={false}
-            error={dateOk ? null : t('pd.el.dateBad')} />
+          {/* owner 2026-12-06: picked on a calendar (optional) */}
+          <DateField label={t('roll.publishedOn')} value={publishedOn} onChange={setPublishedOn} onClear={() => setPublishedOn('')}
+            today={dayKey(new Date())} min="2000-01-01" max={dayKey(new Date())} placeholder={t('events.pickDate')} />
           <Button kind="tinted" label={file ? file.name : t('platform.chooseFile')} onPress={() => void pick()} />
           <Button label={t('platform.check')} disabled={!file || !acNo || !dateOk || busy} onPress={() => void upload()} />
           {msg ? <AppText variant="callout" color={msg.ok ? colors.success : colors.danger}>{msg.text}</AppText> : null}

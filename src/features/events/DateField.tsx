@@ -14,12 +14,16 @@ const locale = (lang: string) => (lang === 'hi' ? 'hi-IN' : lang === 'pa' ? 'pa-
 const fmt = (day: string, lang: string, o: Intl.DateTimeFormatOptions) =>
   new Date(`${day}T00:00:00.000Z`).toLocaleDateString(locale(lang), { timeZone: 'UTC', ...o });
 
-export function DateField({ label, value, onChange, min, max, today }: {
+/** Owner 2026-12-06: every date in the app is picked here (never typed). `value` may be '' for an optional date. */
+export function DateField({ label, value, onChange, min, max, today, placeholder, onClear }: {
   label: string; value: string; onChange: (day: string) => void; min: string; max: string; today: string;
+  /** Shown when no date is set (optional dates). */ placeholder?: string;
+  /** Optional dates: a Clear button in the calendar. */ onClear?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
-  const [ym, setYm] = useState(() => ({ y: Number(value.slice(0, 4)), m: Number(value.slice(5, 7)) - 1 }));
+  const start = value || (today >= min && today <= max ? today : min);
+  const [ym, setYm] = useState(() => ({ y: Number(start.slice(0, 4)), m: Number(start.slice(5, 7)) - 1 }));
   const grid = monthGrid(ym.y, ym.m);
   const move = (n: number) => setYm((x) => { const d = new Date(Date.UTC(x.y, x.m + n, 1)); return { y: d.getUTCFullYear(), m: d.getUTCMonth() }; });
   const cur = `${ym.y}-${String(ym.m + 1).padStart(2, '0')}`;
@@ -27,14 +31,14 @@ export function DateField({ label, value, onChange, min, max, today }: {
   const nextOk = cur < max.slice(0, 7);
   const monthName = new Date(Date.UTC(ym.y, ym.m, 1)).toLocaleDateString(locale(i18n.language), { timeZone: 'UTC', month: 'long', year: 'numeric' });
   const weekdays = grid.slice(0, 7).map((g) => fmt(g.key, i18n.language, { weekday: 'narrow' }));
-  const text = fmt(value, i18n.language, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-  const show = () => { setYm({ y: Number(value.slice(0, 4)), m: Number(value.slice(5, 7)) - 1 }); setOpen(true); };
+  const text = value ? fmt(value, i18n.language, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : placeholder ?? t('events.pickDate');
+  const show = () => { setYm({ y: Number(start.slice(0, 4)), m: Number(start.slice(5, 7)) - 1 }); setOpen(true); };
   return (
     <View style={s.wrap}>
       <AppText variant="footnote" color={colors.textSecondary} style={s.label}>{label}</AppText>
       <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${text}`} onPress={show} style={s.box}>
         <Icon name="calendar" size={20} color={colors.accent} />
-        <AppText variant="body" style={s.flex}>{text}</AppText>
+        <AppText variant="body" style={s.flex} color={value ? colors.text : colors.textSecondary}>{text}</AppText>
         <Icon name="chevron-down" size={20} color={colors.textSecondary} />
       </Pressable>
       <Sheet visible={open} title={label} onClose={() => setOpen(false)}>
@@ -65,6 +69,11 @@ export function DateField({ label, value, onChange, min, max, today }: {
               );
             })}
           </View>
+          {onClear && value ? (
+            <Pressable accessibilityRole="button" onPress={() => { onClear(); setOpen(false); }} style={s.clear}>
+              <AppText variant="body" weight="semibold" color={colors.danger}>{t('events.clearDate')}</AppText>
+            </Pressable>
+          ) : null}
         </View>
       </Sheet>
     </View>
@@ -77,6 +86,7 @@ const s = themed(() => StyleSheet.create({
   box: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 50, paddingHorizontal: spacing.md, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.separator },
   flex: { flex: 1 },
   month: { padding: spacing.md },
+  clear: { alignSelf: 'center', marginTop: spacing.md, minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.lg },
   head: { flexDirection: 'row', alignItems: 'center' },
   arrow: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   off: { opacity: 0.3 },

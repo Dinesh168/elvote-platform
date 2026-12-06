@@ -790,7 +790,8 @@
       "analysis": "Analysis",
       "dash": "Dashboard tiles",
       "buttons": "Voter card buttons"
-    }
+    },
+    "noEndDate": "No end date"
   },
   "users": {
     "title": "Users",
@@ -2299,7 +2300,9 @@
     "deleteTitle": "Delete this meeting?",
     "deleteText": "It will be removed from the calendar, the lists and the counts.",
     "remindAt": "Reminder at {{time}}, {{day}}",
-    "remindGone": "That reminder time has already passed, so no reminder will be sent. Pick a shorter one."
+    "remindGone": "That reminder time has already passed, so no reminder will be sent. Pick a shorter one.",
+    "pickDate": "Pick a date",
+    "clearDate": "Clear date"
   },
   "hsize": {
     "cat": "House size",

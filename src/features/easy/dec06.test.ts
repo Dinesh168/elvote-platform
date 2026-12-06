@@ -149,3 +149,20 @@ describe('dec06 round 5: Trend booth card', () => {
     expect(src('src/design/components/PlaceCard.tsx')).toContain('{pctSub}');
   });
 });
+
+describe('dates are picked from a calendar, never typed', () => {
+  it('TC-DT-1 task start / end, election date, roll date and valid-until use the calendar', () => {
+    const files = ['src/app/admin/tasks.tsx', 'src/app/platform/elections.tsx', 'src/app/platform/upload.tsx', 'src/app/platform/customer/[id].tsx'];
+    for (const f of files) {
+      const s = src(f);
+      expect(s).toContain('<DateField');
+      expect(s).not.toMatch(/placeholder="(YYYY-MM-DD|20\d\d-\d\d-\d\d)"/);
+    }
+    const tasks = src('src/app/admin/tasks.tsx');
+    expect(tasks).not.toContain("<Field label={t('admin.start')}");
+    expect(tasks).not.toContain("<Field label={t('admin.end')}");
+    const df = src('src/features/events/DateField.tsx');
+    expect(df).toContain('onClear');
+    expect(df).toContain('placeholder');
+  });
+});

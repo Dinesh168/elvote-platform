@@ -18,6 +18,10 @@ import { useActiveMembership } from '@/stores/session';
 import { TeamBar } from '@/features/shell/TeamBar';
 import { SyncBadge } from '@/features/sync/SyncBadge';
 import { ArrivedBack } from '@/features/shell/ArrivedBack';
+import { DateField } from '@/features/events/DateField';
+
+/** YYYY-MM-DD plus n days (calendar day, no time zone). */
+const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 const KINDS = ['women', 'first_time', 'young', 'senior', 'target', 'our', 'migrated', 'other'] as const;
 const fmt = (n: number) => n.toLocaleString('en-IN');
@@ -73,6 +77,7 @@ function NewDrive({ mid, onDone }: { mid: string; onDone: () => void }) {
   const placesQ = useQuery({ queryKey: ['places', mid], queryFn: () => adminApi.places(mid), enabled: !!mid });
   const [kind, setKind] = useState<(typeof KINDS)[number]>('women');
   const [custom, setCustom] = useState('');
+  const today = dayKey(new Date());
   const [start, setStart] = useState(() => dayKey(new Date()));
   const [end, setEnd] = useState(() => dayKey(new Date(Date.now() + 14 * 86_400_000)));
   const [where, setWhere] = useState<PlaceKind>('assembly');
@@ -123,8 +128,10 @@ function NewDrive({ mid, onDone }: { mid: string; onDone: () => void }) {
           <AppText variant="headline">{t(`admin.kinds.${kind}`)}</AppText>
           {kind === 'other' ? <Field label={t('admin.driveName')} value={custom} onChangeText={setCustom} /> : null}
           <View style={s.row}>
-            <View style={s.flex}><Field label={t('admin.start')} value={start} onChangeText={setStart} /></View>
-            <View style={s.flex}><Field label={t('admin.end')} value={end} onChangeText={setEnd} /></View>
+            {/* owner 2026-12-06: dates are picked on a calendar, never typed */}
+            <View style={s.flex}><DateField label={t('admin.start')} value={start} today={today} min={today} max={addDays(today, 365)}
+              onChange={(x) => { setStart(x); if (end < x) setEnd(x); }} /></View>
+            <View style={s.flex}><DateField label={t('admin.end')} value={end} today={today} min={start} max={addDays(start, 365)} onChange={setEnd} /></View>
           </View>
           <Select<PlaceKind> label={t('admin.where')} value={where} onChange={(v) => { setWhere(v); setPicks([]); }}
             options={kinds.map((k) => ({ value: k, label: t(`trend.kind.${k}`) }))} />
