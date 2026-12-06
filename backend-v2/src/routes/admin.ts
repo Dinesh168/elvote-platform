@@ -476,6 +476,22 @@ export async function adminRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
+  // ---------- Leader (candidate) photo (spec leader-photo LP2): one team photo, any team admin sets or removes it ----------
+  app.post('/v1/m/:mid/leader-photo', async (req) => {
+    const { m } = await admin(req);
+    const url = await saveImage(req, 1024 * 1024);
+    await core.query('UPDATE party_constituencies SET candidate_photo_url = $2, updated_at = now() WHERE id = $1', [m.partyAcId, url]);
+    await audit({ actor: m.userId, role: actorRole(m), action: 'customer.leader_photo_set', partyId: m.partyId, stateCode: m.stateCode, acNo: m.acNo, entity: 'party_ac', entityId: m.partyAcId });
+    return { url };
+  });
+
+  app.delete('/v1/m/:mid/leader-photo', async (req) => {
+    const { m } = await admin(req);
+    await core.query('UPDATE party_constituencies SET candidate_photo_url = NULL, updated_at = now() WHERE id = $1', [m.partyAcId]);
+    await audit({ actor: m.userId, role: actorRole(m), action: 'customer.leader_photo_remove', partyId: m.partyId, stateCode: m.stateCode, acNo: m.acNo, entity: 'party_ac', entityId: m.partyAcId });
+    return { ok: true };
+  });
+
   // ---------- Join code ----------
   // spec booth-issues-events-colours A4/B1: one fixed code per team, readable by every admin; only the super-admin replaces it.
   const activeCode = `SELECT id, code_hash, code_enc FROM join_codes

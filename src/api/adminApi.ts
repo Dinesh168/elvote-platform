@@ -98,6 +98,9 @@ export const adminApi = {
   /** spec onboarding-branding OB8: the team's Home banner (admin). */
   uploadBanner: (mid: string, form: FormData) => http.form<{ url: string }>(`/v1/m/${mid}/banner`, form),
   removeBanner: (mid: string) => http.del<{ ok: boolean }>(`/v1/m/${mid}/banner`),
+  /** spec leader-photo LP2: the team's one leader (candidate) photo, any team admin. */
+  uploadLeaderPhoto: (mid: string, form: FormData) => http.form<{ url: string }>(`/v1/m/${mid}/leader-photo`, form),
+  removeLeaderPhoto: (mid: string) => http.del<{ ok: boolean }>(`/v1/m/${mid}/leader-photo`),
   dashboard: (mid: string, f: { zone?: string; booth?: number } = {}) => http.get<Dashboard>(`${m(mid)}/dashboard${qs(f)}`),
   boothTable: (mid: string, zone?: string) => http.get<BoothRow[]>(`${m(mid)}/booth-table${qs({ zone })}`),
   setStrength: (mid: string, no: number, strength: 'S' | 'M' | 'W') => http.put(`${m(mid)}/booths/${no}/strength`, { strength }),

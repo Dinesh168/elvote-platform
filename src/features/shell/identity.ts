@@ -1,6 +1,7 @@
 /**
  * Who is the big name in the header and on the Settings / Me card (spec candidate-first A1, A2, V1, O3).
- * - Admin: their own name. Candidate photo only when the admin IS the candidate (same name), else initials.
+ * - Admin: their own name with the team (leader) photo — owner 2026-12-06: candidate photo = admin photo (spec leader-photo LP3);
+ *   initials of their own name when the team has no photo.
  * - Volunteer: the team's candidate; no candidate → app name, else party name.
  * `party` is the small second line, null when it would repeat the title.
  */
@@ -24,7 +25,7 @@ export function identity(role: 'admin' | 'volunteer' | string, m: IdentityTeam, 
   let photo: string | null = null;
   if (role === 'admin' && own) {
     title = own;
-    if (sameName(own, candidate)) photo = look.candidatePhotoUrl ?? null;
+    photo = look.candidatePhotoUrl ?? null;
   } else if (role !== 'admin' && candidate) {
     title = candidate;
     photo = look.candidatePhotoUrl ?? null;

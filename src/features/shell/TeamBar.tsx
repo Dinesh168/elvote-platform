@@ -1,7 +1,8 @@
 /**
  * Top of every main tab on phones (spec usability-r2 H1, easy-redesign O1/V5, profile-settings H1–H5): a clearly visible
  * ☰ button, the person (spec candidate-first: admin's own name / the team's candidate, photo; party small underneath)
- * which opens Profile, and the 🔔 bell. No speaker and no language pill (language is in Settings). `trailing`: the sync
+ * — admins: opens Profile; volunteers: opens the view-only leader card (spec leader-photo LP6; own Profile when the team has
+ * no candidate) — and the 🔔 bell. No speaker and no language pill (language is in Settings). `trailing`: the sync
  * pill, shown only while work is waiting, or a page button.
  */
 import { router, usePathname } from 'expo-router';
@@ -12,6 +13,7 @@ import { AppText, Icon } from '@/design/components';
 import { themed } from '@/design/theme';
 import { colors, spacing } from '@/design/tokens';
 import { fileUrl, useFeature } from '@/features/session/customer';
+import { LeaderCardModal } from '@/features/profile/LeaderCard';
 import { profileHref } from '@/features/profile/ProfileView';
 import { useActiveMembership, useSession } from '@/stores/session';
 import { Bell } from '@/features/notifications/Bell';
@@ -30,17 +32,23 @@ export function TeamBar({ trailing }: { trailing?: ReactNode; say?: string }) {
   const { t } = useTranslation();
   const bellOn = useFeature('bell');
   const [menu, setMenu] = useState(false);
+  const [leader, setLeader] = useState(false);
   const path = usePathname();
   const target = String(profileHref(m?.role));
-  const openProfile = () => { if (m && path !== target) router.push(profileHref(m.role)); };
+  const leaderCard = m?.role !== 'admin' && !!m?.look?.candidateName?.trim();
+  const openProfile = () => {
+    if (leaderCard) return setLeader(true);
+    if (m && path !== target) router.push(profileHref(m.role));
+  };
   return (
     <View style={s.bar}>
       <Pressable accessibilityRole="button" accessibilityLabel={t('side.open')} onPress={() => setMenu(true)} hitSlop={4} style={({ pressed }) => [s.menu, pressed && { opacity: 0.7 }]}>
         <Icon name="menu" size={26} color={colors.text} />
       </Pressable>
       <SideMenu open={menu} onClose={() => setMenu(false)} />
+      <LeaderCardModal visible={leader} onClose={() => setLeader(false)} />
       <Pressable style={({ pressed }) => [s.team, pressed && { opacity: 0.7 }]} onPress={openProfile} testID="header-person"
-        accessibilityRole="button" accessibilityLabel={[name, who.party, t('pp.openProfile')].filter(Boolean).join(', ')}>
+        accessibilityRole="button" accessibilityLabel={[name, who.party, t(leaderCard ? 'pp.openLeader' : 'pp.openProfile')].filter(Boolean).join(', ')}>
         {logo ? (
           <Image source={{ uri: logo }} style={[s.logo, photo ? null : s.logoSquare]} />
         ) : (

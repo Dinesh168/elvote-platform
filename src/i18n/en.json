@@ -2564,13 +2564,17 @@
     "addPhoto": "Add photo",
     "changePhoto": "Change photo",
     "removePhoto": "Remove photo",
-    "removeAsk": "Remove your profile photo?",
+    "removeAsk": "Remove the team photo? Everyone in the team stops seeing it.",
     "photoA11y": "Profile photo, tap to view",
     "noPhoto": "No profile photo",
     "close": "Close",
     "saved": "Photo saved",
     "removed": "Photo removed",
     "tooBig": "This picture is too big. Choose a smaller one.",
-    "noConn": "No connection. Try again when you are online."
+    "noConn": "No connection. Try again when you are online.",
+    "leader": "Your leader",
+    "teamPhotoA11y": "Team photo, tap to view",
+    "noTeamPhoto": "No team photo",
+    "openLeader": "see your leader"
   }
 }

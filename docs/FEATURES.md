@@ -297,8 +297,8 @@ block and locations loaded from the owner's sheet.
 ## 2026-12-06: houses with / without a phone (spec house-phone)
 - Admin dashboard / place pages → Houses: "Houses with phone" and "Houses without phone" (at least one voter with a number). Booth page → house list filtered by phone; house list Filter → Phone (admins).
 
-## Profile, Settings and header (spec profile-settings, profile-photo; 2026-12-06)
-- **Header:** ☰, the person (admin: own name + candidate photo when the admin is the candidate; volunteer: the team candidate) with the party small — tap opens Profile — and a smaller 🔔. No speaker, no language pill; the sync pill shows only while changes are waiting.
-- **Profile** (admin `/admin/profile`, volunteer tab "Profile" `/me`): initials circle (personal photo withdrawn 2026-12-06), own name, role · party, assembly, mobile, email, my booths (volunteer), Settings, Sign out, Delete account.
+## Profile, Settings and header (spec profile-settings, leader-photo; 2026-12-06)
+- **Header:** ☰, the person (admin: own name + the team's leader photo; volunteer: the team candidate + photo) with the party small — admin tap opens Profile; volunteer tap opens the view-only **leader card** (photo, name, party, assembly, ballot no., slogan; own Profile when the team has no candidate) — and a smaller 🔔. No speaker, no language pill; the sync pill shows only while changes are waiting.
+- **Profile** (admin `/admin/profile`, volunteer tab "Profile" `/me`): admin: the team's leader (candidate) photo with Change / Add photo and Remove photo (asks first; any team admin, PNG/JPG/WebP ≤ 1 MB); volunteer: own initials plus a view-only **Your leader** group (tap photo → full screen). Own name, role · party, assembly, mobile, email, my booths (volunteer), Settings, Sign out, Delete account.
 - **Settings** (admin `/admin/more`, volunteer `/settings`): you → Profile, team set-up (admin), language, notifications, sync (status, send now, problems), polling day (volunteer), switch role.
-- Side menu: own photo + name at the top → Profile; an Account section (Profile, Settings) at the end.
+- Side menu and Settings top row: photo (admin: team photo; volunteer: initials) + name → Profile; an Account section (Profile, Settings) at the end.

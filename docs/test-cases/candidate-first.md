@@ -3,7 +3,7 @@
 | TC-ID | REQ-ID | Steps | Expected | Type | Result |
 |---|---|---|---|---|---|
 | TC-CF-1 | A1 | identity() for admin whose name = candidate (different case/spaces) | title = admin name, photo = candidate photo, sub = party | unit | pass |
-| TC-CF-2 | A1 | identity() for admin whose name ≠ candidate | photo null (initials), title = admin name | unit | pass |
+| TC-CF-2 | A1 | identity() for admin whose name ≠ candidate | photo null (initials), title = admin name | unit | superseded by TC-LP-5 (every admin shows the team photo) |
 | TC-CF-3 | V1 | identity() for volunteer, team has candidate + photo | title = candidate, photo = candidate photo, sub = party | unit | pass |
 | TC-CF-4 | O3 | identity() volunteer, no candidate, no app name | title = party, sub = null (no repeat) | unit | pass |
 | TC-CF-5 | O3 | identity() volunteer, no candidate, app name set | title = app name, sub = party | unit | pass |

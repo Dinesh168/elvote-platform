@@ -1,4 +1,4 @@
-/** TC-CF-1..6, TC-CF-11 (docs/test-cases/candidate-first.md): who is the big name in the header and the Settings / Me card. */
+/** TC-CF-1..6, TC-CF-11, TC-LP-5, TC-LP-6 (docs/test-cases/candidate-first.md): who is the big name in the header and the Settings / Me card. */
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { identity, sameName } from './identity';
@@ -15,9 +15,15 @@ describe('identity', () => {
     expect(sameName('Brinder Singh Dhillon', 'brinder singh  dhillon')).toBe(true);
   });
 
-  it('TC-CF-2 another admin: own name, initials (never the candidate photo)', () => {
+  it('TC-LP-5 (was TC-CF-2) another admin: own name with the team photo (owner: candidate photo = admin photo)', () => {
     const r = identity('admin', team(), 'Suresh Kumar');
     expect(r.title).toBe('Suresh Kumar');
+    expect(r.photo).toBe('/files/c.jpg');
+    expect(r.initials).toBe('SK');
+  });
+
+  it('TC-LP-6 admin, team has no photo: initials of own name', () => {
+    const r = identity('admin', team({ candidatePhotoUrl: null }), 'Suresh Kumar');
     expect(r.photo).toBeNull();
     expect(r.initials).toBe('SK');
   });

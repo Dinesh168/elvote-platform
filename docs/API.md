@@ -296,6 +296,12 @@ also return `block`, `blockLocal`, `areaLocal`; `booth-table` rows return `block
 - `GET /v1/m/:mid/drives` items gain `scopeKind`, `scopeNames`. `GET /v1/m/:mid/drives/covered?kind&customName&startsOn&endsOn` → `{ booths: [{ no, task, endsOn }] }`.
 - `GET /v1/m/:mid/places` → `{ zones, blocks, areas, booths }` (picker lists).
 
+## Leader photo (spec leader-photo, 2026-12-06)
+One team photo = `party_constituencies.candidate_photo_url`, returned to every member as `look.candidatePhotoUrl`. Admins see it as their own picture; volunteers as their leader.
+- `POST /v1/m/:mid/leader-photo` — approved **admin** of that team only (volunteer / other team → 403). Multipart `file` (PNG / JPG / WebP by bytes, ≤ 1 MB) → `{ url }` (`/files/<32 hex>.<ext>`). Audit `customer.leader_photo_set`. Errors 414 `file_missing` / `file_too_big` / `not_image`.
+- `DELETE /v1/m/:mid/leader-photo` → `{ ok: true }`; sets the photo to null. Audit `customer.leader_photo_remove`.
+- Super-admin keeps `POST /v1/admin/customers/:id/upload?kind=photo` (same column).
+
 ## Profile photo (spec profile-photo, 2026-12-06) — WITHDRAWN the same day (owner: no separate personal photo); endpoints removed
 - `POST /v1/me/photo` — multipart `file` (PNG / JPG / WebP by bytes, ≤ 2 MB) → `{ url }` (`/files/<32 hex>.<ext>`). Replaces the old photo (old file deleted). Audit `profile.photo_set`. Errors 414 `file_missing` / `file_too_big` / `not_image`.
 - `DELETE /v1/me/photo` → `{ ok }`; file deleted; audit `profile.photo_remove`.

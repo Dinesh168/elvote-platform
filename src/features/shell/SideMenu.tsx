@@ -17,7 +17,7 @@ import { adminApi } from '@/api/adminApi';
 import { needsCount } from '@/features/easy/logic';
 import { itemOn, sections, type Item } from './menu';
 import { profileHref } from '@/features/profile/ProfileView';
-import { initialsOf } from './identity';
+import { MeAvatar } from '@/features/profile/LeaderPhoto';
 
 export function SideMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation();
@@ -42,7 +42,7 @@ export function SideMenu({ open, onClose }: { open: boolean; onClose: () => void
           <View style={s.head}>
             {/* spec profile-settings NV1: own photo + name opens Profile (admins and volunteers). */}
             <Pressable style={[s.flex, s.who]} accessibilityRole="button" accessibilityLabel={`${t('pp.title')}, ${name}`} onPress={() => go(profileHref(m.role))} testID="menu-profile">
-              <View style={[s.avatar, { backgroundColor: colors.accent }]}><AppText variant="headline" color={colors.textOnAccent}>{initialsOf(name) || '?'}</AppText></View>
+              <MeAvatar size={48} />
               <View style={s.flex}>
                 <AppText variant="headline" numberOfLines={1}>{name}</AppText>
                 <AppText variant="footnote" color={colors.textSecondary} numberOfLines={1}>
@@ -99,7 +99,6 @@ const s = themed(() => StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   who: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  avatar: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   flex: { flex: 1 },
   list: { paddingHorizontal: spacing.md, paddingBottom: spacing.xl },
   section: { marginTop: spacing.md, backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: spacing.xs },

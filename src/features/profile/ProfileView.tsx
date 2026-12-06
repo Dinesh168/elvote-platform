@@ -1,7 +1,9 @@
 /**
- * Profile = who I am (spec profile-settings PR1), the same for admins and volunteers: initials circle,
- * own name biggest, "Role · party", assembly, details, then Settings, Sign out and Delete account.
- * `details`: extra rows for the role (volunteer: My booths). ProfileRow: the small "you" row at the top of Settings.
+ * Profile = who I am (spec profile-settings PR1), the same for admins and volunteers: photo circle, own name biggest,
+ * "Role · party", assembly, details, then Settings, Sign out and Delete account.
+ * Photo (spec leader-photo): admins → the team's leader photo with Change / Remove (LP4); volunteers → own initials plus a
+ * view-only "Your leader" group (LP7). `details`: extra rows for the role (volunteer: My booths).
+ * ProfileRow: the small "you" row at the top of Settings (LP5).
  */
 import { router, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
@@ -12,8 +14,9 @@ import { AppText, Group, Icon, IconSquare, Row } from '@/design/components';
 import { themed } from '@/design/theme';
 import { colors, radius, spacing } from '@/design/tokens';
 import { useSignOut } from '@/features/session/useSignOut';
-import { initialsOf } from '@/features/shell/identity';
 import { useActiveMembership, useSession } from '@/stores/session';
+import { LeaderGroup } from './LeaderCard';
+import { LeaderPhoto, MeAvatar } from './LeaderPhoto';
 import { ProfilePhoto } from './ProfilePhoto';
 
 export const profileHref = (role?: string): Href => (role === 'admin' ? '/admin/profile' : '/me');
@@ -30,7 +33,7 @@ export function ProfileView({ details }: { details?: ReactNode }) {
   return (
     <>
       <View style={s.head}>
-        <ProfilePhoto />
+        {admin ? <LeaderPhoto editable name={u?.name ?? ''} /> : <ProfilePhoto />}
         <AppText variant="title2" weight="bold" align="center">{u?.name || '—'}</AppText>
         <AppText variant="callout" color={colors.textSecondary} align="center">{[role, m?.partyName].filter(Boolean).join(' · ')}</AppText>
         {ac ? <AppText variant="callout" color={colors.textSecondary} align="center">{ac}</AppText> : null}
@@ -42,6 +45,7 @@ export function ProfileView({ details }: { details?: ReactNode }) {
         <Row title={t('aprofile.team')} value={m?.partyName ?? ''} leading={<IconSquare name="people" bg={colors.success} />} />
         <Row title={t('aprofile.ac')} value={ac} leading={<IconSquare name="location" bg={colors.warning} />} last />
       </Group>
+      {admin ? null : <LeaderGroup />}
       {details}
       <Group>
         <Row title={t('side.settings')} leading={<IconSquare name="settings" bg={colors.textSecondary} />} chevron onPress={() => router.push(settingsHref(m?.role))} last />
@@ -57,7 +61,7 @@ export function ProfileView({ details }: { details?: ReactNode }) {
   );
 }
 
-/** Settings top row (ST1): own photo + own name → Profile. */
+/** Settings top row (ST1, leader-photo LP5): photo (admins: team photo) + own name → Profile. */
 export function ProfileRow() {
   const { t } = useTranslation();
   const m = useActiveMembership();
@@ -66,7 +70,7 @@ export function ProfileRow() {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${t('pp.viewProfile')}`} onPress={() => router.push(profileHref(m?.role))}
       style={({ pressed }) => [s.row, pressed && { backgroundColor: colors.pressed }]} testID="profile-row">
-      <View style={[s.avatar, { backgroundColor: colors.accent }]}><AppText variant="headline" color={colors.textOnAccent}>{initialsOf(u?.name ?? '') || '?'}</AppText></View>
+      <MeAvatar size={52} />
       <View style={s.flex}>
         <AppText variant="headline" numberOfLines={1}>{name}</AppText>
         <AppText variant="footnote" color={colors.textSecondary} numberOfLines={1}>{t('pp.viewProfile')}</AppText>
@@ -79,6 +83,5 @@ export function ProfileRow() {
 const s = themed(() => StyleSheet.create({
   head: { alignItems: 'center', gap: 4, paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginHorizontal: spacing.lg, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.surface },
-  avatar: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   flex: { flex: 1, minWidth: 0 },
 }));

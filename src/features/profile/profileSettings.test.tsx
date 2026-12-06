@@ -58,7 +58,9 @@ describe('profile and settings', () => {
     expect(screen.getByText('Volunteer · Indian National Congress')).toBeTruthy();
     expect(screen.getAllByText('AC 50 · Kharar').length).toBeGreaterThan(0);
     expect(screen.getByText('9800000012')).toBeTruthy();
-    expect(screen.queryByText('Brinder Singh Dhillon')).toBeNull(); // never the candidate as the big name
+    // never the candidate as the big name: only once, inside "Your leader" (spec leader-photo LP7)
+    expect(screen.getAllByText('Brinder Singh Dhillon')).toHaveLength(1);
+    expect(screen.getByText(/^your leader$/i)).toBeTruthy();
     expect(screen.queryByText('Add photo')).toBeNull(); // no personal photo (owner 2026-12-06)
     await fireEvent.press(screen.getByText('Settings'));
     expect(mockPush).toHaveBeenLastCalledWith('/settings');
