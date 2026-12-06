@@ -69,11 +69,17 @@ export default function Team() {
   const pendingN = pendingQ.data?.length ?? 0;
   // spec dec06-fixes I11: how many are approved (tab) and how many volunteers the team has (title).
   const approvedQ = useQuery({ queryKey: ['team', mid, 'approved', ''], queryFn: () => adminApi.team(mid, 'approved'), enabled: !!mid });
-  const approvedN = approvedQ.data?.length;
   const volN = approvedQ.data ? approvedQ.data.filter((p) => p.role === 'volunteer').length : undefined;
   const rows = (q.data ?? [])
     .filter((p) => (!boothNo || p.booths.includes(boothNo)) && (tab !== 'approved' || act === 'all' || (act === 'out' ? p.contactedToday > 0 : p.contactedToday === 0)))
     .sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : sort === 'booth' ? (a.booths[0] ?? 0) - (b.booths[0] ?? 0) : sort === 'least' ? a.contactedTotal - b.contactedTotal : b.contactedToday - a.contactedToday || b.contactedTotal - a.contactedTotal));
+  // spec dec06-fixes I11b: volunteers and admins counted apart, so "Volunteers" here = the dashboard's Volunteers.
+  const volRows = rows.filter((p) => p.role === 'volunteer');
+  const adminRows = rows.filter((p) => p.role !== 'volunteer');
+  const sections = tab === 'approved'
+    ? [{ key: 'v', header: t('admin.nVolunteers', { count: volRows.length }), rows: volRows }, { key: 'a', header: t('admin.nAdmins', { count: adminRows.length }), rows: adminRows }].filter((x) => x.rows.length)
+    : [{ key: 'all', header: undefined as string | undefined, rows }];
+  const splitLine = [t('admin.nVolunteers', { count: volRows.length }), adminRows.length ? t('admin.nAdmins', { count: adminRows.length }) : ''].filter(Boolean).join(' · ');
   const wide = useWide();
   // spec feature-switches F1: Volunteer summary and Team messages can be switched off (then a tap calls, as before).
   const vsumOn = m?.features?.vsummary !== false;
@@ -112,14 +118,14 @@ export default function Team() {
           onChange={setTab}
           options={[
             { value: 'pending', label: `${t('admin.pendingShort')}${pendingN ? ` (${pendingN})` : ''}` },
-            { value: 'approved', label: `${t('admin.approved')}${approvedN ? ` (${approvedN})` : ''}` },
+            { value: 'approved', label: t('admin.approved') },
             { value: 'rejected', label: t('admin.rejected') },
           ]}
         />
         {tab !== 'pending' ? <Field label={t('admin.searchTeam')} value={search} onChangeText={setSearch} autoCorrect={false} /> : null}
         {tab === 'approved' ? (
           <ChipRow chips={(['all', 'out', 'quiet'] as const).map((k) => ({ key: k, label: t(`easy.act.${k}`), selected: act === k, tone: k === 'out' ? 'our' as const : k === 'quiet' ? 'opp' as const : undefined,
-            count: (q.data ?? []).filter((p) => (!boothNo || p.booths.includes(boothNo)) && (k === 'all' || (k === 'out' ? p.contactedToday > 0 : p.contactedToday === 0))).length, onPress: () => setAct(k) }))} />
+            count: (q.data ?? []).filter((p) => p.role === 'volunteer' && (!boothNo || p.booths.includes(boothNo)) && (k === 'all' || (k === 'out' ? p.contactedToday > 0 : p.contactedToday === 0))).length, onPress: () => setAct(k) }))} />
         ) : null}
       </View>
       {tab === 'approved' ? <ToolRow sortWord={t(`easy.tsort.${sort}`)} onSort={() => setSortSheet(true)} /> : null}
@@ -131,11 +137,15 @@ export default function Team() {
         <AppText variant="callout" color={colors.textSecondary} align="center" style={s.empty}>{tab === 'pending' ? t('admin.noPending') : '—'}</AppText>
       ) : wide ? (
         <View style={s.tableGap}>
+          {tab === 'approved' ? <AppText variant="callout" weight="bold" color={colors.textSecondary}>{splitLine}</AppText> : null}
           <DataTable columns={cols} rows={rows} rowKey={(p) => p.membershipId} onRowPress={press} rowA11y={(p) => [p.name, p.mobile ? `+91 ${p.mobile}` : null].filter(Boolean).join(', ')} />
         </View>
       ) : (
-        <Group>
-          {rows.map((p, i) => (
+        <>
+        {/* spec dec06-fixes I11b: approved people in two groups, Volunteers (the dashboard's number) and Admins */}
+        {sections.map((sec) => (
+        <Group key={sec.key} header={sec.header}>
+          {sec.rows.map((p, i) => (
             <Row
               key={p.membershipId}
               title={p.paused ? `${p.name} · ${t('dv.disabled')}` : p.name}
@@ -153,10 +163,12 @@ export default function Team() {
                 </View>
               ) : tab === 'approved' ? <View style={s.acts}>{callButton(p)}{pauseButton(p)}</View> : undefined}
               onPress={tab === 'pending' ? undefined : tab === 'approved' && vsumOn ? () => setSummary(p) : p.mobile ? () => dial(p) : undefined}
-              last={i === rows.length - 1}
+              last={i === sec.rows.length - 1}
             />
           ))}
         </Group>
+        ))}
+        </>
       )}
       <Sheet visible={sortSheet} title={t('easy.sort')} onClose={() => setSortSheet(false)}>
         {(['today', 'least', 'name', 'booth'] as const).map((x, i) => <ChoiceRow key={x} title={t(`easy.tsort.${x}`)} selected={sort === x} last={i === 3} onPress={() => { setSort(x); setSortSheet(false); }} />)}

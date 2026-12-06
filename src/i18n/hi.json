@@ -469,7 +469,9 @@
     "allCovered": "इन सभी बूथों में इन तारीखों के लिए यह काम पहले से है।",
     "driveCreated": "काम बन गया",
     "nVolunteers_one": "{{count}} स्वयंसेवक",
-    "nVolunteers_other": "{{count}} स्वयंसेवक"
+    "nVolunteers_other": "{{count}} स्वयंसेवक",
+    "nAdmins_one": "{{count}} एडमिन",
+    "nAdmins_other": "{{count}} एडमिन"
   },
   "platform": {
     "title": "सभी राज्य",
@@ -2502,11 +2504,29 @@
     "zone": "ज़ोन",
     "block": "ब्लॉक",
     "area": "क्षेत्र",
-    "booth": "बूथ"
+    "booth": "बूथ",
+    "one": {
+      "zone": "ज़ोन",
+      "block": "ब्लॉक",
+      "area": "क्षेत्र",
+      "booth": "बूथ"
+    }
   },
   "dir": {
     "button": "बूथ का रास्ता",
     "which": "किस बूथ का रास्ता?",
     "noLocation": "इस बूथ की लोकेशन अभी नहीं है"
+  },
+  "tpage": {
+    "seeBy": "देखें",
+    "onlyIn": "केवल इनमें (वैकल्पिक)",
+    "everywhere": "इस कार्य में हर जगह",
+    "sort": "क्रम",
+    "sort_least": "सबसे कम पूरा",
+    "sort_most": "सबसे ज़्यादा पूरा",
+    "sort_name": "नाम / नंबर",
+    "inPicked": "चुनी गई {{n}} जगहों में",
+    "deleteTitle": "\"{{name}}\" हटाएँ?",
+    "deleteText": "यह कार्य और इसकी प्रगति सबके लिए हट जाएगी।"
   }
 }

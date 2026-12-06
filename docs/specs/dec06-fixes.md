@@ -41,3 +41,12 @@ Nothing outside these items changes.
 - Added the count next to every % that showed alone: super-admin Overview (contacted/voters), admin poll booth rows (voted/total), the Met % tile and Complete-data cells (met), the report donut (met), Trend (votes with each share, vote change with the swing, votes per zone/booth row, party bars), Last election on the map (votes per party). Places that already showed both were left as they were.
 ## I7 Polling day end-to-end check · built
 - Validated on the local server (see test cases TC-I7-1): election window and clash rule, booth locations, attendance (location off / at booth / poor reading ignored / away after two readings a minute apart / returned), admin and super-admin live page, alerts and seen, mark voted / undo and turnout totals, find by EPIC / booth + S.No / name, window closed. Production (read-only): next elections PB 14 Feb 2027, UP 1 Mar 2027; UP AC 361 has 103 of 394 booths without a location.
+
+## Owner feedback 2026-12-06 (after testing) · built
+### I11b Team count = dashboard count
+- Found: Team listed 7 approved (6 volunteers + the admin) while the dashboard said 6 volunteers.
+- Change: Team's Approved list is in two groups, "N volunteers" and "N admins"; the All / Out / Quiet chips count volunteers only; the tab no longer shows a mixed count.
+### I1b Task page: the admin picks how to see it (replaces the tap-to-narrow sheet)
+- A task opens its own page: progress (% · done / targeted), **See by** zone / block / area / booth (levels this task has),
+  **Only in** any zones / blocks / areas above that level (optional, several), **Order** least done / most done / name.
+  Delete task is on the page and now asks to confirm.

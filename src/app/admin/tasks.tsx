@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
 import { themed } from '@/design/theme';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { adminApi, type Drive } from '@/api/adminApi';
-import { AppText, Button, ChoiceRow, Field, Group, LargeTitle, ProgressBar, Row, Screen, Select, Sheet } from '@/design/components';
+import { AppText, Button, ChoiceRow, Field, Group, LargeTitle, ProgressBar, Screen, Select, Sheet } from '@/design/components';
 import { MultiSelect } from '@/design/components/MultiSelect';
 import { placeKinds, placeOptions, type PlaceKind } from '@/features/trend/places';
 import { leftOutBooths, scopeLine } from '@/features/tasks/drivePlaces';
@@ -17,7 +18,6 @@ import { useActiveMembership } from '@/stores/session';
 import { TeamBar } from '@/features/shell/TeamBar';
 import { SyncBadge } from '@/features/sync/SyncBadge';
 import { ArrivedBack } from '@/features/shell/ArrivedBack';
-import { TaskDrill } from '@/features/tasks/TaskDrill';
 
 const KINDS = ['women', 'first_time', 'young', 'senior', 'target', 'our', 'migrated', 'other'] as const;
 const fmt = (n: number) => n.toLocaleString('en-IN');
@@ -31,7 +31,6 @@ export default function Tasks() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['drives', mid], queryFn: () => adminApi.drives(mid), enabled: !!mid });
   const [creating, setCreating] = useState(false);
-  const [open, setOpen] = useState<Drive | null>(null);
   const name = (d: Drive) => (d.kind === 'other' ? d.name : t(`admin.kinds.${d.kind}`));
 
   return (
@@ -42,7 +41,7 @@ export default function Tasks() {
       ) : (
         <Group>
           {q.data.map((d, i) => (
-            <Pressable key={d.id} accessibilityRole="button" accessibilityLabel={`${name(d)}, ${d.pct}%`} onPress={() => setOpen(d)} style={({ pressed }) => [s.drive, i < q.data.length - 1 && s.divider, pressed && { backgroundColor: colors.pressed }]}>
+            <Pressable key={d.id} accessibilityRole="button" accessibilityLabel={`${name(d)}, ${d.pct}%`} onPress={() => router.push({ pathname: '/admin/task', params: { id: d.id } })} style={({ pressed }) => [s.drive, i < q.data.length - 1 && s.divider, pressed && { backgroundColor: colors.pressed }]}>
               <View style={s.head}>
                 <AppText variant="headline" style={s.flex}>{name(d)}</AppText>
                 <View style={[s.badge, d.status === 'ongoing' ? s.on : d.status === 'completed' ? s.done : null]}>
@@ -61,12 +60,7 @@ export default function Tasks() {
         </Group>
       )}
 
-      {open ? (
-        <Sheet visible title={name(open)} onClose={() => setOpen(null)}>
-          <TaskDrill drive={open} />
-          <Row title={t('admin.deleteDrive')} titleColor={colors.danger} last onPress={() => void adminApi.deleteDrive(mid, open.id).then(() => { setOpen(null); void qc.invalidateQueries({ queryKey: ['drives', mid] }); })} />
-        </Sheet>
-      ) : null}
+      {/* spec dec06-fixes I1b: a task opens its own page (/admin/task) */}
       {creating ? <NewDrive mid={mid} onDone={() => { setCreating(false); void qc.invalidateQueries({ queryKey: ['drives', mid] }); }} /> : null}
     </Screen>
   );

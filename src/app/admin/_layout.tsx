@@ -88,6 +88,8 @@ export default function AdminLayout() {
       {/* spec message-one-page R1/N1: one Message page and Needs you today, outside the tab stacks (Back returns to where they were opened). */}
       <Tabs.Screen name="message" options={{ title: t('tmsg.title'), tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} />
       <Tabs.Screen name="needs" options={{ title: t('side.needs'), tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} />
+      {/* spec dec06-fixes I1b: one task's page */}
+      <Tabs.Screen name="task" options={{ title: t('admin.tabs.tasks'), tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} />
     </Tabs>
   );
   // Phones: a "polling day is live" strip above every admin screen (opens the polling-day page).

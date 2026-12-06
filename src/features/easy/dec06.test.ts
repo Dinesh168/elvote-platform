@@ -17,7 +17,7 @@ describe('I11 volunteer count', () => {
   });
   it('TC-I11-3 Team shows the approved count and the volunteer total', () => {
     const team = src('src/app/admin/team.tsx');
-    expect(team).toContain('approvedN ? ` (${approvedN})`');
+    expect(team).toContain("t('admin.nAdmins', { count: adminRows.length })"); // I11b: Volunteers and Admins apart
     expect(team).toContain("t('admin.nVolunteers', { count: volN })");
   });
 });

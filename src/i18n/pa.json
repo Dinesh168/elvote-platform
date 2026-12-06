@@ -469,7 +469,9 @@
     "allCovered": "ਇਹਨਾਂ ਸਾਰੇ ਬੂਥਾਂ ਵਿੱਚ ਇਹਨਾਂ ਤਾਰੀਖ਼ਾਂ ਲਈ ਇਹ ਕੰਮ ਪਹਿਲਾਂ ਹੀ ਹੈ।",
     "driveCreated": "ਕੰਮ ਬਣ ਗਿਆ",
     "nVolunteers_one": "{{count}} ਵਲੰਟੀਅਰ",
-    "nVolunteers_other": "{{count}} ਵਲੰਟੀਅਰ"
+    "nVolunteers_other": "{{count}} ਵਲੰਟੀਅਰ",
+    "nAdmins_one": "{{count}} ਐਡਮਿਨ",
+    "nAdmins_other": "{{count}} ਐਡਮਿਨ"
   },
   "platform": {
     "title": "ਸਾਰੇ ਰਾਜ",
@@ -2502,11 +2504,29 @@
     "zone": "ਜ਼ੋਨ",
     "block": "ਬਲਾਕ",
     "area": "ਖੇਤਰ",
-    "booth": "ਬੂਥ"
+    "booth": "ਬੂਥ",
+    "one": {
+      "zone": "ਜ਼ੋਨ",
+      "block": "ਬਲਾਕ",
+      "area": "ਖੇਤਰ",
+      "booth": "ਬੂਥ"
+    }
   },
   "dir": {
     "button": "ਬੂਥ ਦਾ ਰਾਹ",
     "which": "ਕਿਹੜੇ ਬੂਥ ਦਾ ਰਾਹ?",
     "noLocation": "ਇਸ ਬੂਥ ਦੀ ਲੋਕੇਸ਼ਨ ਅਜੇ ਨਹੀਂ ਹੈ"
+  },
+  "tpage": {
+    "seeBy": "ਵੇਖੋ",
+    "onlyIn": "ਸਿਰਫ਼ ਇਹਨਾਂ ਵਿੱਚ (ਮਰਜ਼ੀ ਨਾਲ)",
+    "everywhere": "ਇਸ ਕੰਮ ਵਿੱਚ ਹਰ ਥਾਂ",
+    "sort": "ਕ੍ਰਮ",
+    "sort_least": "ਸਭ ਤੋਂ ਘੱਟ ਪੂਰਾ",
+    "sort_most": "ਸਭ ਤੋਂ ਵੱਧ ਪੂਰਾ",
+    "sort_name": "ਨਾਂ / ਨੰਬਰ",
+    "inPicked": "ਚੁਣੀਆਂ {{n}} ਥਾਵਾਂ ਵਿੱਚ",
+    "deleteTitle": "\"{{name}}\" ਹਟਾਉਣਾ ਹੈ?",
+    "deleteText": "ਇਹ ਕੰਮ ਅਤੇ ਇਸ ਦੀ ਤਰੱਕੀ ਸਭ ਲਈ ਹਟ ਜਾਵੇਗੀ।"
   }
 }

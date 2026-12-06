@@ -23,3 +23,6 @@
 | TC-I10-2 | I10 | Each %-only spot shows the count | as spec | unit | ✅ |
 | TC-I7-1 | I7 | Local end-to-end polling-day run (37 checks) | all pass | api (validation) | ✅ |
 | TC-I-manual | all | Owner tries each item on the phone and website | as described | manual | pending owner |
+| TC-I11-3b | I11b | Team approved list | "6 volunteers" and "1 admin" groups; chips count volunteers | unit | ✅ |
+| TC-I1-4b | I1b | Tap a task | opens /admin/task (no sheet) | unit | ✅ |
+| TC-I1-5 | I1b | See by / Only in / Order | options per level; booths in any picked place; sorted | unit | ✅ |

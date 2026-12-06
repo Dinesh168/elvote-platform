@@ -469,7 +469,9 @@
     "allCovered": "All these booths already have this task for these dates.",
     "driveCreated": "Task created",
     "nVolunteers_one": "{{count}} volunteer",
-    "nVolunteers_other": "{{count}} volunteers"
+    "nVolunteers_other": "{{count}} volunteers",
+    "nAdmins_one": "{{count}} admin",
+    "nAdmins_other": "{{count}} admins"
   },
   "platform": {
     "title": "All states",
@@ -2502,11 +2504,29 @@
     "zone": "Zones",
     "block": "Blocks",
     "area": "Areas",
-    "booth": "Booths"
+    "booth": "Booths",
+    "one": {
+      "zone": "Zone",
+      "block": "Block",
+      "area": "Area",
+      "booth": "Booth"
+    }
   },
   "dir": {
     "button": "Directions to booth",
     "which": "Directions to which booth?",
     "noLocation": "No location for this booth yet"
+  },
+  "tpage": {
+    "seeBy": "See by",
+    "onlyIn": "Only in (optional)",
+    "everywhere": "Everywhere in this task",
+    "sort": "Order",
+    "sort_least": "Least done",
+    "sort_most": "Most done",
+    "sort_name": "Name / number",
+    "inPicked": "In {{n}} picked places",
+    "deleteTitle": "Delete \"{{name}}\"?",
+    "deleteText": "The task and its progress are removed for everyone."
   }
 }
