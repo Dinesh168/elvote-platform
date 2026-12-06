@@ -4,10 +4,10 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { adminApi, type BoothGroup, type Strength, type Trend, type TrendChild, type TrendLevel, type TrendYear } from '@/api/adminApi';
-import { AppText, Button, Group, IconSquare, LargeTitle, PartyShare, ProgressBar, Row, Screen, Select, ShareTrend } from '@/design/components';
+import { AppText, Button, Group, Icon, IconSquare, LargeTitle, PartyShare, ProgressBar, Row, Screen, Select, ShareTrend } from '@/design/components';
 import { MultiSelect } from '@/design/components/MultiSelect';
 import { themed } from '@/design/theme';
-import { chart, colors, radius, spacing } from '@/design/tokens';
+import { chart, colors, group, radius, spacing } from '@/design/tokens';
 import { QueryState } from '@/features/common/QueryState';
 import { useRegionalData } from '@/features/data';
 import { isLight, partyColour } from '@/features/trend/partyColours';
@@ -111,14 +111,14 @@ export default function TrendScreen() {
           {d.toWin ? <ToWin d={d} /> : null}
           {/* spec flow-fixes O3: vote share as charts; the year rows below stay as the table view. */}
           <Group header={t('trend.shareChart', { year: d.years.at(-1)!.year })}>
-            <PartyShare shares={d.years.at(-1)!.shares} votes={d.years.at(-1)!.votes} ours={d.party ?? ''} colours={d.colours} a11yLabel={t('trend.shareChart', { year: d.years.at(-1)!.year })} />
+            <PartyShare shares={d.years.at(-1)!.shares} votes={d.years.at(-1)!.votes} tableHead={[t('trend.tbl.party'), t('trend.tbl.votes'), t('trend.tbl.share')]} ours={d.party ?? ''} colours={d.colours} a11yLabel={t('trend.shareChart', { year: d.years.at(-1)!.year })} />
           </Group>
           {d.years.length > 1 ? (() => {
             const rival = Object.entries(d.years.at(-1)!.shares).filter(([k]) => k !== d.party).sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
             return (
               <Group header={t('trend.overYears')}>
-                <ShareTrend ours={d.party ?? ''} rival={rival} colours={d.colours} a11yLabel={t('trend.overYears')}
-                  years={d.years.map((y) => ({ year: y.year, ours: y.ours, rival: y.shares[rival] ?? 0 }))} />
+                <ShareTrend ours={d.party ?? ''} rival={rival} colours={d.colours} a11yLabel={t('trend.overYears')} yearWord={t('trend.tbl.year')}
+                  years={d.years.map((y) => ({ year: y.year, ours: y.ours, rival: y.shares[rival] ?? 0, oursVotes: y.votes[d.party ?? ''], rivalVotes: y.votes[rival] }))} />
               </Group>
             );
           })() : null}
@@ -159,11 +159,7 @@ export default function TrendScreen() {
             {rows.length ? (
             <Group header={t(top && list.some((c) => !/^\d+$/.test(c.key)) ? 'trend.children.assembly' : 'trend.children.booths')}>
               {rows.map((c, i) => (
-                <Row key={c.key} title={c.name} chevron onPress={() => open(c)} last={i === rows.length - 1}
-                  subtitle={c.margin === null ? undefined : `${c.strength ? t(`bmap.${SNAME[c.strength]}`) : t(`win.${c.group ?? 'swing'}`)} · ${t(c.margin > 0 ? 'trend.wonBy' : 'trend.lostBy', { n: fmt(Math.abs(c.margin)) })}`}
-                  leading={<View style={[s.dot, { backgroundColor: c.strength ? SCOLOR[c.strength] : groupColor(c.group) }]} />}
-                  value={c.ours === null ? '' : `${c.ours}%${c.oursVotes != null ? ` · ${fmt(c.oursVotes)}` : ''}${c.swing === null ? '' : ` ${c.swing >= 0 ? '▲' : '▼'}${Math.abs(c.swing)}`}`}
-                  a11yLabel={t('trend.childA11y', { name: c.name, ours: c.ours ?? 0, swing: c.swing ?? 0, margin: c.margin ?? 0 })} />
+                <TrendCard key={c.key} c={c} last={i === rows.length - 1} onPress={() => open(c)} />
               ))}
             </Group>
           ) : null}
@@ -206,6 +202,35 @@ function Hero({ d }: { d: Trend }) {
         </View>
       ) : null}
     </View>
+  );
+}
+
+/**
+ * spec dec06-fixes R3: one booth / place in the Trend list. The name has its own line(s) (long names wrap instead of
+ * squeezing the numbers); share, votes and the change since last time sit on the line below.
+ */
+function TrendCard({ c, last, onPress }: { c: TrendChild; last: boolean; onPress: () => void }) {
+  const { t } = useTranslation();
+  const dot = c.strength ? SCOLOR[c.strength] : groupColor(c.group);
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={t('trend.childA11y', { name: c.name, ours: c.ours ?? 0, swing: c.swing ?? 0, margin: c.margin ?? 0 })} onPress={onPress}
+      style={({ pressed }) => [s.tcard, !last && s.sep, pressed && { opacity: 0.7 }]}>
+      <View style={s.tcardTop}>
+        <View style={[s.dot, { backgroundColor: dot }]} />
+        <AppText variant="headline" style={{ flex: 1 }} numberOfLines={3}>{c.name}</AppText>
+        <Icon name="chevron-forward" size={18} color={colors.textSecondary} />
+      </View>
+      {c.ours !== null ? (
+        <View style={s.tcardNums}>
+          <AppText variant="callout" weight="bold" tabular>{`${c.ours}%`}</AppText>
+          {c.oursVotes != null ? <AppText variant="callout" tabular color={colors.textSecondary}>{t('trend.votesN', { n: fmt(c.oursVotes) })}</AppText> : null}
+          {c.swing !== null ? <AppText variant="callout" weight="semibold" tabular color={c.swing >= 0 ? group.our.text : group.opp.text}>{`${c.swing >= 0 ? '▲' : '▼'} ${Math.abs(c.swing)}`}</AppText> : null}
+        </View>
+      ) : null}
+      {c.margin !== null ? (
+        <AppText variant="footnote" color={colors.textSecondary}>{`${c.strength ? t(`bmap.${SNAME[c.strength]}`) : t(`win.${c.group ?? 'swing'}`)} · ${t(c.margin > 0 ? 'trend.wonBy' : 'trend.lostBy', { n: fmt(Math.abs(c.margin)) })}`}</AppText>
+      ) : null}
+    </Pressable>
   );
 }
 
@@ -263,6 +288,10 @@ const s = themed(() => StyleSheet.create({
   flex: { flex: 1 },
   year: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.sm },
   sep: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator },
+  // spec dec06-fixes R3: Trend booth / place card
+  tcard: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: 4, backgroundColor: colors.surface },
+  tcardTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  tcardNums: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.md, rowGap: 2, paddingLeft: 14 + spacing.sm },
   yearTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: spacing.sm },
   bar: { flexDirection: 'row', height: 14, borderRadius: 7, overflow: 'hidden', backgroundColor: chart.track, gap: 2 },
   card: { padding: spacing.lg, gap: spacing.sm },

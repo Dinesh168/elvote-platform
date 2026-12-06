@@ -1416,7 +1416,13 @@
     "strengthPick": "सभी {{label}} बूथ चुनें, {{count}}",
     "strengthTitle": "{{label}} बूथ ({{count}})",
     "strengthFor": "{{party}} के लिए {{label}}",
-    "votesN": "{{n}} वोट"
+    "votesN": "{{n}} वोट",
+    "tbl": {
+      "party": "पार्टी",
+      "votes": "वोट",
+      "share": "हिस्सा",
+      "year": "वर्ष"
+    }
   },
   "results": {
     "title": "पिछले नतीजे",

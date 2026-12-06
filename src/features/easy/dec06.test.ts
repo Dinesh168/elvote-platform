@@ -100,3 +100,19 @@ describe('I10 percentage with the exact number', () => {
     expect(src('src/features/map/LastResult.tsx')).toContain('l.oursVotes');
   });
 });
+
+describe('dec06 round 3: readable numbers', () => {
+  it('TC-R3-1 dashboard house tiles show % of houses; booth tiles show % of booths', () => {
+    const place = src('src/features/easy/admin/PlaceView.tsx');
+    expect(place).toContain("mt.kind === 'house' && mt.key !== 'houses' ? housePct(mt.value(tot))");
+    expect(place).toContain('pct={boothPct(bt.withVol)}');
+    for (const k of ['noVol', 'S', 'M', 'W']) expect(place).toContain(`pct={boothPct(bt.${k})}`);
+  });
+  it('TC-R3-2 trend charts list votes and % per party / year; booth cards keep the name on its own line', () => {
+    const charts = src('src/design/components/Charts.tsx');
+    expect(charts).toContain('<ShareTable');
+    const trend = src('src/app/admin/(more)/trend.tsx');
+    expect(trend).toContain('<TrendCard');
+    expect(trend).toContain('oursVotes: y.votes[d.party ?? \'\']');
+  });
+});

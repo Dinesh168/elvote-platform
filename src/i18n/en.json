@@ -1416,7 +1416,13 @@
     "strengthPick": "Pick all {{label}} booths, {{count}}",
     "strengthTitle": "{{label}} booths ({{count}})",
     "strengthFor": "{{label}} for {{party}}",
-    "votesN": "{{n}} votes"
+    "votesN": "{{n}} votes",
+    "tbl": {
+      "party": "Party",
+      "votes": "Votes",
+      "share": "Share",
+      "year": "Year"
+    }
   },
   "results": {
     "title": "Past results",

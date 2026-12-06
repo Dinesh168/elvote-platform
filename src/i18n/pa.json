@@ -1416,7 +1416,13 @@
     "strengthPick": "ਸਾਰੇ {{label}} ਬੂਥ ਚੁਣੋ, {{count}}",
     "strengthTitle": "{{label}} ਬੂਥ ({{count}})",
     "strengthFor": "{{party}} ਲਈ {{label}}",
-    "votesN": "{{n}} ਵੋਟਾਂ"
+    "votesN": "{{n}} ਵੋਟਾਂ",
+    "tbl": {
+      "party": "ਪਾਰਟੀ",
+      "votes": "ਵੋਟਾਂ",
+      "share": "ਹਿੱਸਾ",
+      "year": "ਸਾਲ"
+    }
   },
   "results": {
     "title": "ਪਿਛਲੇ ਨਤੀਜੇ",

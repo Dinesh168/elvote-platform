@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { BarChart, LineChart, PieChart } from 'react-native-gifted-charts';
 import { themed } from '../theme';
-import { chart, colors, partyPalette, spacing } from '../tokens';
+import { chart, colors, hairline, partyPalette, spacing } from '../tokens';
 import { AppText } from './AppText';
 
 const fmt = (n: number) => n.toLocaleString('en-IN');
@@ -155,7 +155,7 @@ export function Columns({ items, a11yLabel }: { items: { key: string; label: str
 
 /** Vote share by party for one year: a column per party, our party in the "our" colour, others neutral; % on top. */
 /** colours: each party's own colour (spec booth-issues-events-colours A8); without it, ours green and the rest blue. */
-export function PartyShare({ shares, votes, ours, a11yLabel, colours }: { shares: Record<string, number>; votes?: Record<string, number>; ours: string; a11yLabel: string; colours?: Record<string, string> }) {
+export function PartyShare({ shares, votes, ours, a11yLabel, colours, tableHead }: { shares: Record<string, number>; votes?: Record<string, number>; ours: string; a11yLabel: string; colours?: Record<string, string>; tableHead?: [string, string, string] }) {
   const col = (k: string) => (colours ? colours[k] ?? NO_PARTY : k === ours ? chart.our : chart.series);
   const [w, onLayout] = useWidth();
   const rows = Object.entries(shares).sort((a, b) => b[1] - a[1]);
@@ -195,8 +195,12 @@ export function PartyShare({ shares, votes, ours, a11yLabel, colours }: { shares
           disableScroll
         />
       </View>
+      {/* spec dec06-fixes R3: votes and share per party in a readable table (was one crowded legend line) */}
+      {votes && tableHead ? (
+        <ShareTable head={tableHead} rows={rows.map(([k, v]) => ({ key: k, color: col(k), bold: k === ours, cells: [k, votes[k] != null ? fmt(votes[k]) : '—', `${v}%`] }))} />
+      ) : (
       <View style={s.legendInline}>
-        {colours || votes ? rows.map(([k, v]) => ( /* spec dec06-fixes I10: votes with each share */
+        {colours ? rows.map(([k, v]) => (
           <View key={k} style={s.legendRow}><View style={[s.swatch, { backgroundColor: col(k) }]} /><AppText variant="footnote" weight={k === ours ? 'semibold' : undefined} color={colors.textSecondary}>{`${k} ${v}%${votes?.[k] != null ? ` · ${fmt(votes[k])}` : ''}`}</AppText></View>
         )) : (
           <>
@@ -205,12 +209,13 @@ export function PartyShare({ shares, votes, ours, a11yLabel, colours }: { shares
           </>
         )}
       </View>
+      )}
     </View>
   );
 }
 
 /** Our share vs the main rival across years (needs 2+ years): two lines, end labels, legend. */
-export function ShareTrend({ years, ours, rival, a11yLabel, colours }: { years: { year: number; ours: number; rival: number }[]; ours: string; rival: string; a11yLabel: string; colours?: Record<string, string> }) {
+export function ShareTrend({ years, ours, rival, a11yLabel, colours, yearWord }: { years: { year: number; ours: number; rival: number; oursVotes?: number; rivalVotes?: number }[]; ours: string; rival: string; a11yLabel: string; colours?: Record<string, string>; yearWord?: string }) {
   const c1 = colours ? colours[ours] ?? NO_PARTY : chart.our;
   const c2 = colours ? colours[rival] ?? NO_PARTY : chart.opp;
   const [w, onLayout] = useWidth();
@@ -254,6 +259,37 @@ export function ShareTrend({ years, ours, rival, a11yLabel, colours }: { years: 
         <View style={s.legendRow}><View style={[s.swatch, { backgroundColor: c1 }]} /><AppText variant="footnote" color={colors.textSecondary}>{`${ours} ${last?.ours ?? 0}%`}</AppText></View>
         <View style={s.legendRow}><View style={[s.swatch, { backgroundColor: c2 }]} /><AppText variant="footnote" color={colors.textSecondary}>{`${rival} ${last?.rival ?? 0}%`}</AppText></View>
       </View>
+      {/* spec dec06-fixes R3: every year's share and votes, easy to read */}
+      {yearWord ? (
+        <ShareTable head={[yearWord, ours, rival]} colors={[undefined, c1, c2]}
+          rows={[...years].reverse().map((y) => ({ key: String(y.year), cells: [String(y.year), `${y.ours}%${y.oursVotes != null ? ` · ${fmt(y.oursVotes)}` : ''}`, `${y.rival}%${y.rivalVotes != null ? ` · ${fmt(y.rivalVotes)}` : ''}`] }))} />
+      ) : null}
+    </View>
+  );
+}
+
+/** spec dec06-fixes R3: a small table under a chart: first column a name (with its colour), then numbers right-aligned. */
+function ShareTable({ head, rows, colors: headColors }: { head: string[]; rows: { key: string; color?: string; bold?: boolean; cells: string[] }[]; colors?: (string | undefined)[] }) {
+  return (
+    <View style={s.table}>
+      <View style={[s.tRow, s.tHead]}>
+        {head.map((h, i) => (
+          <View key={h + i} style={[i === 0 ? s.tFirst : s.tCell, { flexDirection: 'row', alignItems: 'center', gap: 4, justifyContent: i === 0 ? 'flex-start' : 'flex-end' }]}>
+            {headColors?.[i] ? <View style={[s.swatch, { backgroundColor: headColors[i] }]} /> : null}
+            <AppText variant="footnote" weight="semibold" color={colors.textSecondary} numberOfLines={1}>{h}</AppText>
+          </View>
+        ))}
+      </View>
+      {rows.map((r) => (
+        <View key={r.key} style={s.tRow}>
+          {r.cells.map((c, i) => (
+            <View key={i} style={[i === 0 ? s.tFirst : s.tCell, { flexDirection: 'row', alignItems: 'center', gap: 6, justifyContent: i === 0 ? 'flex-start' : 'flex-end' }]}>
+              {i === 0 && r.color ? <View style={[s.swatch, { backgroundColor: r.color }]} /> : null}
+              <AppText variant="callout" weight={r.bold ? 'bold' : i === 0 ? 'semibold' : 'regular'} tabular numberOfLines={2} style={{ flexShrink: 1, textAlign: i === 0 ? 'left' : 'right' }}>{c}</AppText>
+            </View>
+          ))}
+        </View>
+      ))}
     </View>
   );
 }
@@ -281,6 +317,12 @@ const s = themed(() => StyleSheet.create({
   legend: { gap: 8 },
   legendInline: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg },
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  // spec dec06-fixes R3: votes / share table under the trend charts
+  table: { marginTop: spacing.md, borderTopWidth: hairline, borderTopColor: colors.separator },
+  tRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.sm, borderBottomWidth: hairline, borderBottomColor: colors.separator, gap: spacing.sm },
+  tHead: { paddingVertical: spacing.xs },
+  tFirst: { flex: 1.3, minWidth: 0 },
+  tCell: { flex: 1, minWidth: 0 },
   swatch: { width: 12, height: 12, borderRadius: 3 },
   pct: { width: 36, textAlign: 'right' },
   barRow: { gap: 4 },

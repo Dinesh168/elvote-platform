@@ -110,6 +110,8 @@ export function PlaceView({ scope, root }: { scope: Scope; root?: boolean }) {
   const lead = boothRow ? leadOf(boothRow) : null;
   const name = scopeName(t, scope, all, regional);
   const pct = (n: number) => (tot.total ? `${Math.round((n / tot.total) * 100)}%` : '');
+  // spec dec06-fixes R3: house tiles show their share of all houses
+  const housePct = (n: number) => (tot.houses ? `${Math.round((n / tot.houses) * 100)}%` : undefined);
   const GROUP_SWITCH: Partial<Record<MetricGroup, FeatureKey>> = { houses: 'dashHouses', houseSize: 'dashHouses', phones: 'dashPhones', age: 'dashAge', gender: 'dashGender', team: 'dashTeam' };
   const groups = DASH_GROUPS.filter((g) => !GROUP_SWITCH[g] || fOn(GROUP_SWITCH[g]!)); // spec admin-fixes-r1 A8 + feature-switches F1
   const toneOf = (mt: Metric): Tone | undefined => (mt.tone === 'grey' ? 'grey' : mt.tone);
@@ -177,7 +179,7 @@ export function PlaceView({ scope, root }: { scope: Scope; root?: boolean }) {
           <TileGroup key={g} title={t(`easy.g.${g}`)} icon={GROUP_ICON[g]} cols={g === 'voters' || g === 'houseSize' ? 2 : 3}>
             {ms.map((mt) => (
               <ShortcutTile key={mt.key} icon={mt.icon} num={fmt(mt.value(tot))} word={t(`em.m.${mt.key}`)} tone={toneOf(mt)} big={g === 'voters'}
-                pct={BAND_VOTERS[mt.key] ? bandVoterPct(BAND_VOTERS[mt.key](tot), tot.total) : mt.kind === 'voter' && mt.key !== 'total' ? pct(mt.value(tot)) : undefined}
+                pct={BAND_VOTERS[mt.key] ? bandVoterPct(BAND_VOTERS[mt.key](tot), tot.total) : mt.kind === 'voter' && mt.key !== 'total' ? pct(mt.value(tot)) : mt.kind === 'house' && mt.key !== 'houses' ? housePct(mt.value(tot)) : undefined}
                 sub={BAND_VOTERS[mt.key] ? t('easy.bandVoters', { count: BAND_VOTERS[mt.key](tot), n: fmt(BAND_VOTERS[mt.key](tot)) }) : undefined} onPress={() => go(mt)} />
             ))}
           </TileGroup>
@@ -187,14 +189,16 @@ export function PlaceView({ scope, root }: { scope: Scope; root?: boolean }) {
       {/* spec dash-menu-text D2: booths with / without a volunteer and by strength; each opens the filtered booth list */}
       {!scope.booth && rows.length && fOn('dashBooths') ? (() => {
         const bt = boothTiles(rows);
+        // spec dec06-fixes R3: each booth tile shows its share of the booths here
+        const boothPct = (n: number) => (rows.length ? `${Math.round((n / rows.length) * 100)}%` : undefined);
         const open = (f: { vol?: 'with' | 'none'; str?: 'S' | 'M' | 'W' }) => router.push({ pathname: routes.booths as never, params: { ...scopeParams(scope), metric: 'total', ...f, from: name } });
         return (
           <TileGroup title={t('easy.g.booths')} icon="business" cols={3}>
-            <ShortcutTile icon="people" num={fmt(bt.withVol)} word={t('easy.bt.withVol')} tone="our" onPress={() => open({ vol: 'with' })} />
-            <ShortcutTile icon="person-remove" num={fmt(bt.noVol)} word={t('easy.bt.noVol')} tone="opp" onPress={() => open({ vol: 'none' })} />
-            <ShortcutTile icon="shield-checkmark" num={fmt(bt.S)} word={t('easy.bt.S')} tone="our" onPress={() => open({ str: 'S' })} />
-            <ShortcutTile icon="remove-circle" num={fmt(bt.M)} word={t('easy.bt.M')} tone="target" onPress={() => open({ str: 'M' })} />
-            <ShortcutTile icon="alert-circle" num={fmt(bt.W)} word={t('easy.bt.W')} tone="opp" onPress={() => open({ str: 'W' })} />
+            <ShortcutTile icon="people" num={fmt(bt.withVol)} pct={boothPct(bt.withVol)} word={t('easy.bt.withVol')} tone="our" onPress={() => open({ vol: 'with' })} />
+            <ShortcutTile icon="person-remove" num={fmt(bt.noVol)} pct={boothPct(bt.noVol)} word={t('easy.bt.noVol')} tone="opp" onPress={() => open({ vol: 'none' })} />
+            <ShortcutTile icon="shield-checkmark" num={fmt(bt.S)} pct={boothPct(bt.S)} word={t('easy.bt.S')} tone="our" onPress={() => open({ str: 'S' })} />
+            <ShortcutTile icon="remove-circle" num={fmt(bt.M)} pct={boothPct(bt.M)} word={t('easy.bt.M')} tone="target" onPress={() => open({ str: 'M' })} />
+            <ShortcutTile icon="alert-circle" num={fmt(bt.W)} pct={boothPct(bt.W)} word={t('easy.bt.W')} tone="opp" onPress={() => open({ str: 'W' })} />
           </TileGroup>
         );
       })() : null}
@@ -214,7 +218,7 @@ export function PlaceView({ scope, root }: { scope: Scope; root?: boolean }) {
                 <View style={s.boothTop}>
                   <View style={[s.boothNo, { backgroundColor: group[l].strong }]}><AppText variant="headline" color={colors.textOnAccent}>{b.no}</AppText></View>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <AppText variant="headline" numberOfLines={1}>{boothText(b.no, b.name)}</AppText>
+                    <AppText variant="headline" numberOfLines={2}>{boothText(b.no, b.name)}</AppText>
                     <AppText variant="footnote" color={colors.textSecondary}>{`${Math.round(p(b.met))}% ${t('easy.metWord')} · ${t(`easy.lead.${l}`)} · ${t('easy.todayN', { n: b.metToday })}`}</AppText>
                   </View>
                   <Icon name="chevron-forward" size={20} color={colors.textSecondary} />
