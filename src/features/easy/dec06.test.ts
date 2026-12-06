@@ -139,3 +139,13 @@ describe('banner like a Facebook cover', () => {
     expect(i18n.t('banner.hint')).toContain('1640 × 624');
   });
 });
+
+describe('dec06 round 5: Trend booth card', () => {
+  it('TC-R5-1 number once (in the box), % right with (party votes / all votes) and change under it, status last', () => {
+    const trend = src('src/app/admin/(more)/trend.tsx');
+    expect(trend).toContain('const title = isBooth ? c.name.replace(');
+    expect(trend).toContain('pctSub={');
+    expect(trend).toContain('c.totalVotes');
+    expect(src('src/design/components/PlaceCard.tsx')).toContain('{pctSub}');
+  });
+});

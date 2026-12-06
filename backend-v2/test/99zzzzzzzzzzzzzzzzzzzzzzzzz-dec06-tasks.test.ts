@@ -85,6 +85,9 @@ describe('I10 exact numbers with percentages', () => {
     expect(row).toEqual(expect.objectContaining({ contacted: expect.any(Number), voters: expect.any(Number), contactedPct: expect.any(Number) }));
     expect(row.voters ? Math.round((row.contacted / row.voters) * 100) : 0).toBe(row.contactedPct);
     const tr = (await adm.get(`/v1/m/${mid}/trend?level=assembly`)).json();
-    for (const c of tr.children ?? []) if (c.ours !== null) expect(typeof c.oursVotes).toBe('number');
+    for (const c of tr.children ?? []) if (c.ours !== null) {
+      expect(typeof c.oursVotes).toBe('number');
+      expect(c.totalVotes).toBeGreaterThanOrEqual(c.oursVotes); // spec dec06-fixes R5: (party votes / all votes)
+    }
   });
 });

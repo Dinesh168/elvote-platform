@@ -14,10 +14,12 @@ import { Icon } from './Icon';
 
 export interface PlaceCardProps {
   no?: string | number; badgeColor?: string; title: string; pct?: string; pctColor?: string;
+  /** Small lines right under the % (right-aligned), e.g. (1,230 / 3,400) and ▲ 2.1 */
+  pctSub?: ReactNode;
   line2?: ReactNode; line3?: string; children?: ReactNode; onPress?: () => void; a11yLabel?: string; borderColor?: string; last?: boolean; boxed?: boolean;
 }
 
-export function PlaceCard({ no, badgeColor, title, pct, pctColor, line2, line3, children, onPress, a11yLabel, borderColor, last, boxed }: PlaceCardProps) {
+export function PlaceCard({ no, badgeColor, title, pct, pctColor, pctSub, line2, line3, children, onPress, a11yLabel, borderColor, last, boxed }: PlaceCardProps) {
   const body = (
     <>
       <View style={st.top}>
@@ -27,7 +29,12 @@ export function PlaceCard({ no, badgeColor, title, pct, pctColor, line2, line3, 
           </View>
         ) : null}
         <AppText variant="headline" style={st.title} numberOfLines={3}>{title}</AppText>
-        {pct ? <AppText variant="headline" weight="bold" tabular color={pctColor ?? colors.text} style={st.pct}>{pct}</AppText> : null}
+        {pct ? (
+          <View style={st.right}>
+            <AppText variant="headline" weight="bold" tabular color={pctColor ?? colors.text} style={st.pct}>{pct}</AppText>
+            {pctSub}
+          </View>
+        ) : null}
         {onPress ? <Icon name="chevron-forward" size={18} color={colors.textSecondary} /> : null}
       </View>
       {line2 ? (typeof line2 === 'string' ? <AppText variant="callout" tabular color={colors.textSecondary}>{line2}</AppText> : line2) : null}
@@ -51,5 +58,6 @@ const st = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   badge: { minWidth: 44, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   title: { flex: 1, minWidth: 0 },
-  pct: { marginLeft: spacing.xs, fontSize: 20 },
+  right: { alignItems: 'flex-end', marginLeft: spacing.xs, gap: 2 },
+  pct: { fontSize: 20 },
 });

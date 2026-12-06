@@ -214,17 +214,19 @@ function TrendCard({ c, last, onPress }: { c: TrendChild; last: boolean; onPress
   const { t } = useTranslation();
   const dot = c.strength ? SCOLOR[c.strength] : groupColor(c.group);
   const isBooth = /^\d+$/.test(c.key);
-  // spec dec06-fixes R4: number + name, % on the right; votes and change on the next line; strength and won / lost by last.
+  // spec dec06-fixes R5: the number shows once (in the box), so "112 · " is taken off the name
+  const title = isBooth ? c.name.replace(/^\s*\d+\s*·\s*/, '') : c.name;
+  // number + full name, % on the right; under the %: (party votes / all votes) and ▲ / ▼ change; status last.
   return (
-    <PlaceCard no={isBooth ? c.key : undefined} badgeColor={dot} title={c.name} pct={c.ours === null ? undefined : `${c.ours}%`} onPress={onPress} last={last}
+    <PlaceCard no={isBooth ? c.key : undefined} badgeColor={dot} title={title} pct={c.ours === null ? undefined : `${c.ours}%`} onPress={onPress} last={last}
       a11yLabel={t('trend.childA11y', { name: c.name, ours: c.ours ?? 0, swing: c.swing ?? 0, margin: c.margin ?? 0 })}
-      line2={c.ours === null ? undefined : (
-        <View style={s.tcardNums}>
-          {!isBooth ? <View style={[s.dot, { backgroundColor: dot }]} /> : null}
-          {c.oursVotes != null ? <AppText variant="callout" tabular color={colors.textSecondary}>{t('trend.votesN', { n: fmt(c.oursVotes) })}</AppText> : null}
-          {c.swing !== null ? <AppText variant="callout" weight="semibold" tabular color={c.swing >= 0 ? group.our.text : group.opp.text}>{`${c.swing >= 0 ? '▲' : '▼'} ${Math.abs(c.swing)}`}</AppText> : null}
-        </View>
+      pctSub={c.ours === null ? undefined : (
+        <>
+          {c.oursVotes != null ? <AppText variant="footnote" tabular color={colors.textSecondary}>{`(${fmt(c.oursVotes)}${c.totalVotes != null ? ` / ${fmt(c.totalVotes)}` : ''})`}</AppText> : null}
+          {c.swing !== null ? <AppText variant="footnote" weight="semibold" tabular color={c.swing >= 0 ? group.our.text : group.opp.text}>{`${c.swing >= 0 ? '▲' : '▼'} ${Math.abs(c.swing)}`}</AppText> : null}
+        </>
       )}
+      line2={!isBooth && c.ours !== null ? <View style={[s.dot, { backgroundColor: dot }]} /> : undefined}
       line3={c.margin === null ? undefined : `${c.strength ? t(`bmap.${SNAME[c.strength]}`) : t(`win.${c.group ?? 'swing'}`)} · ${t(c.margin > 0 ? 'trend.wonBy' : 'trend.lostBy', { n: fmt(Math.abs(c.margin)) })}`} />
   );
 }
@@ -284,7 +286,6 @@ const s = themed(() => StyleSheet.create({
   year: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.sm },
   sep: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator },
   // spec dec06-fixes R3: Trend booth / place card
-  tcardNums: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.md, rowGap: 2 },
   yearTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: spacing.sm },
   bar: { flexDirection: 'row', height: 14, borderRadius: 7, overflow: 'hidden', backgroundColor: chart.track, gap: 2 },
   card: { padding: spacing.lg, gap: spacing.sm },
