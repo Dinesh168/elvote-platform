@@ -386,3 +386,11 @@ tsc / eslint / jest / vitest → deploy demo → `eas update` + new APK only if 
 - Code: changes.ts, admin.ts, field.ts deployed, /health ok, no 500s. Fingerprint vs pre-migration snapshot: 81 tables identical;
   only schema_migrations +1 (pb, up) and the new empty drive_visits tables.
 - Also today: R5 Trend booth card (results.ts totalVotes) deployed; banner in Facebook cover shape deployed.
+
+## 2026-12-06 ~12:15 IST: AC 50 (Punjab) blocks + 2017 results loaded (owner file 50_meta_final.xlsx)
+- Owner decisions: 'ghanauli' stored as "Ghanauli"; 2017 base = Total Votes (as 2022); BJP 2017 stored as 0 (no candidate); no electors.
+- Columns: polling station number; block_en / block; 2017 INC / AAP / SAD / BJP Votes; 2017 Total Votes. 2022 in the file matched the database exactly (0 diffs).
+- Backup /root/backups/demo_elvote_pb-20261206-0643.dump (64 tables); rehearsed on a restored copy (voters / contacts / booths / history same; other ACs untouched).
+- One transaction with built-in checks: 236 booths' block / block_local; past_booth_results +236 (2017, total 129,593); past_party_votes +944.
+- Fingerprint: 82 tables identical; only booths (block names), past_booth_results, past_party_votes changed.
+- Blocks now: City (Rupnagar) 48, Ghanauli 35, Nurpur Bedi 113, Purkhali 28, Villages Near City 12 (was MC Rupnagar 48, Ghanoli 23, Nurpur Bedi 113, Pukhrali 52).
