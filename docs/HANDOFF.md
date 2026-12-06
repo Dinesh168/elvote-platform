@@ -415,3 +415,18 @@ tsc / eslint / jest / vitest → deploy demo → `eas update` + new APK only if 
 - 2026-12-06 ~14:50 IST: owner "yes, delete": owner's test volunteer account (AC 50 INC, booth 159) erased immediately with the app's own eraseDueAccounts (memberships removed, booths / notifications / sessions / task assignments deleted, personal fields blanked, audit account.erased). Firebase login not deleted (server has no Firebase admin access; owner can delete it in the console).
 - 2026-12-06 ~15:05 IST: owner "yes, delete all 5": all 5 volunteer accounts of AC 50 (INC) erased immediately with eraseDueAccounts (none in other teams). AC 50 INC now has only its admin. Voter work (contacts / history) kept, unattributed. The other pending self-deletion (due 12 Dec) untouched.
 - 2026-12-06 ~15:10 IST: new builds with electiontoday.co.in built in: Android APK versionCode 11 (build 1e6db154, same keystore) https://expo.dev/artifacts/eas/CoN5h-EztkrZ8mrTPuYZVIBaxS4kvxbEhQZ0CeUxPLM.apk ; iOS build 8 (42d9ba1a) auto-submitted to TestFlight (submission 5f287124). Owner's network (iPhone hotspot / operator DNS) still intermittently returns the old Cloudflare answer → 525 on and off; fix: device DNS 8.8.8.8 or remove / grey-cloud the Cloudflare zone. nginx: Cache-Control no-cache for the website page.
+
+## 2026-12-06 ~16:20 IST: AC 151 "Rupnagar (Demo)" = exact copy of AC 50; AC 50 reset to fresh (owner)
+- Owner chose an exact copy (real roll incl. phones) after being told about the DPDP risk of giving real voter data to another client.
+- Script (app's own createCustomer / processDirty / join-code functions; guard on database names) rehearsed on restored copies
+  (3 fixes found there: roll_versions uuid ids, voters_id_seq, row security on dashboard reads), then run live. Backups:
+  /root/backups/demo_elvote_{core,pb,up}-20261206-0954-before-ac151.dump and demo_elvote_{core,pb}-20261206-1032-before-ac151-live.dump.
+- AC 151: assembly + outline + roll version + 236 booths + 169,377 voters + 2017/2022 results + INC team (AC 50's settings copied) +
+  all AC 50 team data (15 changes, 53 history, 11 marks, 17 tasks / 474 places, 5 zones / 236 booths, 1 meeting). Team code issued.
+- AC 50: team data removed (incl. notifications, team messages, reminders), zones reset to empty Z1–Z10, new team code; roll, booths,
+  results, settings and the admin membership kept.
+- Validation (read-only): 0 broken links in either AC; 236 / 236 booths identical by fingerprint (EPICs, names, relatives, phones,
+  houses, ages); booths and results identical; AC 50 dashboard 0 met / 97,844 roll phones; AC 3, AC 150 and UP unchanged.
+- Roll quality (AC 50 = AC 151): 5,843 voters without a house number (incl. "0"/"00"), 2 without Punjabi name / relative,
+  2 with section 999; 0 odd ages / genders / EPICs / invalid phones; 1,869 numbers shared by 6+ voters (max 18); all booths have
+  location / Punjabi name / block / area; results complete for both years.
