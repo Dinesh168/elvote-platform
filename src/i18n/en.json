@@ -2302,7 +2302,9 @@
     "remindAt": "Reminder at {{time}}, {{day}}",
     "remindGone": "That reminder time has already passed, so no reminder will be sent. Pick a shorter one.",
     "pickDate": "Pick a date",
-    "clearDate": "Clear date"
+    "clearDate": "Clear date",
+    "prevYear": "Previous year",
+    "nextYear": "Next year"
   },
   "hsize": {
     "cat": "House size",

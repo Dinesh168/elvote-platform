@@ -20,8 +20,9 @@ import { SyncBadge } from '@/features/sync/SyncBadge';
 import { ArrivedBack } from '@/features/shell/ArrivedBack';
 import { DateField } from '@/features/events/DateField';
 
-/** YYYY-MM-DD plus n days (calendar day, no time zone). */
-const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+/** Task dates have no length limit (owner 2026-12-06): any day the calendar can show. */
+const ANY_FROM = '2020-01-01';
+const ANY_TO = '2099-12-31';
 
 const KINDS = ['women', 'first_time', 'young', 'senior', 'target', 'our', 'migrated', 'other'] as const;
 const fmt = (n: number) => n.toLocaleString('en-IN');
@@ -129,9 +130,10 @@ function NewDrive({ mid, onDone }: { mid: string; onDone: () => void }) {
           {kind === 'other' ? <Field label={t('admin.driveName')} value={custom} onChangeText={setCustom} /> : null}
           <View style={s.row}>
             {/* owner 2026-12-06: dates are picked on a calendar, never typed */}
-            <View style={s.flex}><DateField label={t('admin.start')} value={start} today={today} min={today} max={addDays(today, 365)}
+            {/* owner 2026-12-06: no length limit; the admin decides (End is never before Start) */}
+            <View style={s.flex}><DateField label={t('admin.start')} value={start} today={today} min={ANY_FROM} max={ANY_TO}
               onChange={(x) => { setStart(x); if (end < x) setEnd(x); }} /></View>
-            <View style={s.flex}><DateField label={t('admin.end')} value={end} today={today} min={start} max={addDays(start, 365)} onChange={setEnd} /></View>
+            <View style={s.flex}><DateField label={t('admin.end')} value={end} today={today} min={start} max={ANY_TO} onChange={setEnd} /></View>
           </View>
           <Select<PlaceKind> label={t('admin.where')} value={where} onChange={(v) => { setWhere(v); setPicks([]); }}
             options={kinds.map((k) => ({ value: k, label: t(`trend.kind.${k}`) }))} />

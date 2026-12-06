@@ -29,6 +29,9 @@ export function DateField({ label, value, onChange, min, max, today, placeholder
   const cur = `${ym.y}-${String(ym.m + 1).padStart(2, '0')}`;
   const prevOk = cur > min.slice(0, 7);
   const nextOk = cur < max.slice(0, 7);
+  // « » jump a whole year (long ranges, e.g. a task over several years)
+  const yPrevOk = `${ym.y - 1}-${String(ym.m + 1).padStart(2, '0')}` >= min.slice(0, 7);
+  const yNextOk = `${ym.y + 1}-${String(ym.m + 1).padStart(2, '0')}` <= max.slice(0, 7);
   const monthName = new Date(Date.UTC(ym.y, ym.m, 1)).toLocaleDateString(locale(i18n.language), { timeZone: 'UTC', month: 'long', year: 'numeric' });
   const weekdays = grid.slice(0, 7).map((g) => fmt(g.key, i18n.language, { weekday: 'narrow' }));
   const text = value ? fmt(value, i18n.language, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : placeholder ?? t('events.pickDate');
@@ -44,12 +47,18 @@ export function DateField({ label, value, onChange, min, max, today, placeholder
       <Sheet visible={open} title={label} onClose={() => setOpen(false)}>
         <View style={s.month}>
           <View style={s.head}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('events.prevYear')} disabled={!yPrevOk} onPress={() => move(-12)} style={[s.arrow, !yPrevOk && s.off]}>
+              <Icon name="play-back" size={20} color={colors.accent} />
+            </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel={t('events.prevMonth')} disabled={!prevOk} onPress={() => move(-1)} style={[s.arrow, !prevOk && s.off]}>
               <Icon name="chevron-back" size={24} color={colors.accent} />
             </Pressable>
             <AppText variant="title2" weight="bold" style={s.flex} align="center">{monthName}</AppText>
             <Pressable accessibilityRole="button" accessibilityLabel={t('events.nextMonth')} disabled={!nextOk} onPress={() => move(1)} style={[s.arrow, !nextOk && s.off]}>
               <Icon name="chevron-forward" size={24} color={colors.accent} />
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('events.nextYear')} disabled={!yNextOk} onPress={() => move(12)} style={[s.arrow, !yNextOk && s.off]}>
+              <Icon name="play-forward" size={20} color={colors.accent} />
             </Pressable>
           </View>
           <View style={s.week}>{weekdays.map((w, i) => <AppText key={i} variant="caption" weight="semibold" color={colors.textSecondary} style={s.cellText}>{w}</AppText>)}</View>

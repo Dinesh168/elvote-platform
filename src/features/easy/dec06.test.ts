@@ -166,3 +166,13 @@ describe('dates are picked from a calendar, never typed', () => {
     expect(df).toContain('placeholder');
   });
 });
+
+describe('task dates have no length limit', () => {
+  it('TC-DT-2 start / end any day (end not before start); the calendar jumps a whole year', () => {
+    const tasks = src('src/app/admin/tasks.tsx');
+    expect(tasks).toContain("const ANY_TO = '2099-12-31'");
+    expect(tasks).toContain('min={start} max={ANY_TO}');
+    expect(tasks).not.toContain('addDays(start, 365)');
+    expect(src('src/features/events/DateField.tsx')).toContain('move(12)');
+  });
+});
