@@ -189,8 +189,8 @@ export function VoterListScreen({ pushed, housePath, admin }: { pushed?: boolean
     sizeCat,
   ] : [
     sizeCat,
-    // spec house-phone H2: admins only (decision 1)
-    ...(isAdmin ? [{ title: t('easy.cat.phone'), icon: 'call', opts: (['with', 'without'] as const).map((x) => ({ key: x, label: filterWord(t, 'mobile', x), count: hs.filter((h) => (x === 'with') === housePhone(h)).length, selected: hm === x, onPress: () => setHm(hm === x ? undefined : x) })) }] : []),
+    // spec house-phone H2 (owner 2026-12-06: for volunteers too)
+    ...([{ title: t('easy.cat.phone'), icon: 'call', opts: (['with', 'without'] as const).map((x) => ({ key: x, label: filterWord(t, 'mobile', x), count: hs.filter((h) => (x === 'with') === housePhone(h)).length, selected: hm === x, onPress: () => setHm(hm === x ? undefined : x) })) }]),
     { title: t('easy.cat.houseColour'), icon: 'home', opts: (['our', 'target', 'opp', 'left'] as HouseColour[]).map((c) => ({ key: c, label: houseWord(t, c), count: hs.filter((h) => h.colour === c).length, selected: hc === c, onPress: () => setHc(hc === c ? 'all' : c) })) },
   ];
   const fCount = mode === 'voters' ? activeKeys(f).length : (hc === 'all' ? 0 : 1) + (f.hs ? 1 : 0) + (hm ? 1 : 0);

@@ -196,3 +196,15 @@ describe('Trend years chart: all parties', () => {
     expect(trend).not.toContain('<ShareTrend');
   });
 });
+
+describe('houses with / without phone for volunteers', () => {
+  it('TC-HP-4 volunteer Home has both tiles opening the filtered house list; the house filter offers phone to volunteers', () => {
+    const home = src('src/app/(tabs)/(home)/home.tsx');
+    expect(home).toContain("hm: 'with'");
+    expect(home).toContain("hm: 'without'");
+    expect(home).toContain("t('em.m.housesMobile')");
+    expect(home).toContain("t('em.m.housesNoMobile')");
+    const list = src('src/features/easy/VoterListScreen.tsx');
+    expect(list).not.toContain("...(isAdmin ? [{ title: t('easy.cat.phone'), icon: 'call', opts: (['with', 'without'] as const).map((x) => ({ key: x, label: filterWord(t, 'mobile', x), count: hs.filter(");
+  });
+});

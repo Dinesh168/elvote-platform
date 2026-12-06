@@ -13,7 +13,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const variant = process.env.APP_VARIANT;
   if (variant !== 'demo' && variant !== 'production') return base;
   // APP_VARIANT=production (spec production-release O2/O3): the released "ElVote Max" app, id in.champn.elvotemax,
-  // API elvote-max.champn.in; Firebase files from the EAS environment "production" (local fallback *.prod.* files, not in git).
+  // API electiontoday.co.in (was elvote-max.champn.in until 2026-12-06); Firebase files from the EAS environment "production" (local fallback *.prod.* files, not in git).
   const prod = variant === 'production';
   // Owner 2026-11-28: store app is "ElVote", Android package com.akamit.elvotemax (Play upload).
   // iOS keeps in.champn.elvotemax until its Firebase iOS app + App Store record exist for the new id.

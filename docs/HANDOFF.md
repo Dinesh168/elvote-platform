@@ -394,3 +394,16 @@ tsc / eslint / jest / vitest → deploy demo → `eas update` + new APK only if 
 - One transaction with built-in checks: 236 booths' block / block_local; past_booth_results +236 (2017, total 129,593); past_party_votes +944.
 - Fingerprint: 82 tables identical; only booths (block names), past_booth_results, past_party_votes changed.
 - Blocks now: City (Rupnagar) 48, Ghanauli 35, Nurpur Bedi 113, Purkhali 28, Villages Near City 12 (was MC Rupnagar 48, Ghanoli 23, Nurpur Bedi 113, Pukhrali 52).
+
+## 2026-12-06 ~14:00 IST: moved to electiontoday.co.in (owner); elvote-max.champn.in still up until phones have moved
+- DNS: owner moved electiontoday.co.in nameservers from Cloudflare to GoDaddy (ns71/72.domaincontrol.com); A @ → 64.227.142.163, www → @.
+  Some networks (owner's iPhone hotspot) kept the old Cloudflare answer for ~1 h (Cloudflare 525) — resolved by itself.
+- Server: nginx site /etc/nginx/sites-available/electiontoday.co.in (website + /api → :4100, www → main, http → https,
+  Cloudflare real-IP snippet /etc/nginx/snippets/cloudflare-real-ip.conf). Certificate: Let's Encrypt in its own folder
+  /etc/letsencrypt-electiontoday (account pratyush.electiontoday@gmail.com, owner's choice), renewed by /etc/cron.d/certbot-electiontoday
+  (dry run OK; expires 2027-03-06 before renewal). API .env CORS_ORIGINS += https://electiontoday.co.in (backup in /root/backups).
+- Website: built with EXPO_PUBLIC_API_URL=/api (same site; works on any domain serving it). deploy_web.sh checks this before upload.
+  Git Bash turned "/api" into "C:/Program Files/Git/api" once (site broken ~3 min, restored from backup) → MSYS_NO_PATHCONV=1.
+- Phones: Expo EAS environment "production" EXPO_PUBLIC_API_URL = https://electiontoday.co.in/api (EAS env overrides .env.prod for
+  updates); eas.json production env updated for future builds. OTA 74469124 (switch), then 1945dacb (volunteer houses with / without phone).
+- Next: remove elvote-max.champn.in (nginx site, its certificate, CORS entry; owner deletes the GoDaddy record) once the log shows phones stopped using it.

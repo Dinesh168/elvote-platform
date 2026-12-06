@@ -13,7 +13,7 @@ import { CandidateBanner } from '@/features/customers/BrandPreview';
 import { QueryState } from '@/features/common/QueryState';
 import { useVoters } from '@/features/data';
 import {
-  bandVoterPct, HOUSE_SHORTCUT, houseBandCounts, houseBandVoters, houseList, SHORTCUT_FILTER, shortcutCounts, voterHouseKeys, type ShortcutKey,
+  bandVoterPct, HOUSE_SHORTCUT, houseBandCounts, houseBandVoters, houseList, housePhone, SHORTCUT_FILTER, shortcutCounts, voterHouseKeys, type ShortcutKey,
 } from '@/features/easy/logic';
 import { inWhere, useWhereFor, WhereBar } from '@/features/easy/WhereBar';
 import { ProgressCard } from '@/features/home/Progress';
@@ -46,6 +46,8 @@ export default function HomeScreen() {
   const c = useMemo(() => shortcutCounts(scoped), [scoped]);
   // spec phones-meetings-search A7: houses by size (houses, voters in them, % of these voters)
   const bands = useMemo(() => { const hs = houseList(scoped, hkeys); return { n: houseBandCounts(hs), v: houseBandVoters(hs) }; }, [scoped, hkeys]);
+  // owner 2026-12-06: houses with / without a phone (a house has a phone when at least one voter in it has a number)
+  const phoneHouses = useMemo(() => { const hs = houseList(scoped, hkeys); const w = hs.filter((h) => housePhone(h)).length; return { with: w, without: hs.length - w }; }, [scoped, hkeys]);
   const from = t('tabs.home');
 
   const open = (k: ShortcutKey) => {
@@ -89,7 +91,9 @@ export default function HomeScreen() {
           {fOn('houses') ? (
           <TileGroup title={t('easy.housesTitle')} icon="home">
             {[tile('houses', 'home', t('easy.allHouses')), tile('ourHouses', 'home', t('easy.houses.our'), 'our'), tile('targetHouses', 'home', t('easy.houses.target'), 'target'),
-              tile('oppHouses', 'home', t('easy.houses.opp'), 'opp'), tile('leftHouses', 'enter-outline', t('easy.notVisited'), 'grey')]}
+              tile('oppHouses', 'home', t('easy.houses.opp'), 'opp'), tile('leftHouses', 'enter-outline', t('easy.notVisited'), 'grey'),
+              <ShortcutTile key="hm-with" icon="call" num={fmt(phoneHouses.with)} word={t('em.m.housesMobile')} onPress={() => router.push({ pathname: '/h-list', params: { mode: 'houses', hm: 'with', from } })} />,
+              <ShortcutTile key="hm-without" icon="call-outline" num={fmt(phoneHouses.without)} word={t('em.m.housesNoMobile')} tone="grey" onPress={() => router.push({ pathname: '/h-list', params: { mode: 'houses', hm: 'without', from } })} />]}
           </TileGroup>
           ) : null}
           {fOn('houses') ? (
