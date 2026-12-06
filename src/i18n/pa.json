@@ -1422,7 +1422,8 @@
       "party": "ਪਾਰਟੀ",
       "votes": "ਵੋਟਾਂ",
       "share": "ਹਿੱਸਾ",
-      "year": "ਸਾਲ"
+      "year": "ਸਾਲ",
+      "change": "ਬਦਲਾਅ"
     },
     "yearView": "ਸਾਲ",
     "compareYears": "{{from}} → {{to}}"

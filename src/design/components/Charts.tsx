@@ -268,6 +268,60 @@ export function ShareTrend({ years, ours, rival, a11yLabel, colours, yearWord }:
   );
 }
 
+/**
+ * spec trend-all-parties A1: every party's share across the years, one line each in its own colour (was: ours vs the
+ * main rival only). Legend with the latest share; a table Party · each year (share and votes) · Change.
+ */
+export function PartyTrend({ years, parties, ours, a11yLabel, head }: {
+  years: number[]; ours: string; a11yLabel: string;
+  parties: { name: string; color: string; shares: number[]; votes: (number | undefined)[] }[];
+  /** [Party, Change] words for the table */ head: [string, string];
+}) {
+  const [w, onLayout] = useWidth();
+  const yAxis = 32;
+  const n = Math.max(2, years.length);
+  const plot = Math.max(160, w - yAxis - spacing.lg * 2);
+  const step = Math.max(40, (plot - 40) / (n - 1));
+  const top = Math.min(100, Math.max(20, Math.ceil((Math.max(0, ...parties.flatMap((p) => p.shares)) + 5) / 10) * 10));
+  return (
+    <View onLayout={onLayout} style={s.pad} accessible accessibilityLabel={`${a11yLabel}: ${parties.map((p) => `${p.name} ${years.map((y, i) => `${y} ${p.shares[i]}%`).join(', ')}`).join('; ')}`}>
+      <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        <LineChart
+          dataSet={parties.map((p) => ({ data: p.shares.map((v, i) => ({ value: v, label: String(years[i]) })), color: p.color, dataPointsColor: p.color, thickness: p.name === ours ? 3 : 2 }))}
+          dataPointsRadius={4}
+          width={plot}
+          height={170}
+          spacing={step}
+          initialSpacing={20}
+          maxValue={top}
+          noOfSections={4}
+          yAxisLabelSuffix="%"
+          yAxisLabelWidth={yAxis}
+          yAxisThickness={0}
+          xAxisThickness={1}
+          xAxisColor={colors.separator}
+          rulesColor={chart.track}
+          rulesType="solid"
+          yAxisTextStyle={axisText()}
+          xAxisLabelTextStyle={axisText()}
+          disableScroll
+        />
+      </View>
+      <View style={s.legendInline}>
+        {parties.map((p) => (
+          <View key={p.name} style={s.legendRow}><View style={[s.swatch, { backgroundColor: p.color }]} /><AppText variant="footnote" weight={p.name === ours ? 'bold' : undefined} color={colors.textSecondary}>{`${p.name} ${p.shares.at(-1) ?? 0}%`}</AppText></View>
+        ))}
+      </View>
+      <ShareTable head={[head[0], ...years.map(String), head[1]]}
+        rows={parties.map((p) => {
+          const d = years.length > 1 ? Math.round(((p.shares.at(-1) ?? 0) - (p.shares[0] ?? 0)) * 10) / 10 : null;
+          return { key: p.name, color: p.color, bold: p.name === ours, cells: [p.name, ...p.shares.map((v, i) => `${v}%${p.votes[i] != null ? `
+${fmt(p.votes[i]!)}` : ''}`), d === null ? '—' : `${d >= 0 ? '▲' : '▼'} ${Math.abs(d)}`] };
+        })} />
+    </View>
+  );
+}
+
 /** spec dec06-fixes R3: a small table under a chart: first column a name (with its colour), then numbers right-aligned. */
 function ShareTable({ head, rows, colors: headColors }: { head: string[]; rows: { key: string; color?: string; bold?: boolean; cells: string[] }[]; colors?: (string | undefined)[] }) {
   return (

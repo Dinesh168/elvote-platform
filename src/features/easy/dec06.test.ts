@@ -113,7 +113,7 @@ describe('dec06 round 3: readable numbers', () => {
     expect(charts).toContain('<ShareTable');
     const trend = src('src/app/admin/(more)/trend.tsx');
     expect(trend).toContain('<TrendCard');
-    expect(trend).toContain('oursVotes: y.votes[d.party ?? \'\']');
+    expect(trend).toContain('votes: d.years.map((y) => y.votes[k])'); // owner 2026-12-06: every party's votes per year (was ours vs rival)
   });
 });
 
@@ -183,5 +183,16 @@ describe('Trend year choice', () => {
     expect(trend).toContain("label: t('trend.compareYears'");
     expect(trend).toContain('adminApi.trend(mid, { level, key, keys, party, year })');
     expect(trend).toContain('...(year ? { year: String(year) } : {})');
+  });
+});
+
+describe('Trend years chart: all parties', () => {
+  it('TC-TA-1 one line per party; table Party · each year · Change', () => {
+    const charts = src('src/design/components/Charts.tsx');
+    expect(charts).toContain('export function PartyTrend(');
+    expect(charts).toContain('dataSet={');
+    const trend = src('src/app/admin/(more)/trend.tsx');
+    expect(trend).toContain('<PartyTrend');
+    expect(trend).not.toContain('<ShareTrend');
   });
 });

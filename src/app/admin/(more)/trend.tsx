@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { adminApi, type BoothGroup, type Strength, type Trend, type TrendChild, type TrendLevel, type TrendYear } from '@/api/adminApi';
-import { AppText, Button, Group, IconSquare, LargeTitle, PartyShare, ProgressBar, Row, Screen, SegmentedControl, Select, ShareTrend } from '@/design/components';
+import { AppText, Button, Group, IconSquare, LargeTitle, PartyShare, PartyTrend, ProgressBar, Row, Screen, SegmentedControl, Select } from '@/design/components';
 import { MultiSelect } from '@/design/components/MultiSelect';
 import { themed } from '@/design/theme';
 import { chart, colors, group, radius, spacing } from '@/design/tokens';
@@ -125,11 +125,14 @@ export default function TrendScreen() {
             <PartyShare shares={d.years.at(-1)!.shares} votes={d.years.at(-1)!.votes} tableHead={[t('trend.tbl.party'), t('trend.tbl.votes'), t('trend.tbl.share')]} ours={d.party ?? ''} colours={d.colours} a11yLabel={t('trend.shareChart', { year: d.years.at(-1)!.year })} />
           </Group>
           {d.years.length > 1 ? (() => {
-            const rival = Object.entries(d.years.at(-1)!.shares).filter(([k]) => k !== d.party).sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
+            // spec trend-all-parties A1: one line per party (ours first), each in its own colour
+            const names = [...new Set(d.years.flatMap((y) => Object.keys(y.shares)))];
+            const latest = (k: string) => d.years.at(-1)!.shares[k] ?? 0;
+            names.sort((a, b) => (a === d.party ? -1 : b === d.party ? 1 : latest(b) - latest(a)));
             return (
               <Group header={t('trend.overYears')}>
-                <ShareTrend ours={d.party ?? ''} rival={rival} colours={d.colours} a11yLabel={t('trend.overYears')} yearWord={t('trend.tbl.year')}
-                  years={d.years.map((y) => ({ year: y.year, ours: y.ours, rival: y.shares[rival] ?? 0, oursVotes: y.votes[d.party ?? ''], rivalVotes: y.votes[rival] }))} />
+                <PartyTrend ours={d.party ?? ''} a11yLabel={t('trend.overYears')} years={d.years.map((y) => y.year)} head={[t('trend.tbl.party'), t('trend.tbl.change')]}
+                  parties={names.map((k) => ({ name: k, color: partyColour(d.colours, k), shares: d.years.map((y) => y.shares[k] ?? 0), votes: d.years.map((y) => y.votes[k]) }))} />
               </Group>
             );
           })() : null}

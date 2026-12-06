@@ -1422,7 +1422,8 @@
       "party": "पार्टी",
       "votes": "वोट",
       "share": "हिस्सा",
-      "year": "वर्ष"
+      "year": "वर्ष",
+      "change": "बदलाव"
     },
     "yearView": "वर्ष",
     "compareYears": "{{from}} → {{to}}"
