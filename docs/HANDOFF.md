@@ -431,3 +431,4 @@ tsc / eslint / jest / vitest → deploy demo → `eas update` + new APK only if 
   2 with section 999; 0 odd ages / genders / EPICs / invalid phones; 1,869 numbers shared by 6+ voters (max 18); all booths have
   location / Punjabi name / block / area; results complete for both years.
 - 2026-12-06 ~16:35 IST: owner: inc50+admin@gmail.com (INC50) removed from PB AC 50 (membership removed, audit member.remove) and made admin of PB AC 151 (audit admin.add). AC 50 now has no admin (client admin to be added). The removed-notice text was first written with 'undefined' (one-off script passed wrong fields) and corrected in place.
+- 2026-12-06 ~16:45 IST: owner: brinder.admin@gmail.com ("Brinder") added as admin of PB AC 50 (same steps as POST /v1/admin/admins, audit admin.add); links to the Google account on first sign-in.
