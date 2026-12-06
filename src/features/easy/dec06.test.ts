@@ -126,3 +126,16 @@ describe('dec06 round 4: one tidy card', () => {
     expect(src('src/features/easy/admin/PlaceView.tsx')).toContain('<PlaceCard');
   });
 });
+
+describe('banner like a Facebook cover', () => {
+  it('TC-BN-1 banner is 820 × 312, at most 640 wide and centred; crop and preview use the same shape; hint says 1640 × 624', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { BANNER_RATIO, BANNER_MAX_W } = require('@/features/shell/TeamBanner') as typeof import('@/features/shell/TeamBanner');
+    expect(BANNER_RATIO).toBeCloseTo(820 / 312, 5);
+    expect(BANNER_MAX_W).toBe(640);
+    const page = src('src/app/admin/(more)/banner.tsx');
+    expect(page).toContain('aspect: [205, 78]');
+    expect(page).toContain('aspectRatio: BANNER_RATIO');
+    expect(i18n.t('banner.hint')).toContain('1640 × 624');
+  });
+});

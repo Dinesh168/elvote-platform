@@ -132,6 +132,7 @@ export default function CustomerPage() {
             <Field label={t('cms.appName')} value={d.appName ?? ''} maxLength={30} onChangeText={(x) => set({ appName: x })} placeholder={d.partyName} />
             <ImagePick label={t('cms.logo')} url={d.logoUrl} onPick={() => void upload('logo')} square />
             <ImagePick label={t('banner.title')} url={d.bannerUrl ?? null} onPick={() => void upload('banner')} />
+            <AppText variant="footnote" color={colors.textSecondary}>{t('banner.hint')}</AppText>
             <AppText variant="footnote" color={colors.textSecondary}>{t('cms.colour')}</AppText>
             <View style={s.swatches}>
               {brandSwatches.map((c) => (

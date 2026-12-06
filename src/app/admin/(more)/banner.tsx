@@ -11,12 +11,13 @@ import { colors, radius, spacing } from '@/design/tokens';
 import { fileUrl } from '@/features/session/customer';
 import { loadMe } from '@/features/session/session';
 import { useActiveMembership } from '@/stores/session';
+import { BANNER_MAX_W, BANNER_RATIO } from '@/features/shell/TeamBanner';
 
 const MAX = 2 * 1024 * 1024;
 
 /**
  * Admin → More → Home banner (spec onboarding-branding OB8): a wide photo shown at the top of Home for the whole team
- * and on the admin's Dashboard. Choose (cropped to 2:1) or take a photo, then Save; or remove it.
+ * and on the admin's Dashboard. Choose (cropped to the Facebook cover shape, 820 × 312) or take a photo, then Save; or remove it.
  */
 export default function BannerScreen() {
   const { t } = useTranslation();
@@ -30,7 +31,7 @@ export default function BannerScreen() {
 
   const pick = async (camera: boolean) => {
     setMsg(null);
-    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], allowsEditing: true, aspect: [2, 1], quality: 0.8 };
+    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], allowsEditing: true, aspect: [205, 78], quality: 0.8 }; // 820 × 312 (Facebook cover)
     if (camera) {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
       if (!perm.granted) return setMsg({ ok: false, text: t('banner.cameraDenied') });
@@ -116,7 +117,7 @@ export default function BannerScreen() {
 
 const s = themed(() => StyleSheet.create({
   previewPad: { padding: spacing.md },
-  preview: { width: '100%', aspectRatio: 2, borderRadius: radius.md, backgroundColor: colors.fill },
+  preview: { width: '100%', maxWidth: BANNER_MAX_W, alignSelf: 'center', aspectRatio: BANNER_RATIO, borderRadius: radius.md, backgroundColor: colors.fill },
   empty: { alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
   msg: { paddingHorizontal: spacing.xl },
   pad: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },

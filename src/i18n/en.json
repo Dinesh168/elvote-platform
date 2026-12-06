@@ -1253,7 +1253,7 @@
     "subtitle": "Shown at the top of Home for every volunteer of {{ac}}, and on your Dashboard.",
     "preview": "Preview",
     "empty": "No banner yet",
-    "hint": "Use a wide photo (2 : 1, for example 1600 × 800). JPG, PNG or WebP, up to 2 MB. You can crop it before saving.",
+    "hint": "Use a wide photo shaped like a Facebook cover: 1640 × 624 (820 × 312 also works). JPG, PNG or WebP, up to 2 MB. You can crop it before saving.",
     "choose": "Choose from photos",
     "camera": "Take photo",
     "remove": "Remove banner",
