@@ -29,8 +29,10 @@ export default function TaskPage() {
   const d = q.data?.find((x) => x.id === id);
   const booths = useMemo(() => d?.byBooth ?? [], [d]);
   const levels = useMemo(() => levelsFor(d?.scopeKind, booths), [d?.scopeKind, booths]);
-  const [seeBy, setSeeBy] = useState<Level | null>(null);
-  const level = seeBy && levels.includes(seeBy) ? seeBy : levels[0];
+  // spec task-visits V3: + See by Volunteer (each person's visits for this task)
+  const [seeBy, setSeeBy] = useState<Level | 'volunteer' | null>(null);
+  const byVol = seeBy === 'volunteer';
+  const level: Level | undefined = !byVol && seeBy && levels.includes(seeBy as Level) ? (seeBy as Level) : levels[0];
   const [picks, setPicks] = useState<string[]>([]);
   const [sort, setSort] = useState<TaskSort>('least');
   const [deleting, setDeleting] = useState(false);
@@ -57,21 +59,26 @@ export default function TaskPage() {
           </View>
           {booths.length ? (
             <View style={s.pad}>
-              {levels.length > 1 ? (
-                <SegmentedControl<Level> label={t('tpage.seeBy')} value={level} onChange={(v) => { setSeeBy(v); setPicks([]); }}
-                  options={levels.map((l) => ({ value: l, label: t(`tdrill.${l}`) }))} />
+              {levels.length > 1 || d.byVolunteer ? (
+                <SegmentedControl<Level | 'volunteer'> label={t('tpage.seeBy')} value={byVol ? 'volunteer' : level} onChange={(v) => { setSeeBy(v); setPicks([]); }}
+                  options={[...levels.map((l) => ({ value: l as Level | 'volunteer', label: t(`tdrill.${l}`) })), ...(d.byVolunteer ? [{ value: 'volunteer' as const, label: t('tpage.byVolunteer') }] : [])]} />
               ) : null}
-              {opts.length ? (
+              {opts.length && !byVol ? (
                 <MultiSelect label={t('tpage.onlyIn')} placeholder={t('tpage.allOf', { what: t(`tdrill.${level}`) })} values={shownPicks} onChange={setPicks}
                   options={opts.map((o) => ({ value: o.key, label: o.label, num: o.targeted }))}
                   doneLabel={(n) => t('mv.doneN', { n })} allLabel={t('mv.selectAll')} moreLabel={(n) => t('mv.more', { n })} />
               ) : null}
-              <SegmentedControl<TaskSort> label={t('tpage.sort')} value={sort} onChange={setSort}
-                options={(['least', 'most', 'name'] as const).map((x) => ({ value: x, label: t(`tpage.sort_${x}`) }))} />
+              {byVol ? null : <SegmentedControl<TaskSort> label={t('tpage.sort')} value={sort} onChange={setSort}
+                options={(['least', 'most', 'name'] as const).map((x) => ({ value: x, label: t(`tpage.sort_${x}`) }))} />}
             </View>
           ) : null}
-          <Group header={level ? `${t(`tdrill.${level}`)} · ${rows.length}` : undefined}>
-            {booths.length ? (
+          <Group header={byVol ? `${t('tpage.byVolunteer')} · ${d.byVolunteer?.length ?? 0}` : level ? `${t(`tdrill.${level}`)} · ${rows.length}` : undefined}>
+            {byVol ? (
+              (d.byVolunteer ?? []).length ? (d.byVolunteer ?? []).map((v, i, all) => (
+                <PlaceCard key={v.userId} title={v.name} pct={fmt(v.visits)} last={i === all.length - 1}
+                  line2={t('tpage.volLine', { n: fmt(v.visits), share: d.completed ? Math.round((v.visits / d.completed) * 100) : 0 })} />
+              )) : <AppText variant="callout" color={colors.textSecondary} style={{ padding: spacing.lg }}>{t('tpage.noVisits')}</AppText>
+            ) : booths.length ? (
               rows.map((g, i) => {
                 const isBooth = level === 'booth';
                 return (

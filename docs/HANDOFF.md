@@ -366,3 +366,12 @@ tsc / eslint / jest / vitest → deploy demo → `eas update` + new APK only if 
 - Tests at the end: backend 420+ pass, app 322 pass (a few suites are load-flaky and pass alone: outbox, register, login, sideMenu, scheduleButton). TC-ER-B12 fails when run alone (depends on area names from earlier tests) but passes in the full run.
 - Production notes (read-only): next elections PB 14 Feb 2027, UP 1 Mar 2027; UP AC 361 has 103 of 394 booths without a location (attendance / Directions need them). The test election "punjab 202" (today) is cancelled.
 - Last app update 7c7c56a4-bc5d-4586-82f0-7617e1ee189a; website entry-57550688…
+
+## 2026-12-06 (later): round 3–4 UI, Google Maps live, per-task visits built (server waits for "OK migration")
+- R3/R4 (dashboard tile %, Trend tables, tidy PlaceCard, task Only in) DEPLOYED + committed.
+- Google Maps (spec docs/specs/google-map.md) DEPLOYED: app update 2b8d9f94-270b-4bce-8ffc-88357b7c9cac, website entry-19b82b61…
+  Key in .env.prod only (EXPO_PUBLIC_GOOGLE_MAPS_KEY). deploy_app.sh now loads .env.prod before the phone update.
+- Per-task visits (spec docs/specs/task-visits.md): app side DEPLOYED but dormant (turns on only for tasks the server marks
+  mode 'visits'). Server side (backend-v2: migrations/state/023_drive_visits.sql, lib/changes.ts, routes/admin.ts,
+  routes/field.ts, test 99…z-task-visits) built, backend 425/425, NOT committed, NOT deployed: needs owner "OK migration",
+  then pg_dump of demo_elvote_pb / demo_elvote_up, rehearse on a copy, apply, deploy the three files.

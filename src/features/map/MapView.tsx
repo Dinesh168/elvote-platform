@@ -7,7 +7,7 @@ export interface MapHandle { post: (m: MapMsgIn) => void }
 /** spec booth-map M1 (web): the same Leaflet map page in an iframe; messages over postMessage. */
 export const MapView = forwardRef<MapHandle, { onMessage: (m: MapMsgOut) => void }>(function MapView({ onMessage }, ref) {
   const frame = useRef<HTMLIFrameElement | null>(null);
-  const html = useMemo(() => mapHtml({ bridge: 'parent', accent: colors.accent, fitLabel: '' }), []);
+  const html = useMemo(() => mapHtml({ bridge: 'parent', accent: colors.accent, fitLabel: '', googleKey: process.env.EXPO_PUBLIC_GOOGLE_MAPS_KEY }), []); // spec google-map G1
   const cb = useRef(onMessage);
   useEffect(() => { cb.current = onMessage; }, [onMessage]);
   useImperativeHandle(ref, () => ({ post: (m) => frame.current?.contentWindow?.postMessage(JSON.stringify(m), '*') }), []);

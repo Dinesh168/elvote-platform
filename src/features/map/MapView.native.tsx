@@ -18,7 +18,7 @@ export interface MapHandle { post: (m: MapMsgIn) => void }
 /** spec booth-map M1: the Leaflet map page in a WebView (works in Expo Go, the APK and iOS without a native map SDK). */
 export const MapView = forwardRef<MapHandle, { onMessage: (m: MapMsgOut) => void }>(function MapView({ onMessage }, ref) {
   const web = useRef<WebViewRef>(null);
-  const html = useMemo(() => mapHtml({ bridge: 'rn', accent: colors.accent, fitLabel: '' }), []);
+  const html = useMemo(() => mapHtml({ bridge: 'rn', accent: colors.accent, fitLabel: '', googleKey: process.env.EXPO_PUBLIC_GOOGLE_MAPS_KEY }), []); // spec google-map G1
   useImperativeHandle(ref, () => ({ post: (m) => web.current?.postMessage(JSON.stringify(m)) }), []);
   return (
     <WebView

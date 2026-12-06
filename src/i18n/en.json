@@ -2534,6 +2534,16 @@
     "inPicked": "In {{n}} picked places",
     "deleteTitle": "Delete \"{{name}}\"?",
     "deleteText": "The task and its progress are removed for everyone.",
-    "allOf": "All {{what}}"
+    "allOf": "All {{what}}",
+    "byVolunteer": "Volunteer",
+    "volLine": "{{n}} voters met for this task · {{share}}% of all done",
+    "noVisits": "Nobody has visited for this task yet."
+  },
+  "tv": {
+    "met": "Met ✓ for {{task}}",
+    "visited": "Visited for {{task}}",
+    "saved": "{{name}}: visit saved for {{task}}",
+    "toVisit": "To visit",
+    "done": "Done ({{n}})"
   }
 }

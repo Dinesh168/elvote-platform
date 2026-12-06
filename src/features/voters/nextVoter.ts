@@ -19,6 +19,9 @@ export function matchesTask(v: Voter, task: Task | null): boolean {
 }
 
 const isOpen = (v: Voter) => !v.group && v.residence !== 'moved';
+// spec task-visits V2: inside a visits task a voter is open until visited for THIS task (an earlier visit does not count).
+const openFor = (v: Voter, task: Task | null) => (task?.mode === 'visits' ? !(task.visited ?? []).includes(String(v.id)) && v.residence !== 'moved' : isOpen(v));
+const doneFor = (v: Voter, task: Task | null) => (task?.mode === 'visits' ? (task.visited ?? []).includes(String(v.id)) : !!v.group);
 
 export function taskProgress(voters: Voter[], booth: number, task: Task | null) {
   let of = 0;
@@ -26,13 +29,13 @@ export function taskProgress(voters: Voter[], booth: number, task: Task | null) 
   for (const v of voters) {
     if (v.booth !== booth || !matchesTask(v, task)) continue;
     of += 1;
-    if (v.group) done += 1;
+    if (doneFor(v, task)) done += 1;
   }
   return { done, of };
 }
 
 function isComplete(voters: Voter[], booth: number, task: Task) {
-  return !voters.some((v) => v.booth === booth && matchesTask(v, task) && isOpen(v));
+  return !voters.some((v) => v.booth === booth && matchesTask(v, task) && openFor(v, task));
 }
 
 export function pickTask(
@@ -53,7 +56,7 @@ export function pickTask(
 export function nextVoter(voters: Voter[], booth: number, task: Task | null): Voter | undefined {
   let best: Voter | undefined;
   for (const v of voters) {
-    if (v.booth !== booth || !isOpen(v) || !matchesTask(v, task)) continue;
+    if (v.booth !== booth || !openFor(v, task) || !matchesTask(v, task)) continue;
     if (!best || v.sno < best.sno) best = v;
   }
   return best;

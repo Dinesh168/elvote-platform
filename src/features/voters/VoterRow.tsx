@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 import { Linking, Platform, Pressable, Share, StyleSheet, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { GroupCode, Residence, Voter } from '@/api/types';
-import { AppText, GroupPicker, Icon, Select, SnoBadge } from '@/design/components';
+import { AppText, GroupPicker, Icon, Select, SnoBadge, Button } from '@/design/components';
 import { colors, easy, fonts, group, radius, spacing } from '@/design/tokens';
 import { waChat } from '@/features/slip/slip';
 import { isValidMobile } from '@/lib/phone';
@@ -31,6 +31,8 @@ export interface VoterRowProps {
   showAddress?: boolean;
   /** spec voter-surname-epic V2: marked out of the current filter; leaves the list when the card closes. */
   leaving?: boolean;
+  /** spec task-visits V2: inside a task tracked by visits: done for this task, and the Met ✓ action. */
+  taskVisit?: { done: boolean; name: string; onMet: () => void };
 }
 
 /**
@@ -50,7 +52,7 @@ async function copyEpic(epic: string): Promise<boolean> {
  * spec easy-redesign V1: one voter card. The whole card takes the group's colour (white = not met); the card being
  * marked gets a thick blue frame and a "Now marking" strip. EPIC, relative and house are always shown.
  */
-export const VoterRow = memo(function VoterRow({ voter: v, open, onToggle, onGroup, onPatch, showAddress, onSameAddress, sameCount = 0, leaving }: VoterRowProps) {
+export const VoterRow = memo(function VoterRow({ voter: v, open, onToggle, onGroup, onPatch, showAddress, onSameAddress, sameCount = 0, leaving, taskVisit }: VoterRowProps) {
   const { t } = useTranslation();
   const slipOn = useFeature('slip');
   const phoneOn = useFeature('addPhone');
@@ -156,6 +158,12 @@ export const VoterRow = memo(function VoterRow({ voter: v, open, onToggle, onGro
               <AppText variant="footnote" weight="semibold" color={colors.textSecondary} style={{ flexShrink: 1 }}>{t('voters.leavesList')}</AppText>
             </View>
           ) : null}
+          {/* spec task-visits V2: record the visit for this task (even when nothing else changes) */}
+          {taskVisit ? (taskVisit.done ? (
+            <View style={s.visited} accessibilityRole="text"><Icon name="checkmark-circle" size={20} color={colors.success} /><AppText variant="callout" weight="semibold" color={colors.success} style={{ flexShrink: 1 }}>{t('tv.visited', { task: taskVisit.name })}</AppText></View>
+          ) : (
+            <Button kind="success" block icon={<Icon name="checkmark-circle" size={20} color={colors.textOnAccent} />} label={t('tv.met', { task: taskVisit.name })} onPress={taskVisit.onMet} />
+          )) : null}
           {canMark ? (
             <GroupPicker value={v.group} voterName={v.name} labels={{ our: t('groups.our'), target: t('groups.target'), opp: t('groups.opp') }} onPick={(x) => onGroup(v, x)} />
           ) : (
@@ -232,6 +240,7 @@ const s = themed(() => StyleSheet.create({
   badge: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   body: { paddingHorizontal: spacing.md, paddingBottom: spacing.md, gap: 10 },
   acts: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  visited: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
   act: { flexGrow: 1, flexBasis: '45%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 52, paddingHorizontal: 8, borderRadius: 14, borderWidth: 1.5, borderColor: easy.tileBorder, backgroundColor: colors.surface },
   actOn: { backgroundColor: easy.helpBlue, borderColor: easy.helpBlue },
   field: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, height: 52, paddingHorizontal: spacing.md, borderRadius: radius.md, borderWidth: 1.5, borderColor: easy.tileBorder, backgroundColor: colors.surface },

@@ -45,6 +45,8 @@ export interface Voter {
 export type VoterPatch = Partial<Pick<Voter, 'group' | 'residence' | 'needsHelp' | 'mobile' | 'votedAt'>> & {
   group?: GroupCode | null;
   votedAt?: string | null;
+  /** spec task-visits V1: this change is a visit for one task (alone = "Met ✓") */
+  task?: string;
 };
 
 export interface Booth {
@@ -80,6 +82,10 @@ export interface Task {
   startDate?: string; // YYYY-MM-DD
   dueDate: string; // YYYY-MM-DD
   lastWorkedAt?: string; // ISO, set by the client when the volunteer saves a voter in this task
+  /** spec task-visits V2: 'visits' = tracked by this task's own visits (new tasks); 'contacts' = older rule */
+  mode?: 'visits' | 'contacts';
+  /** spec task-visits V2: voters already visited for this task (this person's booths) */
+  visited?: string[];
 }
 
 export interface Volunteer {

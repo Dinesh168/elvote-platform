@@ -123,23 +123,28 @@ export interface SaveHandle {
  * Returns an Undo handle that removes the queued write, or queues the reverse change if already sent.
  */
 export function saveVoter(before: Voter, patch: VoterPatch): SaveHandle {
-  patchCache(before.booth, before.id, patch);
+  // spec task-visits V1: `task` marks the change as a visit for one task; it is sent, not stored on the voter, never undone
+  const { task: _task, ...fields } = patch;
+  if (Object.keys(fields).length) patchCache(before.booth, before.id, fields);
   const mid = activeMembership()?.id ?? null;
   const writeId = useOutbox.getState().enqueue({ voterId: before.id, booth: before.booth, mid, patch });
   void requestSync('change');
   return {
     undo: () => {
       const reverse: VoterPatch = {};
-      for (const k of Object.keys(patch) as (keyof VoterPatch)[]) {
+      for (const k of Object.keys(fields) as (keyof VoterPatch)[]) {
         (reverse as Record<string, unknown>)[k] = before[k as keyof Voter] ?? null;
       }
-      patchCache(before.booth, before.id, reverse);
+      if (Object.keys(reverse).length) patchCache(before.booth, before.id, reverse);
       const queued = useOutbox.getState().items.some((i) => i.id === writeId);
-      if (queued) useOutbox.getState().remove(writeId);
-      else {
+      if (queued) {
+        useOutbox.getState().remove(writeId);
+        // spec task-visits V1: Undo takes back the field change, not the visit
+        if (patch.task) useOutbox.getState().enqueue({ voterId: before.id, booth: before.booth, mid, patch: { task: patch.task } });
+      } else if (Object.keys(reverse).length) {
         useOutbox.getState().enqueue({ voterId: before.id, booth: before.booth, mid, patch: reverse });
-        void requestSync('change');
       }
+      void requestSync('change');
     },
   };
 }

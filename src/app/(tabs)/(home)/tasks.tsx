@@ -11,6 +11,7 @@ import { taskStatus, type TaskStatus } from '@/features/tasks/status';
 import { nextVoter, taskProgress } from '@/features/voters/nextVoter';
 import { usePrefs } from '@/stores/prefs';
 import { dayKey } from '@/features/events/logic';
+import { useLocalVisits, withVisits } from '@/features/tasks/visits';
 
 type Filter = 'all' | 'ongoing' | 'completed';
 const fmt = (n: number) => n.toLocaleString('en-IN');
@@ -24,6 +25,7 @@ export default function Tasks() {
   const { refetch } = tasksQ;
   useFocusEffect(useCallback(() => { void refetch(); }, [refetch]));
   const votersQ = useVoters(booth);
+  const localVisits = useLocalVisits((st) => st.byTask);
   const [filter, setFilter] = useState<Filter>('all');
   const today = dayKey(new Date()); // India's calendar day (spec web-house-task-ist Z1)
 
@@ -31,9 +33,10 @@ export default function Tasks() {
     const voters = votersQ.data ?? [];
     return (tasksQ.data ?? [])
       .filter((x) => x.booths.includes(booth))
+      .map((x) => withVisits(x, localVisits)) // spec task-visits V2
       .map((task) => ({ task, ...taskStatus(task, today), progress: taskProgress(voters, booth, task), next: nextVoter(voters, booth, task) }))
       .filter((r) => filter === 'all' || (filter === 'ongoing' ? r.status !== 'completed' : r.status === 'completed'));
-  }, [tasksQ.data, votersQ.data, booth, filter, today]);
+  }, [tasksQ.data, votersQ.data, booth, filter, today, localVisits]);
 
   const name = (k?: string, n?: string) => (k && k !== 'other' ? t(`admin.kinds.${k}`) : n ?? '');
   const badge = (st: TaskStatus) => (st === 'ongoing' ? colors.accent : colors.textSecondary);

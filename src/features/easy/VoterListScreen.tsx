@@ -10,8 +10,7 @@ import { useTranslation } from 'react-i18next';
 import type { GroupCode, Task, Voter } from '@/api/types';
 import {
   ActivePills, AppText, ChipRow, ChoiceRow, FilterSheet, Icon, PathBar, Screen, SearchBox, SectionBand, Sheet, Toast, ToolRow,
-  type ChipItem, type FilterCat,
-} from '@/design/components';
+  SegmentedControl, type ChipItem, type FilterCat } from '@/design/components';
 import { themed } from '@/design/theme';
 import { colors, easy, radius, spacing } from '@/design/tokens';
 import { QueryState } from '@/features/common/QueryState';
@@ -32,6 +31,7 @@ import { filterTitle, filterWord, filtersFromParams, houseWord, sectionKey, sect
 import { inWhere, useWhereFor, WhereBar } from './WhereBar';
 import { houseBand, HOUSE_BANDS } from './houseKeys';
 import { searchAll } from '@/lib/search';
+import { isVisited, tracksVisits, useLocalVisits, withVisits } from '@/features/tasks/visits';
 
 type Item =
   | { kind: 'band'; key: string; label: string; count: number }
@@ -63,7 +63,10 @@ export function VoterListScreen({ pushed, housePath, admin }: { pushed?: boolean
   const [taskId, setTaskId] = useState<string | null>(params.task ?? null);
   const [sheet, setSheet] = useState<'filter' | 'sort' | null>(null);
   const [toast, setToast] = useState<{ msg: string; undo: () => void } | null>(null);
-  const task: Task | null = useMemo(() => tasks?.find((x) => x.id === taskId) ?? null, [tasks, taskId]);
+  // spec task-visits V2: the task with this phone's visits joined in; To visit / Done inside a task tracked by visits
+  const localVisits = useLocalVisits((st) => st.byTask);
+  const task: Task | null = useMemo(() => { const x = tasks?.find((y) => y.id === taskId); return x ? withVisits(x, localVisits) : null; }, [tasks, taskId, localVisits]);
+  const [visitTab, setVisitTab] = useState<'todo' | 'done'>('todo');
 
   // A new link (shortcut) on the root Voters tab sets fresh filters.
   const paramKey = JSON.stringify(params);
@@ -85,7 +88,8 @@ export function VoterListScreen({ pushed, housePath, admin }: { pushed?: boolean
   const boothVoters = useMemo(() => (votersQ.data ?? []).filter((v) => v.booth === booth), [votersQ.data, booth]);
   const hkeys = useMemo(() => voterHouseKeys(boothVoters), [boothVoters]);
   const sizeOf = useMemo(() => houseSizeOf(boothVoters), [boothVoters]);
-  const scoped = useMemo(() => boothVoters.filter((v) => inWhere(v, where, hkeys) && matchesTask(v, task)), [boothVoters, where, hkeys, task]);
+  const scoped = useMemo(() => boothVoters.filter((v) => inWhere(v, where, hkeys) && matchesTask(v, task)
+    && (!tracksVisits(task) || (visitTab === 'done') === isVisited(task, v.id))), [boothVoters, where, hkeys, task, visitTab]);
   const noGrp = useMemo(() => withoutKey(f, 'grp'), [f]);
   // spec admin-fixes-r1 V1: how many voters share each house number in this booth ("Same address voters (n)").
   const perHouse = useMemo(() => {
@@ -129,11 +133,22 @@ export function VoterListScreen({ pushed, housePath, admin }: { pushed?: boolean
   }, [mode, houses, voters, sort, t, q, keep]);
 
   const onGroup = useCallback((v: Voter, g: GroupCode) => {
-    const handle: SaveHandle = saveVoter(v, { group: g });
+    // spec task-visits V1: a group set inside a task also counts as a visit for that task (that task only)
+    const inTask = tracksVisits(task) ? task!.id : undefined;
+    const handle: SaveHandle = saveVoter(v, { group: g, ...(inTask ? { task: inTask } : {}) });
+    if (inTask) useLocalVisits.getState().add(inTask, String(v.id));
     setKeep({ id: v.id, f, q });
     if (taskId) queryClient.setQueryData<Task[]>(keys.tasks, (old) => old?.map((x) => (x.id === taskId ? { ...x, lastWorkedAt: new Date().toISOString() } : x)));
     setToast({ msg: t('voters.saved', { name: v.name, group: t(`groups.${g}`) }), undo: () => { handle.undo(); setToast(null); } });
-  }, [t, taskId, f, q]);
+  }, [t, taskId, f, q, task]);
+  // spec task-visits V2: Met ✓ = a visit for this task only (no other change needed)
+  const onMet = useCallback((v: Voter) => {
+    if (!task) return;
+    saveVoter(v, { task: task.id });
+    useLocalVisits.getState().add(task.id, String(v.id));
+    setKeep({ id: v.id, f, q });
+    setToast({ msg: t('tv.saved', { name: v.name, task: task.name }), undo: () => setToast(null) });
+  }, [task, t, f, q]);
   const onPatch = useCallback((v: Voter, patch: Partial<Voter>) => { saveVoter(v, patch); setKeep({ id: v.id, f, q }); }, [f, q]);
   // Closing the card or opening another voter lets the kept voter leave the list.
   const onToggle = useCallback((id: string) => { setOpenId((cur) => (cur === id ? null : id)); setKeep(null); }, []);
@@ -209,6 +224,10 @@ export function VoterListScreen({ pushed, housePath, admin }: { pushed?: boolean
             );
           })}
         </View>
+        {tracksVisits(task) ? (
+          <SegmentedControl<'todo' | 'done'> label={task!.name} value={visitTab} onChange={setVisitTab}
+            options={[{ value: 'todo', label: t('tv.toVisit') }, { value: 'done', label: t('tv.done', { n: (task!.visited ?? []).length }) }]} />
+        ) : null}
         <SearchBox value={q} onChange={setQ} placeholder={mode === 'houses' ? t('easy.searchHouse') : t('easy.searchVoter')} />
         <ToolRow filterCount={fCount} onFilter={() => setSheet('filter')} sortWord={mode === 'houses' ? t(`easy.hsort.${hsort}`) : sortWord(t, sort)} onSort={() => setSheet('sort')} />
       </View>
@@ -238,6 +257,7 @@ export function VoterListScreen({ pushed, housePath, admin }: { pushed?: boolean
             ) : item.kind === 'voter' ? (
               <View style={{ paddingTop: spacing.md }}>
                 <VoterRow voter={item.voter} open={item.voter.id === openId} onToggle={onToggle} onGroup={onGroup} onPatch={onPatch}
+                  taskVisit={tracksVisits(task) ? { done: isVisited(task, item.voter.id), name: task!.name, onMet: () => onMet(item.voter) } : undefined}
                   leaving={keep?.id === item.voter.id && isLeaving(item.voter, f, q)}
                   sameCount={perHouse.get(hkeys.get(item.voter.id) ?? '') ?? 0}
                   onSameAddress={(raw) => router.push({ pathname: housePath as never, params: { no: hkeys.get(item.voter.id) ?? raw, from: title, ...(admin ? { booth: String(booth) } : {}) } })} />
