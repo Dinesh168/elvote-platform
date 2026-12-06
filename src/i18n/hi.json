@@ -1423,7 +1423,9 @@
       "votes": "वोट",
       "share": "हिस्सा",
       "year": "वर्ष"
-    }
+    },
+    "yearView": "वर्ष",
+    "compareYears": "{{from}} → {{to}}"
   },
   "results": {
     "title": "पिछले नतीजे",

@@ -91,3 +91,20 @@ describe('I10 exact numbers with percentages', () => {
     }
   });
 });
+
+/** TC-TY-1: Trend for one year, or the comparison (default); the list of years comes back either way. */
+describe('Trend year choice', () => {
+  it('TC-TY-1 ?year=Y shows only that year (no change); no year = comparison; allYears always listed', async () => {
+    const cmp = (await adm.get(`/v1/m/${mid}/trend?level=assembly`)).json();
+    expect(Array.isArray(cmp.allYears)).toBe(true);
+    expect(cmp.allYears).toEqual([...cmp.allYears].sort((a: number, b: number) => a - b));
+    if (!cmp.party || cmp.allYears.length < 1) return;
+    const y = cmp.allYears[0];
+    const one = (await adm.get(`/v1/m/${mid}/trend?level=assembly&year=${y}`)).json();
+    expect(one.years.map((x: { year: number }) => x.year)).toEqual([y]);
+    expect(one.swing).toBeNull();
+    for (const c of one.children ?? []) expect(c.swing).toBeNull();
+    expect(one.allYears).toEqual(cmp.allYears);
+    expect((await adm.get(`/v1/m/${mid}/trend?level=assembly&year=1999`)).json().years.length).toBe(cmp.years.length); // unknown year → comparison
+  });
+});

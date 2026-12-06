@@ -1423,7 +1423,9 @@
       "votes": "ਵੋਟਾਂ",
       "share": "ਹਿੱਸਾ",
       "year": "ਸਾਲ"
-    }
+    },
+    "yearView": "ਸਾਲ",
+    "compareYears": "{{from}} → {{to}}"
   },
   "results": {
     "title": "ਪਿਛਲੇ ਨਤੀਜੇ",

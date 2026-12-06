@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { adminApi, type BoothGroup, type Strength, type Trend, type TrendChild, type TrendLevel, type TrendYear } from '@/api/adminApi';
-import { AppText, Button, Group, IconSquare, LargeTitle, PartyShare, ProgressBar, Row, Screen, Select, ShareTrend } from '@/design/components';
+import { AppText, Button, Group, IconSquare, LargeTitle, PartyShare, ProgressBar, Row, Screen, SegmentedControl, Select, ShareTrend } from '@/design/components';
 import { MultiSelect } from '@/design/components/MultiSelect';
 import { themed } from '@/design/theme';
 import { chart, colors, group, radius, spacing } from '@/design/tokens';
@@ -32,7 +32,7 @@ export default function TrendScreen() {
   const { t } = useTranslation();
   const m = useActiveMembership();
   const mid = m?.id ?? '';
-  const p = useLocalSearchParams<{ level?: TrendLevel; key?: string; party?: string; back?: string }>();
+  const p = useLocalSearchParams<{ level?: TrendLevel; key?: string; party?: string; back?: string; year?: string }>();
   const regional = useRegionalData();
   const root = !p.level || !LEVELS.includes(p.level); // the Trend tab itself: drop-downs; a pushed page: one fixed place
   const [kind, setKind] = useState<PlaceKind>('assembly');
@@ -40,26 +40,36 @@ export default function TrendScreen() {
   const [grp, setGrp] = useState<Strength | null>(null); // spec trend-multi S1: picked by a Strong / Moderate / Weak chip
   const [only, setOnly] = useState<Strength | 'all'>('all'); // S2: filter of the booth list
   const [party, setParty] = useState<string | undefined>(p.party);
+  // spec trend-years Y1: one year, or the comparison (default)
+  const [year, setYear] = useState<number | undefined>(p.year ? Number(p.year) || undefined : undefined);
   // spec trend-multi T1/T2: tick one or more places of the chosen kind; the page shows them combined.
   const chosen = root && kind !== 'assembly' && picks.length > 0;
   const level: TrendLevel = root ? (chosen ? kind : 'assembly') : p.level!;
   const key = root ? (chosen && picks.length === 1 ? picks[0] : undefined) : p.key;
   const keys = root && chosen && picks.length > 1 ? [...picks].sort() : undefined;
   // The whole-assembly answer carries the drop-down lists; it stays loaded while a place is shown.
-  const baseQ = useQuery({ queryKey: ['trend', mid, 'assembly', '', party ?? ''], queryFn: () => adminApi.trend(mid, { level: 'assembly', party }), enabled: !!mid });
-  const placeQ = useQuery({ queryKey: ['trend', mid, level, key ?? '', keys?.join('|') ?? '', party ?? ''], queryFn: () => adminApi.trend(mid, { level, key, keys, party }), enabled: !!mid && (!root || chosen) });
+  const baseQ = useQuery({ queryKey: ['trend', mid, 'assembly', '', party ?? '', year ?? 'cmp'], queryFn: () => adminApi.trend(mid, { level: 'assembly', party, year }), enabled: !!mid });
+  const placeQ = useQuery({ queryKey: ['trend', mid, level, key ?? '', keys?.join('|') ?? '', party ?? '', year ?? 'cmp'], queryFn: () => adminApi.trend(mid, { level, key, keys, party, year }), enabled: !!mid && (!root || chosen) });
   const q = root && !chosen ? baseQ : placeQ;
   const d = q.data;
   const places = baseQ.data?.places;
   const kinds = placeKinds(places);
   const byStrength = (g: Strength) => (places?.booths ?? []).filter((b) => b.strength === g).map((b) => b.key);
-  const open = (c: TrendChild) => router.push({ pathname: '/admin/trend', params: { level: nextLevel(level, c.key), key: c.key, party: d?.party ?? '', back: d?.name ?? '' } });
+  const open = (c: TrendChild) => router.push({ pathname: '/admin/trend', params: { level: nextLevel(level, c.key), key: c.key, party: d?.party ?? '', back: d?.name ?? '', ...(year ? { year: String(year) } : {}) } });
+  const allYears = baseQ.data?.allYears ?? d?.allYears ?? [];
   const top = level === 'assembly';
   const waiting = root && kind !== 'assembly' && !picks.length;
   const options = placeOptions(places, kind, regional).map((o) => ({ ...o, label: o.value === 'none' ? t('trend.noZone') : o.label }));
 
   return (
     <Screen back={p.back || t('admin.tabs.more')}>
+      {/* spec trend-years Y1: 2017 · 2022 · 2017 → 2022 (compare, the default) */}
+      {allYears.length > 1 ? (
+        <View style={s.pad}>
+          <SegmentedControl<string> label={t('trend.yearView')} value={year ? String(year) : 'cmp'} onChange={(v) => setYear(v === 'cmp' ? undefined : Number(v))}
+            options={[...allYears.map((y) => ({ value: String(y), label: String(y) })), { value: 'cmp', label: t('trend.compareYears', { from: allYears[0], to: allYears[allYears.length - 1] }) }]} />
+        </View>
+      ) : null}
       <LargeTitle title={root ? t('trend.title') : d?.name ?? ''} subtitle={m ? t('admin.acTitle', { no: m.acNo, name: m.acName }) : undefined} />
       {root && kinds.length > 1 ? (
         <View style={[s.pad, s.picks]}>

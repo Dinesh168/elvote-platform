@@ -160,16 +160,19 @@ const same = (a: string | null, b: string) => (a ?? '').toLowerCase() === b.toLo
 
 export async function resultsRoutes(app: FastifyInstance) {
   app.get('/v1/m/:mid/trend', async (req) => {
-    const { m, pool, res } = await context(req, 'admin');
+    const { m, pool, res: allRes } = await context(req, 'admin');
     requireFeature(m, 'trend'); // spec feature-switches F2 (BUG-111)
     // spec trend-meetings-places B3: + block, area. 'village' stays for app versions before this change.
-    const q = parse(z.object({ level: z.enum(['assembly', 'zone', 'block', 'area', 'booth', 'village']).default('assembly'), key: z.string().trim().max(120).optional(), keys: z.union([z.string(), z.array(z.string())]).optional(), party: Party.optional() }).passthrough(), req.query);
+    const q = parse(z.object({ year: z.coerce.number().int().min(1950).max(2100).optional(), level: z.enum(['assembly', 'zone', 'block', 'area', 'booth', 'village']).default('assembly'), key: z.string().trim().max(120).optional(), keys: z.union([z.string(), z.array(z.string())]).optional(), party: Party.optional() }).passthrough(), req.query);
     // spec trend-multi T2: several places of one kind (?keys=a&keys=b) give one combined result. A single `key` still works.
+    // spec trend-years Y1: one year (every number for that year, no change) or, with no year, the comparison of the years.
+    const allYears = [...allRes.keys()].sort((a, b) => a - b);
+    const res: typeof allRes = q.year && allRes.has(q.year) ? new Map([[q.year, allRes.get(q.year)!]]) : allRes;
     const keys = [...new Set([...(q.keys === undefined ? [] : Array.isArray(q.keys) ? q.keys : [q.keys]), ...(q.key ? [q.key] : [])].map((k) => k.trim()).filter(Boolean))];
     if (keys.length > 500 || keys.some((k) => k.length > 120)) throw invalid('too_many_places', 'Too many places picked.');
     if (keys.length === 1 && !q.key) q.key = keys[0];
     const party = pickParty(res, q.party, await teamParty(m));
-    const base = { acNo: m.acNo, acName: m.acName, level: q.level, key: q.key ?? null, parties: partiesOf(res), colours: await partyColours(partiesOf(res)), party, sample: [...res.values()].some((y) => [...y.values()].some((b) => b.sample)) };
+    const base = { allYears, year: q.year && allRes.has(q.year) ? q.year : null, acNo: m.acNo, acName: m.acName, level: q.level, key: q.key ?? null, parties: partiesOf(res), colours: await partyColours(partiesOf(res)), party, sample: [...res.values()].some((y) => [...y.values()].some((b) => b.sample)) };
     if (!party) return { ...base, name: m.acName, years: [], swing: null, margin: null, children: [], closeLosses: [] };
 
     const allParts = new Set([...res.values()].flatMap((y) => [...y.keys()]));

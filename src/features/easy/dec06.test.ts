@@ -176,3 +176,12 @@ describe('task dates have no length limit', () => {
     expect(src('src/features/events/DateField.tsx')).toContain('move(12)');
   });
 });
+
+describe('Trend year choice', () => {
+  it('TC-TY-2 Trend offers each year and the comparison; the choice goes with the request and into deeper pages', () => {
+    const trend = src('src/app/admin/(more)/trend.tsx');
+    expect(trend).toContain("label: t('trend.compareYears'");
+    expect(trend).toContain('adminApi.trend(mid, { level, key, keys, party, year })');
+    expect(trend).toContain('...(year ? { year: String(year) } : {})');
+  });
+});

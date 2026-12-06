@@ -156,7 +156,7 @@ export const adminApi = {
   roll: (mid: string) => http.get<RollInfo>(`${m(mid)}/roll`),
   /** spec map-trend T3–T5, W1, Q1 */
   /** spec trend-multi T2: `keys` = several places of one kind, one combined result. */
-  trend: (mid: string, { keys, ...f }: { level: TrendLevel; key?: string; keys?: string[]; party?: string }) => {
+  trend: (mid: string, { keys, ...f }: { level: TrendLevel; key?: string; keys?: string[]; party?: string; year?: number }) => {
     const base = qs(f);
     const many = (keys ?? []).map((k) => `keys=${encodeURIComponent(k)}`).join('&');
     return http.get<Trend>(`${m(mid)}/trend${base}${many ? (base ? '&' : '?') + many : ''}`);
@@ -185,6 +185,8 @@ export interface Trend {
   acNo: number; acName: string; level: TrendLevel; key: string | null; name: string; parties: string[]; party: string | null; sample: boolean; strength?: Strength | null;
   /** spec booth-issues-events-colours A8: each party's own colour. */
   colours?: Record<string, string>;
+  /** spec trend-years Y1: every year loaded, and the one shown (null = comparison) */
+  allYears?: number[]; year?: number | null;
   years: TrendYear[]; swing: number | null; margin: number | null; children: TrendChild[]; closeLosses: number[];
   places?: TrendPlaces;
   /** spec trend-booths R2: whole assembly only — every booth, strength for the chosen party. */
