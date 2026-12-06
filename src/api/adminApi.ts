@@ -356,6 +356,9 @@ export const authApi = {
   deleteCode: () => http.post<{ sent: boolean; devCode?: string }>('/v1/me/delete/code'),
   deleteAccount: (code: string) => http.post<{ ok: boolean; dueAt: string }>('/v1/me/delete', { confirm: 'DELETE', code }),
   me: () => http.get<MeInfo>('/v1/me'),
+  /** spec profile-photo B1: own profile photo. */
+  uploadPhoto: (form: FormData) => http.form<{ url: string }>('/v1/me/photo', form),
+  removePhoto: () => http.del<{ ok: boolean }>('/v1/me/photo'),
   firebase: (idToken: string) => http.open<{ accessToken: string; refreshToken: string; deletionCancelled?: boolean }>('/v1/auth/firebase', { idToken }),
   logout: (refreshToken: string) => http.open('/v1/auth/logout', { refreshToken }),
   checkCode: (code: string) => http.post<{ partyName: string; stateCode?: string; acNo: number; acName: string; booths: { no: number; name: string; village: string }[] }>('/v1/join/check', { code }),

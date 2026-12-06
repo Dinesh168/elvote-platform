@@ -67,7 +67,7 @@ describe('side menu', () => {
     expect(screen.getByLabelText('Sign out')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Search voter'));
     expect(mockPush).toHaveBeenCalledWith('/admin/search');
-    await fireEvent.press(screen.getByLabelText(/My profile/));
+    await fireEvent.press(screen.getByTestId('menu-profile'));
     expect(mockPush).toHaveBeenCalledWith('/admin/profile');
   });
 });

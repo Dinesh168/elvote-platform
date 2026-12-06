@@ -13,7 +13,7 @@ describe('W the website offers the same options as the phone', () => {
     const nav = webNav('admin', t, { features: {}, has, pollDay: true }).map((n) => n.path);
     for (const p of ['/admin/dashboard', '/admin/reports', '/admin/map', '/admin/needs', '/admin/search', '/admin/booths-all?by=zone', '/admin/booths-all?by=block',
       '/admin/booths-all?by=area', '/admin/booths-all?by=booth', '/admin/team', '/admin/tasks', '/admin/issues', '/admin/calendar', '/admin/win-plan', '/admin/trend',
-      '/admin/surnames', '/admin/polling', '/admin/poll', '/admin/trace', '/admin/more']) expect(nav).toContain(p);
+      '/admin/surnames', '/admin/polling', '/admin/poll', '/admin/trace', '/admin/profile', '/admin/more']) expect(nav).toContain(p);
     const side = menuItems('admin', t, {}, has).map((i) => String(i.href));
     expect(nav.filter((p) => side.includes(p))).toEqual(side); // same order as the phone side menu
     expect(new Set(nav).size).toBe(nav.length); // nothing twice
@@ -28,9 +28,12 @@ describe('W the website offers the same options as the phone', () => {
   });
 
   // spec dec06-fixes I2: + Search voter after Voters
-  it('TC-W-2 volunteer: Home, Voters, Search, Tasks, Issues, Surnames, Poll, Call list, Me, Language', () => {
+  // spec profile-settings NV1 (TC-PS-7): Account = Profile + Settings; no Language item (it is in Settings).
+  it('TC-W-2 / TC-PS-7 volunteer: Home, Voters, Search, Tasks, Issues, Surnames, Poll, Call list, Profile, Settings', () => {
     const nav = webNav('volunteer', t, { features: {}, has: { block: false, area: false } }).map((n) => n.path);
-    expect(nav).toEqual(['/home', '/voters', '/search', '/tasks', '/issues', '/surnames', '/poll', '/call-list', '/me', '/language']);
+    expect(nav).toEqual(['/home', '/voters', '/search', '/tasks', '/issues', '/surnames', '/poll', '/call-list', '/me', '/settings']);
+    const admin = menuItems('admin', t, {}, { block: false, area: false }).map((i) => String(i.href));
+    expect(admin.slice(-2)).toEqual(['/admin/profile', '/admin/more']);
   });
 
   it('TC-W-3 both layouts build the website menu from webNav', () => {

@@ -6,7 +6,7 @@
  * Tapping opens the Sync sheet: where the work is, last sent time, Send now.
  */
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { AppText, Button, Icon, Row, Sheet } from '@/design/components';
 import { themed } from '@/design/theme';
@@ -26,18 +26,8 @@ export function SyncBadge() {
   const tone = st.tone === 'warn' ? { fg: colors.danger, bg: colors.dangerTint, icon: 'alert-circle' } : { fg: colors.warning, bg: colors.warningTint, icon: 'cloud-upload-outline' };
   return (
     <>
-      {quiet ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={t('sync.a11y', { status: st.label })} onPress={() => setOpen(true)} hitSlop={6} style={s.icon} testID="sync-badge">
-          {st.tone === 'busy' ? (
-            <ActivityIndicator size="small" color={colors.textSecondary} />
-          ) : (
-            <>
-              <Icon name="cloud-outline" size={24} color={colors.textSecondary} />
-              <View style={s.tick}><Icon name="checkmark" size={9} color={colors.textOnAccent} /></View>
-            </>
-          )}
-        </Pressable>
-      ) : (
+      {/* spec profile-settings H5: nothing in the header while everything is sent (details in Settings). */}
+      {quiet ? null : (
         <Pressable accessibilityRole="button" accessibilityLabel={t('sync.a11y', { status: st.label })} onPress={() => setOpen(true)} style={[s.pill, { backgroundColor: tone.bg }]} testID="sync-badge">
           <Icon name={tone.icon} size={15} color={tone.fg} />
           <AppText variant="footnote" weight="semibold" color={tone.fg} numberOfLines={1}>{st.label}</AppText>
@@ -56,8 +46,6 @@ export function SyncBadge() {
 }
 
 const s = themed(() => StyleSheet.create({
-  icon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  tick: { position: 'absolute', right: 4, bottom: 7, width: 13, height: 13, borderRadius: 7, backgroundColor: colors.success, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: colors.bg },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 32, paddingHorizontal: 10, borderRadius: radius.lg, maxWidth: 200 },
   btn: { padding: spacing.md },
 }));

@@ -23,7 +23,7 @@
     "home": "Home",
     "voters": "Voters",
     "poll": "Poll day",
-    "me": "Me"
+    "me": "Profile"
   },
   "sync": {
     "synced": "Synced",
@@ -2553,5 +2553,24 @@
     "saved": "{{name}}: visit saved for {{task}}",
     "toVisit": "To visit",
     "done": "Done ({{n}})"
+  },
+  "pp": {
+    "title": "Profile",
+    "viewProfile": "Profile",
+    "openProfile": "open my profile",
+    "account": "Account",
+    "app": "App",
+    "teamSetup": "Team set-up",
+    "addPhoto": "Add photo",
+    "changePhoto": "Change photo",
+    "removePhoto": "Remove photo",
+    "removeAsk": "Remove your profile photo?",
+    "photoA11y": "Profile photo, tap to view",
+    "noPhoto": "No profile photo",
+    "close": "Close",
+    "saved": "Photo saved",
+    "removed": "Photo removed",
+    "tooBig": "This picture is too big. Choose a smaller one.",
+    "noConn": "No connection. Try again when you are online."
   }
 }

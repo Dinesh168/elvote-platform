@@ -25,7 +25,7 @@ const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00
 type Tab = 'look' | 'candidate' | 'features' | 'language' | 'limits' | 'messages' | 'sync' | 'polling';
 // spec feature-switches F1/F4: every switch, grouped by area (missing = On for existing teams).
 const FEATURE_GROUPS: { key: string; items: FeatureKey[] }[] = [
-  { key: 'work', items: ['tasks', 'surnames', 'houses', 'slip', 'addPhone', 'residence', 'help', 'tips', 'voice', 'langSwitch'] },
+  { key: 'work', items: ['tasks', 'surnames', 'houses', 'slip', 'addPhone', 'residence', 'help', 'tips', 'langSwitch'] },
   { key: 'polling', items: ['poll', 'callList', 'boothGps'] },
   { key: 'team', items: ['issues', 'meetings', 'messages', 'needs', 'vsummary', 'bell'] },
   { key: 'analysis', items: ['reports', 'trend', 'map', 'zones', 'winPlan', 'trace', 'search', 'places'] },

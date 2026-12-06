@@ -8,7 +8,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { http } from '@/api/http';
-import { AppText, Group, Icon } from '@/design/components';
+import { AppText, Icon } from '@/design/components';
 import { themed } from '@/design/theme';
 import { chart, colors, radius, spacing } from '@/design/tokens';
 import { Ring } from '@/features/shell/SummaryCard';
@@ -62,35 +62,10 @@ export function ProgressCard({ booth }: { booth: number }) {
   );
 }
 
-const BADGE_ICON = { met100: 'people', met500: 'ribbon', phones50: 'call', streak5: 'flame' } as const;
-
-export function Badges() {
-  const { t } = useTranslation();
-  const p = useMyProgress().data;
-  if (!p) return null;
-  return (
-    <Group header={t('prog.badges', { rank: p.rank })}>
-      <View style={s.badges}>
-        {p.badges.map((b) => (
-          <View key={b.key} style={s.badge} accessible accessibilityLabel={`${t(`prog.badge.${b.key}`)}: ${b.earned ? t('prog.earned') : t('prog.locked', { have: b.have, need: b.need })}`}>
-            <View style={[s.medal, { backgroundColor: b.earned ? colors.successTint : colors.fill }]}>
-              <Icon name={b.earned ? BADGE_ICON[b.key] : 'lock-closed'} size={22} color={b.earned ? colors.successText : colors.textTertiary} />
-            </View>
-            <AppText variant="caption" align="center" color={b.earned ? colors.text : colors.textSecondary}>{t(`prog.badge.${b.key}`)}</AppText>
-          </View>
-        ))}
-      </View>
-    </Group>
-  );
-}
-
 const s = themed(() => StyleSheet.create({
   card: { marginHorizontal: spacing.lg, marginTop: spacing.md, padding: spacing.lg, gap: spacing.md, borderRadius: radius.lg, backgroundColor: colors.surface },
   top: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   flex: { flex: 1, minWidth: 0, gap: 2 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: spacing.md, borderRadius: radius.full, backgroundColor: colors.fill },
-  badges: { flexDirection: 'row', justifyContent: 'space-around', padding: spacing.md },
-  badge: { alignItems: 'center', gap: 6, width: 76 },
-  medal: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
 }));

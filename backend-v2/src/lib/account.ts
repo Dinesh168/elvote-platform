@@ -5,6 +5,7 @@
  */
 import { allStateCodes, core, inParty, statePool } from '../db/pools.js';
 import { audit } from './access.js';
+import { deleteUpload } from './images.js';
 import { checkFreshFirebase, checkOtpCode, requestOtp } from './auth.js';
 import { ApiError, badRequest, conflict, invalid, notFound } from './errors.js';
 
@@ -78,13 +79,15 @@ export async function eraseDueAccounts(limit = 50): Promise<number> {
   );
   let n = 0;
   for (const { id } of due.rows) {
+    let photo: string | null = null;
     const c = await core.connect();
     try {
       await c.query('BEGIN');
       // Lock the row; skip if another worker has it or the user cancelled meanwhile.
       const lock = await c.query('SELECT 1 FROM users WHERE id = $1 AND deletion_due_at <= now() AND deleted_at IS NULL FOR UPDATE SKIP LOCKED', [id]);
       if (!lock.rowCount) { await c.query('ROLLBACK'); continue; }
-      const mob = await c.query<{ mobile: string | null }>('SELECT mobile FROM users WHERE id = $1', [id]);
+      const mob = await c.query<{ mobile: string | null; photo_url: string | null }>('SELECT mobile, photo_url FROM users WHERE id = $1', [id]);
+      photo = mob.rows[0]?.photo_url ?? null;
       await c.query(`DELETE FROM membership_booths WHERE membership_id IN (SELECT id FROM memberships WHERE user_id = $1)`, [id]);
       // polling-day location data (spec polling-day O1)
       await c.query(`DELETE FROM field_presence WHERE membership_id IN (SELECT id FROM memberships WHERE user_id = $1)`, [id]);
@@ -96,7 +99,7 @@ export async function eraseDueAccounts(limit = 50): Promise<number> {
       await c.query('DELETE FROM sessions WHERE user_id = $1', [id]);
       if (mob.rows[0]?.mobile) await c.query('DELETE FROM otp_attempts WHERE mobile = $1', [mob.rows[0].mobile]);
       await c.query(
-        `UPDATE users SET mobile = NULL, email = NULL, firebase_uid = NULL, epic = NULL, name = '', status = 'deleted',
+        `UPDATE users SET mobile = NULL, email = NULL, firebase_uid = NULL, epic = NULL, name = '', status = 'deleted', photo_url = NULL,
                 deleted_at = now(), deletion_due_at = NULL, updated_at = now() WHERE id = $1`,
         [id],
       );
@@ -107,6 +110,7 @@ export async function eraseDueAccounts(limit = 50): Promise<number> {
     } finally {
       c.release();
     }
+    deleteUpload(photo); // spec profile-photo B2
     // Drive assignments live in the state DBs (no personal data, but they would keep the person on task lists).
     for (const code of await allStateCodes()) {
       await inParty(await statePool(code), 'ALL', (c2) => c2.query('DELETE FROM drive_assignees WHERE user_id = $1', [id]));

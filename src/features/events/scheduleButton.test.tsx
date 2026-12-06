@@ -5,7 +5,7 @@ import type { ReactElement } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 const METRICS = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn() }, useLocalSearchParams: () => ({}) }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn() }, useLocalSearchParams: () => ({}), usePathname: () => '/admin/calendar' }));
 jest.mock('@/stores/session', () => {
   const m = { id: 'm1', role: 'admin', partyName: 'JVP', acNo: 50, acName: 'Rupnagar', features: {} };
   const state = { me: { user: { name: 'Amit' }, memberships: [m] }, activeId: 'm1' };

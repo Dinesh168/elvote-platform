@@ -5,7 +5,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { router, type Href } from 'expo-router';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { AppText, Icon } from '@/design/components';
@@ -16,12 +16,16 @@ import { useSignOut } from '@/features/session/useSignOut';
 import { adminApi } from '@/api/adminApi';
 import { needsCount } from '@/features/easy/logic';
 import { itemOn, sections, type Item } from './menu';
+import { fileUrl } from '@/features/session/customer';
+import { profileHref } from '@/features/profile/ProfileView';
+import { initialsOf } from './identity';
 
 export function SideMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const m = useActiveMembership();
   const name = useSession((s) => s.me?.user.name) ?? '';
+  const photo = fileUrl(useSession((s) => s.me?.user.photoUrl));
   const signOut = useSignOut();
   // spec nav-places P2: Blocks / Areas only when the team's booth data has them (same cache as the Dashboard).
   const mid = m?.id ?? '';
@@ -38,14 +42,18 @@ export function SideMenu({ open, onClose }: { open: boolean; onClose: () => void
       <View style={s.wrap}>
         <View style={[s.panel, { paddingTop: insets.top + spacing.md, paddingBottom: insets.bottom + spacing.md }]} accessibilityViewIsModal>
           <View style={s.head}>
-            {/* spec admin-fixes-r1 A5: the admin's name opens My profile. */}
-            <Pressable style={s.flex} disabled={m.role !== 'admin'} accessibilityRole={m.role === 'admin' ? 'button' : undefined}
-              accessibilityLabel={m.role === 'admin' ? `${t('side.profile')}, ${name}` : undefined} onPress={() => go('/admin/profile')}>
-              <AppText variant="headline" numberOfLines={1}>{name}</AppText>
-              <AppText variant="footnote" color={colors.textSecondary} numberOfLines={1}>
-                {`${t(m.role === 'admin' ? 'web.roleAdmin' : 'side.volunteer')} · ${m.partyName}`}
-              </AppText>
-              {m.role === 'admin' ? <AppText variant="footnote" weight="semibold" color={colors.accent}>{`${t('side.profile')} ›`}</AppText> : null}
+            {/* spec profile-settings NV1: own photo + name opens Profile (admins and volunteers). */}
+            <Pressable style={[s.flex, s.who]} accessibilityRole="button" accessibilityLabel={`${t('pp.title')}, ${name}`} onPress={() => go(profileHref(m.role))} testID="menu-profile">
+              {photo ? <Image source={{ uri: photo }} style={s.avatar} /> : (
+                <View style={[s.avatar, { backgroundColor: colors.accent }]}><AppText variant="headline" color={colors.textOnAccent}>{initialsOf(name) || '?'}</AppText></View>
+              )}
+              <View style={s.flex}>
+                <AppText variant="headline" numberOfLines={1}>{name}</AppText>
+                <AppText variant="footnote" color={colors.textSecondary} numberOfLines={1}>
+                  {`${t(m.role === 'admin' ? 'web.roleAdmin' : 'side.volunteer')} · ${m.partyName}`}
+                </AppText>
+                <AppText variant="footnote" weight="semibold" color={colors.accent}>{`${t('pp.viewProfile')} ›`}</AppText>
+              </View>
             </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel={t('side.close')} onPress={onClose} hitSlop={10} style={s.close}>
               <Icon name="close" size={24} color={colors.textSecondary} />
@@ -94,6 +102,8 @@ const s = themed(() => StyleSheet.create({
   panel: { width: '82%', maxWidth: 340, backgroundColor: colors.bg, borderTopRightRadius: radius.lg, borderBottomRightRadius: radius.lg },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  who: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  avatar: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   flex: { flex: 1 },
   list: { paddingHorizontal: spacing.md, paddingBottom: spacing.xl },
   section: { marginTop: spacing.md, backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: spacing.xs },

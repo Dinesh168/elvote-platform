@@ -295,3 +295,8 @@ also return `block`, `blockLocal`, `areaLocal`; `booth-table` rows return `block
   Booths already in a running task of the same type (overlapping dates) are left out → `{ id, leftOut: number[], booths }`; nothing left → 409 `already_covered`.
 - `GET /v1/m/:mid/drives` items gain `scopeKind`, `scopeNames`. `GET /v1/m/:mid/drives/covered?kind&customName&startsOn&endsOn` → `{ booths: [{ no, task, endsOn }] }`.
 - `GET /v1/m/:mid/places` → `{ zones, blocks, areas, booths }` (picker lists).
+
+## Profile photo (spec profile-photo, 2026-12-06)
+- `POST /v1/me/photo` — multipart `file` (PNG / JPG / WebP by bytes, ≤ 2 MB) → `{ url }` (`/files/<32 hex>.<ext>`). Replaces the old photo (old file deleted). Audit `profile.photo_set`. Errors 414 `file_missing` / `file_too_big` / `not_image`.
+- `DELETE /v1/me/photo` → `{ ok }`; file deleted; audit `profile.photo_remove`.
+- `GET /v1/me` → `user.photoUrl` (null when none). The photo is returned only to its owner; no route changes someone else's photo.

@@ -20,7 +20,8 @@ describe('F1 the super-admin screen offers every switch the server knows', () =>
   it('TC-FS-5 app switch list = server FEATURE_KEYS', () => {
     const server = fs.readFileSync(path.join(root, 'backend-v2/src/lib/access.ts'), 'utf8');
     const block = server.slice(server.indexOf('export const FEATURE_KEYS'), server.indexOf('] as const;', server.indexOf('export const FEATURE_KEYS')));
-    const keys = [...block.matchAll(/'(\w+)'/g)].map((m) => m[1]).sort();
+    // spec profile-settings H2: spoken help ('voice') is removed from the app, so its switch is no longer listed.
+    const keys = [...block.matchAll(/'(\w+)'/g)].map((m) => m[1]).filter((k) => k !== 'voice').sort();
     const cms = fs.readFileSync(path.join(root, 'src/app/platform/customer/[id].tsx'), 'utf8');
     const groups = cms.slice(cms.indexOf('const FEATURE_GROUPS'), cms.indexOf('const FEATURES:'));
     const listed = [...groups.matchAll(/'(\w+)'/g)].map((m) => m[1]).filter((k) => keys.includes(k)).sort();
@@ -60,7 +61,9 @@ describe('F2 a switched-off page shows a short note', () => {
     const row = src('src/features/voters/VoterRow.tsx');
     for (const k of ['callBtn', 'whatsapp', 'copyEpic']) expect(row).toContain(`useFeature('${k}')`);
     const bar = src('src/features/shell/TeamBar.tsx');
-    for (const k of ['bell', 'langSwitch']) expect(bar).toContain(`useFeature('${k}')`);
+    expect(bar).toContain("useFeature('bell')");
+    // spec profile-settings H4: the language switch is in Settings (admin and volunteer), not the header.
+    for (const f of ['src/app/settings.tsx', 'src/app/admin/(more)/more.tsx']) expect(src(f)).toContain("useFeature('langSwitch')");
     const place = src('src/features/easy/admin/PlaceView.tsx');
     for (const k of ['dashBooths', 'dashHouses', 'dashPhones', 'dashAge', 'dashGender', 'dashTeam', 'dashLast', 'messages', 'vsummary']) expect(place).toContain(`'${k}'`);
     expect(src('src/app/(tabs)/(voters)/slip.tsx')).toContain("useFeature('shareSlip')");

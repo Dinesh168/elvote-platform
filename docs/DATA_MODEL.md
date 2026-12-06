@@ -342,3 +342,5 @@ Block Punjabi names: `backend-v2/scripts/data/pb-blocks.json`.
 
 ## 2026-12-05: drives.scope_kind / scope_names (state/022, spec drive-places)
 - `drives.scope_kind text NULL` ('all','zones','blocks','areas','booths') and `drives.scope_names text[] NOT NULL DEFAULT '{}'`: what a task was set for. Additive; existing rows unchanged. New tasks store their booths in drive_scope (booth rows) and `scope` = 'all' or 'booths'.
+
+- `users.photo_url` (text, nullable; core migration 017, 2026-12-06, spec profile-photo): the person's own profile photo (`/files/<random>`). Cleared and the file deleted when the account is erased.

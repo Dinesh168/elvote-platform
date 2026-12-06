@@ -179,7 +179,7 @@ API: `POST/DELETE /v1/m/:mid/banner`; `POST /v1/admin/customers/:id/upload?kind=
 - **Admin → Menu → Map & Trend** (`/admin/trend`): past results of the admin's own assembly; party chips (default own party), Zone/booth or Village view, our share + swing, vote share by year, tap a zone/village/booth to go down a level (booth: "to win this booth now", Booth details, Start a task).
 - **Admin → Map → Past results** (`/admin/results-map`): booths coloured by who won or by our share, yellow ring = lost by < 50, year switch, closest booths list.
 - **Admin → Menu → Win plan** (`/admin/win-plan`): votes needed, ours found, swing booths without a volunteer, booths in Swing / Tough / Safe groups.
-- **Volunteer Home:** today's target ring (default 25/day), days in a row, team rank, "last time we won/lost here by N". **Me:** badges (100 met, 500 met, 50 phones, 5 days in a row).
+- **Volunteer Home:** today's target ring (default 25/day), days in a row, team rank, "last time we won/lost here by N". (Badges removed 2026-12-06, spec profile-settings BD1.)
 - **Super-admin → Past results** (`/platform/past-results`): upload election-trend CSV per state, list, delete an AC × year. Demo has sample results (`npm run sample-results -- --demo`).
 - **Side menu (☰ in the top bar of every main page):** every page of the role, grouped (admin: Today / Win & analyse / Polling day / Team set-up; volunteer: My work / Polling day / Me), icon + word; switched-off features hidden.
 - **Admin Dashboard:** Yesterday card (+met ▲%, +ours ▲%, best booth); "Needs you today": Quiet volunteers → **Remind** (`/admin/remind`, pick a message, send alert, once per 12 h), Map & Trend, Win plan.
@@ -187,7 +187,7 @@ API: `POST/DELETE /v1/m/:mid/banner`; `POST /v1/admin/customers/:id/upload?kind=
 - **Picture tips** on Home, first use only (Skip / Next). Meeting colour buttons show icon + word (👍 ours, ◎ maybe, 👎 other).
 
 ## Easy redesign (spec easy-redesign, 2026-11-25)
-- Volunteer: Home (Go to a house, last house, where bar, shortcut groups), Voters | Houses list with search / Filter / Sort / chips, house page, tinted voter card with EPIC, Poll day location first, spoken help (feature `voice`).
+- Volunteer: Home (Go to a house, last house, where bar, shortcut groups), Voters | Houses list with search / Filter / Sort / chips, house page, tinted voter card with EPIC, Poll day location first. (Spoken help removed 2026-12-06, spec profile-settings H2.)
 - Admin tabs: Dashboard (Group by Zone | Area, donut, 14-day line, shortcut groups, booths here) · Reports (Complete data table, Compare, Daily work, Volunteer work, People, Not living here) · Map · Poll day (when on) or Trend · Team. Pushed pages: `/admin/place`, `/admin/booths`, `/admin/avoters`, `/admin/ahouse`, reports `/admin/r-*`.
 - Super-admin: feature switches with "who gets it" (tap the row), per-person Access sheet (pause, mark, see phones, add phones, poll day). Since 2026-12-06 there are 38 switches in six groups (field work, polling day, team, analysis, dashboard tiles, voter card buttons) with Basic / Pro / All presets; Off hides it in app + website and the server refuses it (spec `docs/specs/feature-switches.md`).
 
@@ -296,3 +296,9 @@ block and locations loaded from the owner's sheet.
 
 ## 2026-12-06: houses with / without a phone (spec house-phone)
 - Admin dashboard / place pages → Houses: "Houses with phone" and "Houses without phone" (at least one voter with a number). Booth page → house list filtered by phone; house list Filter → Phone (admins).
+
+## Profile, Settings and header (spec profile-settings, profile-photo; 2026-12-06)
+- **Header:** ☰, the person (admin: own name + own photo / candidate photo when the admin is the candidate; volunteer: the team candidate) with the party small — tap opens Profile — and a smaller 🔔. No speaker, no language pill; the sync pill shows only while changes are waiting.
+- **Profile** (admin `/admin/profile`, volunteer tab "Profile" `/me`): own photo (add / change from the gallery, remove, view full screen), own name, role · party, assembly, mobile, email, my booths (volunteer), Settings, Sign out, Delete account.
+- **Settings** (admin `/admin/more`, volunteer `/settings`): you → Profile, team set-up (admin), language, notifications, sync (status, send now, problems), polling day (volunteer), switch role.
+- Side menu: own photo + name at the top → Profile; an Account section (Profile, Settings) at the end.

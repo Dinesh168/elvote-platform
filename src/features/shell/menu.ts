@@ -46,6 +46,10 @@ export function sections(role: 'admin' | 'volunteer', t: TFunction): Section[] {
       { title: t('side.setup'), items: [
         // spec dash-menu-text S1: Zone setup, Team QR and Banner are in Settings only.
         { href: '/admin/trace', label: t('trace.title'), icon: 'git-commit', color: colors.text, feature: 'trace' },
+      ] },
+      // spec profile-settings NV1: Account = Profile + Settings, last.
+      { title: t('pp.account'), items: [
+        { href: '/admin/profile', label: t('pp.title'), icon: 'person-circle', color: colors.accent },
         { href: '/admin/more', label: t('side.settings'), icon: 'settings', color: colors.textSecondary },
       ] },
     ];
@@ -65,9 +69,10 @@ export function sections(role: 'admin' | 'volunteer', t: TFunction): Section[] {
       { href: '/poll', label: t('tabs.poll'), icon: 'checkbox', color: colors.success, feature: 'poll' },
       { href: '/call-list', label: t('call.row'), icon: 'call', color: colors.success, feature: ['poll', 'callList'] },
     ] },
-    { title: t('side.me'), items: [
+    // spec profile-settings NV1: Account = Profile + Settings (language is in Settings).
+    { title: t('pp.account'), items: [
       { href: '/me', label: t('tabs.me'), icon: 'person-circle', color: colors.accent },
-      { href: '/language', label: t('side.language'), icon: 'language', color: colors.textSecondary, feature: 'langSwitch' },
+      { href: '/settings', label: t('side.settings'), icon: 'settings', color: colors.textSecondary },
     ] },
   ];
 }
@@ -102,7 +107,7 @@ export function webNav(role: 'admin' | 'volunteer', t: TFunction, o: { features:
       path: String(i.href), label: i.label, icon: icon(i.icon),
       ...(String(i.href) === '/admin/polling' && o.pollBadge ? { badge: o.pollBadge } : {}),
       ...(String(i.href) === '/admin/needs' && o.needs ? { badge: o.needs } : {}),
-      ...(String(i.href) === '/admin/more' ? { also: ['/admin/banner', '/admin/team-qr', '/admin/zones', '/admin/profile'] } : {}),
+      ...(String(i.href) === '/admin/more' ? { also: ['/admin/banner', '/admin/team-qr', '/admin/zones'] } : {}),
       ...(String(i.href) === '/home' ? { also: ['/stats'] } : {}),
       ...(String(i.href) === '/voters' ? { also: ['/slip'] } : {}),
       ...(String(i.href) === '/poll' ? { also: ['/help'] } : {}),
