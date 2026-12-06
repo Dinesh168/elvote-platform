@@ -1,17 +1,16 @@
 /**
- * Profile = who I am (spec profile-settings PR1), the same for admins and volunteers: own photo (change / view large),
+ * Profile = who I am (spec profile-settings PR1), the same for admins and volunteers: initials circle,
  * own name biggest, "Role · party", assembly, details, then Settings, Sign out and Delete account.
  * `details`: extra rows for the role (volunteer: My booths). ProfileRow: the small "you" row at the top of Settings.
  */
 import { router, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { API_MODE } from '@/api/client';
 import { AppText, Group, Icon, IconSquare, Row } from '@/design/components';
 import { themed } from '@/design/theme';
 import { colors, radius, spacing } from '@/design/tokens';
-import { fileUrl } from '@/features/session/customer';
 import { useSignOut } from '@/features/session/useSignOut';
 import { initialsOf } from '@/features/shell/identity';
 import { useActiveMembership, useSession } from '@/stores/session';
@@ -31,7 +30,7 @@ export function ProfileView({ details }: { details?: ReactNode }) {
   return (
     <>
       <View style={s.head}>
-        <ProfilePhoto editable />
+        <ProfilePhoto />
         <AppText variant="title2" weight="bold" align="center">{u?.name || '—'}</AppText>
         <AppText variant="callout" color={colors.textSecondary} align="center">{[role, m?.partyName].filter(Boolean).join(' · ')}</AppText>
         {ac ? <AppText variant="callout" color={colors.textSecondary} align="center">{ac}</AppText> : null}
@@ -63,14 +62,11 @@ export function ProfileRow() {
   const { t } = useTranslation();
   const m = useActiveMembership();
   const u = useSession((st) => st.me?.user);
-  const photo = fileUrl(u?.photoUrl);
   const name = u?.name || '—';
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${t('pp.viewProfile')}`} onPress={() => router.push(profileHref(m?.role))}
       style={({ pressed }) => [s.row, pressed && { backgroundColor: colors.pressed }]} testID="profile-row">
-      {photo ? <Image source={{ uri: photo }} style={s.avatar} /> : (
-        <View style={[s.avatar, { backgroundColor: colors.accent }]}><AppText variant="headline" color={colors.textOnAccent}>{initialsOf(u?.name ?? '') || '?'}</AppText></View>
-      )}
+      <View style={[s.avatar, { backgroundColor: colors.accent }]}><AppText variant="headline" color={colors.textOnAccent}>{initialsOf(u?.name ?? '') || '?'}</AppText></View>
       <View style={s.flex}>
         <AppText variant="headline" numberOfLines={1}>{name}</AppText>
         <AppText variant="footnote" color={colors.textSecondary} numberOfLines={1}>{t('pp.viewProfile')}</AppText>

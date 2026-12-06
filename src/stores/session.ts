@@ -76,7 +76,7 @@ export interface AccessRequestInfo {
 
 export interface MeInfo {
   /** mobile is null until "Your details" (spec accounts-access AC4). */
-  user: { id: string; mobile: string | null; email?: string | null; name: string; lang: string; profileDone?: boolean; photoUrl?: string | null };
+  user: { id: string; mobile: string | null; email?: string | null; name: string; lang: string; profileDone?: boolean };
   isSuperAdmin: boolean;
   memberships: MembershipInfo[];
   accessRequest?: AccessRequestInfo | null;

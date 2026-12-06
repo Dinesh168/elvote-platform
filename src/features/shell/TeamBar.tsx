@@ -22,7 +22,7 @@ import { identity } from './identity';
 export function TeamBar({ trailing }: { trailing?: ReactNode; say?: string }) {
   const m = useActiveMembership();
   const user = useSession((st) => st.me?.user);
-  const who = m ? identity(m.role, m, user?.name, user?.photoUrl) : { title: 'ElVote', party: null, photo: null, initials: 'E' };
+  const who = m ? identity(m.role, m, user?.name) : { title: 'ElVote', party: null, photo: null, initials: 'E' };
   const name = who.title;
   const photo = fileUrl(who.photo);
   const logo = photo ?? fileUrl(m?.look?.logoUrl);

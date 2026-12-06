@@ -298,7 +298,7 @@ block and locations loaded from the owner's sheet.
 - Admin dashboard / place pages → Houses: "Houses with phone" and "Houses without phone" (at least one voter with a number). Booth page → house list filtered by phone; house list Filter → Phone (admins).
 
 ## Profile, Settings and header (spec profile-settings, profile-photo; 2026-12-06)
-- **Header:** ☰, the person (admin: own name + own photo / candidate photo when the admin is the candidate; volunteer: the team candidate) with the party small — tap opens Profile — and a smaller 🔔. No speaker, no language pill; the sync pill shows only while changes are waiting.
-- **Profile** (admin `/admin/profile`, volunteer tab "Profile" `/me`): own photo (add / change from the gallery, remove, view full screen), own name, role · party, assembly, mobile, email, my booths (volunteer), Settings, Sign out, Delete account.
+- **Header:** ☰, the person (admin: own name + candidate photo when the admin is the candidate; volunteer: the team candidate) with the party small — tap opens Profile — and a smaller 🔔. No speaker, no language pill; the sync pill shows only while changes are waiting.
+- **Profile** (admin `/admin/profile`, volunteer tab "Profile" `/me`): initials circle (personal photo withdrawn 2026-12-06), own name, role · party, assembly, mobile, email, my booths (volunteer), Settings, Sign out, Delete account.
 - **Settings** (admin `/admin/more`, volunteer `/settings`): you → Profile, team set-up (admin), language, notifications, sync (status, send now, problems), polling day (volunteer), switch role.
 - Side menu: own photo + name at the top → Profile; an Account section (Profile, Settings) at the end.

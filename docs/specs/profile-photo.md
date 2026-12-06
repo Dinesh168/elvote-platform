@@ -1,4 +1,4 @@
-# Profile photo + header tap  (REQ H1, P1, P2, P3, B1, B2) · status: built
+# Profile photo + header tap  (REQ H1, P1, P2, P3, B1, B2) · status: P1–P3, B1, B2 WITHDRAWN (owner 2026-12-06: "I don't want profile photo separate"; one leader photo per team is proposed instead). H1 (header tap → Profile) stays. Column dropped by core migration 018.
 
 Owner 2026-12-06: "go [header tap opens own page] and give option to change and view profile picture … in big".
 Decisions (owner): 1 only the person themselves can change it (no admin / super-admin path); 2 no photos in the Team list;

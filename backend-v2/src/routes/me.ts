@@ -1,14 +1,13 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { core, statePool } from '../db/pools.js';
-import { audit, effectiveFeatures, isSuperAdmin, membershipsOf, type Membership } from '../lib/access.js';
+import { effectiveFeatures, isSuperAdmin, membershipsOf, type Membership } from '../lib/access.js';
 import { assertOneRole } from '../lib/roles.js';
 import { requestDeletion, sendDeletionCode } from '../lib/account.js';
 import { acLangs } from '../lib/lang.js';
 import { pollingDayOf } from '../lib/presence.js';
 import { sha256 } from '../lib/auth.js';
 import { invalid } from '../lib/errors.js';
-import { deleteUpload, saveImage } from '../lib/images.js';
 import { parse, PartNo } from '../lib/http.js';
 import { adminsOf, notify } from '../lib/notify.js';
 import { latestRequestOf, requireProfile } from './access.js';
@@ -30,11 +29,11 @@ export async function clientMemberships(ms: Membership[]) {
 
 export async function meRoutes(app: FastifyInstance) {
   app.get('/v1/me', async (req) => {
-    const u = await core.query<{ id: string; mobile: string | null; email: string | null; name: string; lang: string; photo_url: string | null }>('SELECT id, mobile, email, name, lang, photo_url FROM users WHERE id = $1', [req.userId]);
+    const u = await core.query<{ id: string; mobile: string | null; email: string | null; name: string; lang: string }>('SELECT id, mobile, email, name, lang FROM users WHERE id = $1', [req.userId]);
     const user = u.rows[0];
     const [sup, ms, accessRequest] = await Promise.all([isSuperAdmin(req.userId), membershipsOf(req.userId), latestRequestOf(req.userId)]);
     return {
-      user: { id: user.id, mobile: user.mobile, email: user.email, name: user.name, lang: user.lang, photoUrl: user.photo_url, profileDone: !!user.mobile && !!user.name.trim() },
+      user: { id: user.id, mobile: user.mobile, email: user.email, name: user.name, lang: user.lang, profileDone: !!user.mobile && !!user.name.trim() },
       isSuperAdmin: sup,
       accessRequest,
       memberships: await clientMemberships(ms),
@@ -44,24 +43,6 @@ export async function meRoutes(app: FastifyInstance) {
   app.patch('/v1/me', async (req) => {
     const b = parse(z.object({ name: z.string().trim().min(2).max(80).optional(), lang: z.enum(['en', 'pa', 'hi']).optional() }), req.body);
     await core.query('UPDATE users SET name = COALESCE($2, name), lang = COALESCE($3, lang), updated_at = now() WHERE id = $1', [req.userId, b.name ?? null, b.lang ?? null]);
-    return { ok: true };
-  });
-
-  /** spec profile-photo B1: the signed-in person's own photo (≤ 2 MB, PNG / JPG / WebP). Nobody can change someone else's. */
-  app.post('/v1/me/photo', async (req) => {
-    const url = await saveImage(req, 2 * 1024 * 1024);
-    const old = await core.query<{ photo_url: string | null }>('SELECT photo_url FROM users WHERE id = $1', [req.userId]);
-    await core.query('UPDATE users SET photo_url = $2, updated_at = now() WHERE id = $1', [req.userId, url]);
-    deleteUpload(old.rows[0]?.photo_url);
-    await audit({ actor: req.userId, role: 'user', action: 'profile.photo_set', entity: 'user', entityId: req.userId });
-    return { url };
-  });
-
-  app.delete('/v1/me/photo', async (req) => {
-    const old = await core.query<{ photo_url: string | null }>('SELECT photo_url FROM users WHERE id = $1', [req.userId]);
-    await core.query('UPDATE users SET photo_url = NULL, updated_at = now() WHERE id = $1', [req.userId]);
-    deleteUpload(old.rows[0]?.photo_url);
-    await audit({ actor: req.userId, role: 'user', action: 'profile.photo_remove', entity: 'user', entityId: req.userId });
     return { ok: true };
   });
 

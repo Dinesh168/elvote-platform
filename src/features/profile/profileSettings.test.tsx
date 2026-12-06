@@ -1,4 +1,4 @@
-/** TC-PS-3 … TC-PS-6, TC-PS-8 … TC-PS-10 (docs/test-cases/profile-settings.md); TC-PP-12 (profile-photo.md). */
+/** TC-PS-3 … TC-PS-6, TC-PS-8, TC-PS-9 (docs/test-cases/profile-settings.md). */
 import fs from 'node:fs';
 import path from 'node:path';
 import { cleanup, fireEvent, render as rtlRender, screen } from '@testing-library/react-native';
@@ -10,9 +10,7 @@ const render = (ui: ReactElement) => rtlRender(<SafeAreaProvider initialMetrics=
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ router: { push: (p: string) => mockPush(p), back: jest.fn(), canGoBack: () => false, replace: jest.fn() }, usePathname: () => '/x' }));
-jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn(async () => ({ canceled: true, assets: [] })) }));
 jest.mock('@/api/client', () => ({ API_MODE: 'http' }));
-jest.mock('@/api/adminApi', () => ({ authApi: { uploadPhoto: jest.fn(), removePhoto: jest.fn() } }));
 jest.mock('@/features/session/session', () => ({ loadMe: jest.fn(), logout: jest.fn(), rolesOf: () => ['volunteer'] }));
 jest.mock('@/features/pollingDay/PushPrompt', () => ({ PushPrompt: () => null }));
 jest.mock('@/features/pollingDay/PollingDayMe', () => ({ PollingDayMe: () => null }));
@@ -61,7 +59,7 @@ describe('profile and settings', () => {
     expect(screen.getAllByText('AC 50 · Kharar').length).toBeGreaterThan(0);
     expect(screen.getByText('9800000012')).toBeTruthy();
     expect(screen.queryByText('Brinder Singh Dhillon')).toBeNull(); // never the candidate as the big name
-    expect(screen.getByText('Add photo')).toBeTruthy();
+    expect(screen.queryByText('Add photo')).toBeNull(); // no personal photo (owner 2026-12-06)
     await fireEvent.press(screen.getByText('Settings'));
     expect(mockPush).toHaveBeenLastCalledWith('/settings');
     expect(screen.getByText('Sign out')).toBeTruthy();
@@ -75,16 +73,6 @@ describe('profile and settings', () => {
     expect(screen.getByText('b@example.com')).toBeTruthy();
     await fireEvent.press(screen.getByText('Settings'));
     expect(mockPush).toHaveBeenLastCalledWith('/admin/more');
-  });
-
-  it('TC-PS-10 / TC-PP-12 with a photo: Change / Remove; tap opens the large view', async () => {
-    mockMembership = team('volunteer');
-    mockUser = { name: 'Ramesh Kumar', photoUrl: '/files/aa.jpg' };
-    await render(<ProfileView />);
-    expect(screen.getByText('Change photo')).toBeTruthy();
-    expect(screen.getByText('Remove photo')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('profile-photo'));
-    expect(screen.getByLabelText('Close')).toBeTruthy();
   });
 
   it('TC-PS-6 volunteer Settings: you row → Profile, sync; no Sign out', async () => {

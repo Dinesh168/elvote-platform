@@ -3,7 +3,7 @@
  * name and served publicly at /files/<name> (spec customer-cms, onboarding-branding OB8).
  */
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { FastifyRequest } from 'fastify';
 import { invalid } from './errors.js';
@@ -30,11 +30,4 @@ export async function saveImage(req: FastifyRequest, maxBytes: number): Promise<
   const name = `${randomBytes(16).toString('hex')}.${ext}`;
   writeFileSync(path.join(UPLOAD_DIR, name), buf);
   return `/files/${name}`;
-}
-
-/** Deletes a file saved by saveImage (only names it made: /files/<32 hex>.<png|jpg|webp>); anything else is ignored. */
-export function deleteUpload(url: string | null | undefined) {
-  const m = /^\/files\/([a-f0-9]{32}\.(?:png|jpg|webp))$/.exec(url ?? '');
-  if (!m) return;
-  try { rmSync(path.join(UPLOAD_DIR, m[1]), { force: true }); } catch { /* already gone */ }
 }

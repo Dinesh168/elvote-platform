@@ -1,5 +1,7 @@
 # Test cases: profile photo + header tap (spec docs/specs/profile-photo.md)
 
+**Status: WITHDRAWN (owner 2026-12-06).** Personal profile photo removed and `users.photo_url` dropped (migration 018). These cases no longer apply; the team leader photo will get its own spec.
+
 | TC-ID | REQ-ID | Steps | Expected | Type | Result |
 |---|---|---|---|---|---|
 | TC-PP-1 | B1 | Volunteer uploads a PNG to POST /v1/me/photo | 200, url /files/<32 hex>.png, file exists, GET /v1/me user.photoUrl = url | api | pass |

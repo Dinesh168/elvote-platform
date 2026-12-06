@@ -48,17 +48,6 @@ describe('identity', () => {
     expect(r.party).toBeNull();
   });
 
-  it('TC-PP-9 admin with an own photo: own photo wins over the candidate photo', () => {
-    expect(identity('admin', team(), 'Brinder Singh Dhillon', '/files/me.jpg').photo).toBe('/files/me.jpg');
-    expect(identity('admin', team(), 'Suresh Kumar', '/files/me.jpg').photo).toBe('/files/me.jpg');
-  });
-
-  it('TC-PP-10 volunteer with an own photo: header still shows the candidate', () => {
-    const r = identity('volunteer', team(), 'Ramesh', '/files/me.jpg');
-    expect(r.title).toBe('Brinder Singh Dhillon');
-    expect(r.photo).toBe('/files/c.jpg');
-  });
-
   it('TC-CF-11 volunteer Home has no candidate card', () => {
     const src = readFileSync(join(__dirname, '../../app/(tabs)/(home)/home.tsx'), 'utf8');
     expect(src).not.toMatch(/CandidateBanner/);

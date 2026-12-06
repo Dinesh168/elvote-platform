@@ -5,7 +5,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { router, type Href } from 'expo-router';
-import { Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { AppText, Icon } from '@/design/components';
@@ -16,7 +16,6 @@ import { useSignOut } from '@/features/session/useSignOut';
 import { adminApi } from '@/api/adminApi';
 import { needsCount } from '@/features/easy/logic';
 import { itemOn, sections, type Item } from './menu';
-import { fileUrl } from '@/features/session/customer';
 import { profileHref } from '@/features/profile/ProfileView';
 import { initialsOf } from './identity';
 
@@ -25,7 +24,6 @@ export function SideMenu({ open, onClose }: { open: boolean; onClose: () => void
   const insets = useSafeAreaInsets();
   const m = useActiveMembership();
   const name = useSession((s) => s.me?.user.name) ?? '';
-  const photo = fileUrl(useSession((s) => s.me?.user.photoUrl));
   const signOut = useSignOut();
   // spec nav-places P2: Blocks / Areas only when the team's booth data has them (same cache as the Dashboard).
   const mid = m?.id ?? '';
@@ -44,9 +42,7 @@ export function SideMenu({ open, onClose }: { open: boolean; onClose: () => void
           <View style={s.head}>
             {/* spec profile-settings NV1: own photo + name opens Profile (admins and volunteers). */}
             <Pressable style={[s.flex, s.who]} accessibilityRole="button" accessibilityLabel={`${t('pp.title')}, ${name}`} onPress={() => go(profileHref(m.role))} testID="menu-profile">
-              {photo ? <Image source={{ uri: photo }} style={s.avatar} /> : (
-                <View style={[s.avatar, { backgroundColor: colors.accent }]}><AppText variant="headline" color={colors.textOnAccent}>{initialsOf(name) || '?'}</AppText></View>
-              )}
+              <View style={[s.avatar, { backgroundColor: colors.accent }]}><AppText variant="headline" color={colors.textOnAccent}>{initialsOf(name) || '?'}</AppText></View>
               <View style={s.flex}>
                 <AppText variant="headline" numberOfLines={1}>{name}</AppText>
                 <AppText variant="footnote" color={colors.textSecondary} numberOfLines={1}>
