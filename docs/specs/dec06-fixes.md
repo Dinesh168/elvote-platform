@@ -50,3 +50,8 @@ Nothing outside these items changes.
 - A task opens its own page: progress (% · done / targeted), **See by** zone / block / area / booth (levels this task has),
   **Only in** any zones / blocks / areas above that level (optional, several), **Order** least done / most done / name.
   Delete task is on the page and now asks to confirm.
+
+## Owner feedback round 3–4 (2026-12-06) · built
+- R3: dashboard Houses tiles show % of houses; Booths tiles show % of booths; Trend charts get a Party · Votes · Share table and a per-year table (share · votes).
+- R4: "Only in" on the task page lists the places of the chosen "See by" level. One shared PlaceCard (number + name on the left, % on the right,
+  counts on the next line, status last; names wrap up to 3 lines) on the task page, Trend booth list and dashboard booth list.

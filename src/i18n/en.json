@@ -2533,6 +2533,7 @@
     "sort_name": "Name / number",
     "inPicked": "In {{n}} picked places",
     "deleteTitle": "Delete \"{{name}}\"?",
-    "deleteText": "The task and its progress are removed for everyone."
+    "deleteText": "The task and its progress are removed for everyone.",
+    "allOf": "All {{what}}"
   }
 }

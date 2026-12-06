@@ -116,3 +116,13 @@ describe('dec06 round 3: readable numbers', () => {
     expect(trend).toContain('oursVotes: y.votes[d.party ?? \'\']');
   });
 });
+
+describe('dec06 round 4: one tidy card', () => {
+  it('TC-R4-1 task rows, Trend booths and dashboard booths use PlaceCard (name left, % right, counts below, status last)', () => {
+    const card = src('src/design/components/PlaceCard.tsx');
+    expect(card).toContain('numberOfLines={3}');
+    expect(src('src/app/admin/task.tsx')).toContain('<PlaceCard');
+    expect(src('src/app/admin/(more)/trend.tsx')).toContain('<PlaceCard');
+    expect(src('src/features/easy/admin/PlaceView.tsx')).toContain('<PlaceCard');
+  });
+});

@@ -1,5 +1,5 @@
 /** TC-I1-2..4 (docs/test-cases/dec06-fixes.md): task progress from the task's level down to booths. */
-import { groupsAt, levelsFor, onlyIn, placeOptions, sortGroups, within, type BoothProgress } from './drill';
+import { groupsAt, levelOptions, levelsFor, onlyRows, sortGroups, within, type BoothProgress } from './drill';
 
 const b = (no: number, zone: string, block: string | null, area: string | null, targeted: number, completed: number): BoothProgress =>
   ({ no, name: `B${no}`, zoneId: zone === 'Unassigned' ? null : zone, zone, block, area, targeted, completed });
@@ -29,20 +29,18 @@ describe('I1 task drill-down', () => {
     expect(list).toContain("pathname: '/admin/task'");
     expect(list).not.toContain('<TaskDrill');
     const page = fs.readFileSync(path.join(__dirname, '../../app/admin/task.tsx'), 'utf8');
-    for (const x of ['<SegmentedControl', '<MultiSelect', 'sortGroups(', 'ConfirmDialog']) expect(page).toContain(x);
+    for (const x of ['<SegmentedControl', '<MultiSelect', 'sortGroups(', 'ConfirmDialog', 'levelOptions(', '<PlaceCard']) expect(page).toContain(x);
   });
 });
 
 describe('I1b task page: the admin picks how to see it', () => {
-  it('TC-I1-5 See by any level; Only in any places above it; sort least / most / name', () => {
-    const levels = levelsFor('all', booths);
-    expect(placeOptions(booths, levels, 'booth', '—').map((o) => o.value)).toEqual(['zone:Z1', 'zone:Z2', 'block:K1', 'block:K2', 'block:K3', 'area:A1', 'area:A2', 'area:A3', 'area:A4']);
-    expect(placeOptions(booths, levels, 'zone', '—')).toEqual([]);
-    expect(placeOptions(booths, levels, 'area', '—').map((o) => o.level)).toEqual(['zone', 'zone', 'block', 'block', 'block']);
-    const inZ1orK3 = onlyIn(booths, ['zone:Z1', 'block:K3']).map((b) => b.no);
-    expect(inZ1orK3).toEqual([1, 2, 3, 4]);
-    expect(onlyIn(booths, ['block:K1']).map((b) => b.no)).toEqual([1, 2]);
-    expect(onlyIn(booths, []).length).toBe(4);
+  it('TC-I1-5 Only in lists the chosen level (zones for Zone, areas for Area); picks narrow the rows; sort', () => {
+    expect(levelOptions(booths, 'zone', '—').map((o) => o.key)).toEqual(['Z1', 'Z2']);
+    expect(levelOptions(booths, 'area', '—').map((o) => o.key)).toEqual(['A1', 'A2', 'A3', 'A4']);
+    expect(levelOptions(booths, 'booth', '—').map((o) => o.key)).toEqual(['1', '2', '3', '4']);
+    const areas = groupsAt(booths, 'area', '—');
+    expect(onlyRows(areas, ['A2', 'A4']).map((g) => g.key)).toEqual(['A2', 'A4']);
+    expect(onlyRows(areas, []).length).toBe(4);
     const g = groupsAt(booths, 'booth', '—');
     expect(sortGroups(g, 'least').map((x) => x.key)).toEqual(['4', '2', '1', '3']);
     expect(sortGroups(g, 'most').map((x) => x.key)).toEqual(['3', '1', '2', '4']);

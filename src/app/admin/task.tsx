@@ -14,7 +14,8 @@ import { MultiSelect } from '@/design/components/MultiSelect';
 import { colors, spacing } from '@/design/tokens';
 import { QueryState } from '@/features/common/QueryState';
 import { goBackOr } from '@/features/shell/navHistory';
-import { groupsAt, levelsFor, onlyIn, placeOptions, sortGroups, type Level, type TaskSort } from '@/features/tasks/drill';
+import { groupsAt, levelOptions, levelsFor, onlyRows, sortGroups, type Level, type TaskSort } from '@/features/tasks/drill';
+import { PlaceCard } from '@/design/components/PlaceCard';
 import { useActiveMembership } from '@/stores/session';
 
 const fmt = (n: number) => n.toLocaleString('en-IN');
@@ -34,12 +35,12 @@ export default function TaskPage() {
   const [sort, setSort] = useState<TaskSort>('least');
   const [deleting, setDeleting] = useState(false);
   const noName = t('trend.noZone');
-  const opts = useMemo(() => (level ? placeOptions(booths, levels, level, noName) : []), [booths, levels, level, noName]);
-  const shownPicks = picks.filter((p) => opts.some((o) => o.value === p));
-  const inside = onlyIn(booths, shownPicks);
-  const rows = level ? sortGroups(groupsAt(inside, level, noName), sort) : [];
-  const done = inside.reduce((a, b) => a + b.completed, 0);
-  const of = inside.reduce((a, b) => a + b.targeted, 0);
+  // spec dec06-fixes R4: "Only in" lists the places of the chosen "See by" level (zones for Zone, areas for Area …)
+  const opts = useMemo(() => (level ? levelOptions(booths, level, noName) : []), [booths, level, noName]);
+  const shownPicks = picks.filter((p) => opts.some((o) => o.key === p));
+  const rows = level ? sortGroups(onlyRows(groupsAt(booths, level, noName), shownPicks), sort) : [];
+  const done = rows.reduce((a, b) => a + b.completed, 0);
+  const of = rows.reduce((a, b) => a + b.targeted, 0);
   const pct = of ? Math.round((done / of) * 1000) / 10 : 0;
 
   return (
@@ -57,12 +58,12 @@ export default function TaskPage() {
           {booths.length ? (
             <View style={s.pad}>
               {levels.length > 1 ? (
-                <SegmentedControl<Level> label={t('tpage.seeBy')} value={level} onChange={(v) => setSeeBy(v)}
+                <SegmentedControl<Level> label={t('tpage.seeBy')} value={level} onChange={(v) => { setSeeBy(v); setPicks([]); }}
                   options={levels.map((l) => ({ value: l, label: t(`tdrill.${l}`) }))} />
               ) : null}
               {opts.length ? (
-                <MultiSelect label={t('tpage.onlyIn')} placeholder={t('tpage.everywhere')} values={shownPicks} onChange={setPicks}
-                  options={opts.map((o) => ({ value: o.value, label: o.label, tag: t(`tdrill.one.${o.level}`), num: o.targeted }))}
+                <MultiSelect label={t('tpage.onlyIn')} placeholder={t('tpage.allOf', { what: t(`tdrill.${level}`) })} values={shownPicks} onChange={setPicks}
+                  options={opts.map((o) => ({ value: o.key, label: o.label, num: o.targeted }))}
                   doneLabel={(n) => t('mv.doneN', { n })} allLabel={t('mv.selectAll')} moreLabel={(n) => t('mv.more', { n })} />
               ) : null}
               <SegmentedControl<TaskSort> label={t('tpage.sort')} value={sort} onChange={setSort}
@@ -71,8 +72,15 @@ export default function TaskPage() {
           ) : null}
           <Group header={level ? `${t(`tdrill.${level}`)} · ${rows.length}` : undefined}>
             {booths.length ? (
-              <BarList a11yLabel={`${d.name}: ${level ? t(`tdrill.${level}`) : ''}`} max={100}
-                items={rows.map((g) => ({ key: g.key || '-', label: g.label, value: g.pct, display: `${g.pct}% · ${fmt(g.completed)}/${fmt(g.targeted)}` }))} />
+              rows.map((g, i) => {
+                const isBooth = level === 'booth';
+                return (
+                  <PlaceCard key={g.key || '-'} no={isBooth ? g.key : undefined} title={isBooth ? g.label.split(' · ').slice(1).join(' · ') || g.label : g.label}
+                    pct={`${g.pct}%`} line2={t('admin.targetedDone', { completed: fmt(g.completed), targeted: fmt(g.targeted) })} last={i === rows.length - 1}>
+                    <ProgressBar value={g.targeted ? g.completed / g.targeted : 0} />
+                  </PlaceCard>
+                );
+              })
             ) : (
               <BarList a11yLabel={d.name} max={100} items={d.byZone.map((z) => ({ key: z.zone, label: z.zone, value: z.pct, display: `${z.pct}% · ${fmt(z.completed)}/${fmt(z.targeted)}` }))} />
             )}

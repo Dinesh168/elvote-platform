@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { adminApi, type BoothGroup, type Strength, type Trend, type TrendChild, type TrendLevel, type TrendYear } from '@/api/adminApi';
-import { AppText, Button, Group, Icon, IconSquare, LargeTitle, PartyShare, ProgressBar, Row, Screen, Select, ShareTrend } from '@/design/components';
+import { AppText, Button, Group, IconSquare, LargeTitle, PartyShare, ProgressBar, Row, Screen, Select, ShareTrend } from '@/design/components';
 import { MultiSelect } from '@/design/components/MultiSelect';
 import { themed } from '@/design/theme';
 import { chart, colors, group, radius, spacing } from '@/design/tokens';
@@ -13,6 +13,7 @@ import { useRegionalData } from '@/features/data';
 import { isLight, partyColour } from '@/features/trend/partyColours';
 import { bottomRows, nextLevel, placeKinds, placeOptions, strengthCounts, type PlaceKind } from '@/features/trend/places';
 import { useActiveMembership } from '@/stores/session';
+import { PlaceCard } from '@/design/components/PlaceCard';
 
 const fmt = (n: number) => n.toLocaleString('en-IN');
 const groupColor = (g: BoothGroup | null | undefined) => (g === 'safe' ? colors.success : g === 'tough' ? colors.danger : colors.warning);
@@ -212,25 +213,19 @@ function Hero({ d }: { d: Trend }) {
 function TrendCard({ c, last, onPress }: { c: TrendChild; last: boolean; onPress: () => void }) {
   const { t } = useTranslation();
   const dot = c.strength ? SCOLOR[c.strength] : groupColor(c.group);
+  const isBooth = /^\d+$/.test(c.key);
+  // spec dec06-fixes R4: number + name, % on the right; votes and change on the next line; strength and won / lost by last.
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={t('trend.childA11y', { name: c.name, ours: c.ours ?? 0, swing: c.swing ?? 0, margin: c.margin ?? 0 })} onPress={onPress}
-      style={({ pressed }) => [s.tcard, !last && s.sep, pressed && { opacity: 0.7 }]}>
-      <View style={s.tcardTop}>
-        <View style={[s.dot, { backgroundColor: dot }]} />
-        <AppText variant="headline" style={{ flex: 1 }} numberOfLines={3}>{c.name}</AppText>
-        <Icon name="chevron-forward" size={18} color={colors.textSecondary} />
-      </View>
-      {c.ours !== null ? (
+    <PlaceCard no={isBooth ? c.key : undefined} badgeColor={dot} title={c.name} pct={c.ours === null ? undefined : `${c.ours}%`} onPress={onPress} last={last}
+      a11yLabel={t('trend.childA11y', { name: c.name, ours: c.ours ?? 0, swing: c.swing ?? 0, margin: c.margin ?? 0 })}
+      line2={c.ours === null ? undefined : (
         <View style={s.tcardNums}>
-          <AppText variant="callout" weight="bold" tabular>{`${c.ours}%`}</AppText>
+          {!isBooth ? <View style={[s.dot, { backgroundColor: dot }]} /> : null}
           {c.oursVotes != null ? <AppText variant="callout" tabular color={colors.textSecondary}>{t('trend.votesN', { n: fmt(c.oursVotes) })}</AppText> : null}
           {c.swing !== null ? <AppText variant="callout" weight="semibold" tabular color={c.swing >= 0 ? group.our.text : group.opp.text}>{`${c.swing >= 0 ? '▲' : '▼'} ${Math.abs(c.swing)}`}</AppText> : null}
         </View>
-      ) : null}
-      {c.margin !== null ? (
-        <AppText variant="footnote" color={colors.textSecondary}>{`${c.strength ? t(`bmap.${SNAME[c.strength]}`) : t(`win.${c.group ?? 'swing'}`)} · ${t(c.margin > 0 ? 'trend.wonBy' : 'trend.lostBy', { n: fmt(Math.abs(c.margin)) })}`}</AppText>
-      ) : null}
-    </Pressable>
+      )}
+      line3={c.margin === null ? undefined : `${c.strength ? t(`bmap.${SNAME[c.strength]}`) : t(`win.${c.group ?? 'swing'}`)} · ${t(c.margin > 0 ? 'trend.wonBy' : 'trend.lostBy', { n: fmt(Math.abs(c.margin)) })}`} />
   );
 }
 
@@ -289,9 +284,7 @@ const s = themed(() => StyleSheet.create({
   year: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.sm },
   sep: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator },
   // spec dec06-fixes R3: Trend booth / place card
-  tcard: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: 4, backgroundColor: colors.surface },
-  tcardTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  tcardNums: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.md, rowGap: 2, paddingLeft: 14 + spacing.sm },
+  tcardNums: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.md, rowGap: 2 },
   yearTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: spacing.sm },
   bar: { flexDirection: 'row', height: 14, borderRadius: 7, overflow: 'hidden', backgroundColor: chart.track, gap: 2 },
   card: { padding: spacing.lg, gap: spacing.sm },

@@ -10,6 +10,7 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { Voter } from '@/api/types';
 import { adminApi, type TeamMember } from '@/api/adminApi';
+import { PlaceCard } from '@/design/components/PlaceCard';
 import type { FeatureKey } from '@/stores/session';
 import { VolunteerSummarySheet } from '@/features/team/VolunteerSummary';
 import {
@@ -213,18 +214,14 @@ export function PlaceView({ scope, root }: { scope: Scope; root?: boolean }) {
             const l = leadOf(b);
             const p = (n: number) => (b.total ? (n / b.total) * 100 : 0);
             return (
-              <Pressable key={b.no} accessibilityRole="button" accessibilityLabel={`${t('easy.boothNo', { no: b.no })} ${boothText(b.no, b.name)}`} onPress={() => router.push({ pathname: routes.place as never, params: { ...scopeParams({ ...scope, booth: b.no, sec: undefined }), from: name } })}
-                style={({ pressed }) => [s.booth, { borderColor: group[l].strong }, pressed && { opacity: 0.8 }]}>
-                <View style={s.boothTop}>
-                  <View style={[s.boothNo, { backgroundColor: group[l].strong }]}><AppText variant="headline" color={colors.textOnAccent}>{b.no}</AppText></View>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <AppText variant="headline" numberOfLines={2}>{boothText(b.no, b.name)}</AppText>
-                    <AppText variant="footnote" color={colors.textSecondary}>{`${Math.round(p(b.met))}% ${t('easy.metWord')} · ${t(`easy.lead.${l}`)} · ${t('easy.todayN', { n: b.metToday })}`}</AppText>
-                  </View>
-                  <Icon name="chevron-forward" size={20} color={colors.textSecondary} />
-                </View>
+              // spec dec06-fixes R4: number + name, met % on the right; counts next line; lead last; group bar
+              <PlaceCard key={b.no} boxed borderColor={group[l].strong} no={b.no} badgeColor={group[l].strong} title={boothText(b.no, b.name)}
+                pct={`${Math.round(p(b.met))}%`} a11yLabel={`${t('easy.boothNo', { no: b.no })} ${boothText(b.no, b.name)}`}
+                onPress={() => router.push({ pathname: routes.place as never, params: { ...scopeParams({ ...scope, booth: b.no, sec: undefined }), from: name } })}
+                line2={`${fmt(b.met)}/${fmt(b.total)} ${t('easy.metWord')} · ${t('easy.todayN', { n: b.metToday })}`}
+                line3={t(`easy.lead.${l}`)}>
                 <BarLine label="" value="" segs={[{ pct: p(b.our), color: chart.our }, { pct: p(b.target), color: chart.target }, { pct: p(b.opp), color: chart.opp }]} />
-              </Pressable>
+              </PlaceCard>
             );
           })}
         </View>

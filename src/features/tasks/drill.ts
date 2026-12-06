@@ -64,3 +64,7 @@ export function sortGroups(gs: Group[], sort: TaskSort) {
   else if (sort === 'most') out.sort((a, b) => b.pct - a.pct || b.targeted - a.targeted);
   return out; // 'name': groupsAt order (booth number / place name)
 }
+
+/** spec dec06-fixes R4: "Only in" lists the places of the chosen "See by" level; picking some shows only those rows. */
+export const levelOptions = (booths: BoothProgress[], level: Level, noName: string) => groupsAt(booths, level, noName);
+export const onlyRows = (gs: Group[], picks: string[]) => (picks.length ? gs.filter((g) => picks.includes(g.key)) : gs);
