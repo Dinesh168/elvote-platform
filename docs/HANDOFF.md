@@ -407,3 +407,8 @@ tsc / eslint / jest / vitest → deploy demo → `eas update` + new APK only if 
 - Phones: Expo EAS environment "production" EXPO_PUBLIC_API_URL = https://electiontoday.co.in/api (EAS env overrides .env.prod for
   updates); eas.json production env updated for future builds. OTA 74469124 (switch), then 1945dacb (volunteer houses with / without phone).
 - Next: remove elvote-max.champn.in (nginx site, its certificate, CORS entry; owner deletes the GoDaddy record) once the log shows phones stopped using it.
+- 2026-12-06 ~14:35 IST: elvote-max.champn.in REMOVED (owner): nginx site, its Let's Encrypt certificate, CORS entry
+  (backup /root/backups/elvote-max.champn.in-removed-20261206-0902.tgz + nginx conf + .env copy). Only electiontoday.co.in serves the app now.
+  Still on the server (untouched): demo.champn.in, elvote-demo.champn.in, elvote.krishnakutumb.com. Owner to delete the GoDaddy record "elvote-max" in champn.in.
+  Existing APK (vc 10) and iOS build 7 share runtime exposdk:58.0.0 → they get the switch over the air; a fresh install's very first open uses
+  the old built-in address until the update downloads → new APK / iOS build recommended.
