@@ -412,3 +412,4 @@ tsc / eslint / jest / vitest → deploy demo → `eas update` + new APK only if 
   Still on the server (untouched): demo.champn.in, elvote-demo.champn.in, elvote.krishnakutumb.com. Owner to delete the GoDaddy record "elvote-max" in champn.in.
   Existing APK (vc 10) and iOS build 7 share runtime exposdk:58.0.0 → they get the switch over the air; a fresh install's very first open uses
   the old built-in address until the update downloads → new APK / iOS build recommended.
+- 2026-12-06 ~14:50 IST: owner "yes, delete": owner's test volunteer account (AC 50 INC, booth 159) erased immediately with the app's own eraseDueAccounts (memberships removed, booths / notifications / sessions / task assignments deleted, personal fields blanked, audit account.erased). Firebase login not deleted (server has no Firebase admin access; owner can delete it in the console).
