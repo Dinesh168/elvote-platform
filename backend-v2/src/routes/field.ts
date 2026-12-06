@@ -166,8 +166,8 @@ export async function fieldRoutes(app: FastifyInstance) {
     if (!m.features.tasks) return []; // C3: tasks off → no tasks (Home still works)
     const pool = await statePool(m.stateCode);
     return inParty(pool, m.partyId, async (c) => {
-      const r = await c.query<{ id: string; kind: string; custom_name: string | null; segment: Record<string, unknown>; starts_on: string; ends_on: string; scope: string; assign: string; parts: number[] | null; assigned: boolean }>(
-        `SELECT d.id, d.kind, d.custom_name, d.segment, to_char(d.starts_on, 'YYYY-MM-DD') AS starts_on, to_char(d.ends_on, 'YYYY-MM-DD') AS ends_on, d.scope, d.assign,
+      const r = await c.query<{ id: string; kind: string; custom_name: string | null; segment: Record<string, unknown>; starts_on: string; ends_on: string; scope: string; assign: string; progress_mode: string; parts: number[] | null; assigned: boolean }>(
+        `SELECT d.id, d.kind, d.custom_name, d.segment, to_char(d.starts_on, 'YYYY-MM-DD') AS starts_on, to_char(d.ends_on, 'YYYY-MM-DD') AS ends_on, d.scope, d.assign, d.progress_mode,
                 (SELECT array_agg(DISTINCT b.part_no) FROM drive_scope s
                    LEFT JOIN zone_booths zb ON zb.zone_id = s.zone_id
                    JOIN booths b ON b.id = COALESCE(s.booth_id, zb.booth_id)
@@ -184,7 +184,13 @@ export async function fieldRoutes(app: FastifyInstance) {
         const scopeParts = d.scope === 'all' ? null : d.parts ?? [];
         const booths = m.role === 'admin' ? scopeParts ?? [] : m.booths.filter((b) => !scopeParts || scopeParts.includes(b));
         if (m.role !== 'admin' && booths.length === 0) continue;
-        out.push({ id: d.id, kind: d.kind, name: d.kind === 'other' ? d.custom_name ?? 'Other' : DRIVE_NAMES[d.kind], booths, criteria: d.segment, startDate: d.starts_on, dueDate: d.ends_on });
+        // spec task-visits V2: which of this person's voters are already done for this task (visits tasks only)
+        const visits = d.progress_mode === 'visits';
+        const visited = visits
+          ? (await c.query<{ voter_id: string }>('SELECT voter_id::text FROM drive_visits WHERE drive_id = $1 AND part_no = ANY($2::smallint[])', [d.id, booths])).rows.map((x) => x.voter_id)
+          : undefined;
+        out.push({ id: d.id, kind: d.kind, name: d.kind === 'other' ? d.custom_name ?? 'Other' : DRIVE_NAMES[d.kind], booths, criteria: d.segment, startDate: d.starts_on, dueDate: d.ends_on,
+          mode: visits ? 'visits' : 'contacts', ...(visited ? { visited } : {}) });
       }
       return out;
     });

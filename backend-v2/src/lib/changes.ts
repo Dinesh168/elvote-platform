@@ -9,8 +9,8 @@
 import type pg from 'pg';
 import { z } from 'zod';
 import { requireAbility, requireBooth, requireFeature, type Membership } from './access.js';
-import { notFound } from './errors.js';
-import { Mobile } from './http.js';
+import { conflict, notFound } from './errors.js';
+import { Mobile, Uuid } from './http.js';
 import { electionFor } from './presence.js';
 
 export const Patch = z.object({
@@ -19,6 +19,8 @@ export const Patch = z.object({
   needsHelp: z.boolean().optional(),
   mobile: Mobile.nullable().optional(),
   votedAt: z.string().datetime().nullable().optional(),
+  // spec task-visits V1: this change is a visit for one task (alone = "Met ✓")
+  task: Uuid.optional(),
 }).strict().refine((p) => Object.keys(p).length > 0, 'Nothing to change');
 export type PatchT = z.infer<typeof Patch>;
 
@@ -123,6 +125,9 @@ export async function applyChange(c: pg.PoolClient, m: Membership, electionId: s
     }
   }
 
+  // spec task-visits V1: a visit for one task (first visit of this voter for this task counts).
+  if (p.task) await recordVisit(c, m, p.task, op.voterId, partNo, boothId, at, Object.keys(p).length === 1);
+
   const change = { ...p, ...(p.mobile ? { mobile: true } : {}) }; // never store the number itself in history
   await c.query(
     `INSERT INTO contact_events (client_at, party_id, ac_no, part_no, voter_id, user_id, change) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
@@ -131,3 +136,31 @@ export async function applyChange(c: pg.PoolClient, m: Membership, electionId: s
   await c.query('INSERT INTO stats_dirty (party_id, booth_id) VALUES ($1,$2) ON CONFLICT (party_id, booth_id) DO UPDATE SET marked_at = now()', [m.partyId, boothId]);
   return { status: 'ok', boothId };
 }
+
+/**
+ * spec task-visits V1: record a visit for one task if the task is this team's, running on the change's India date, the
+ * voter's booth is in it and (for "selected people" tasks) the volunteer is assigned. A visit-only change that does not
+ * qualify is refused (the phone shows it as a problem); with other fields the fields save and the visit is skipped.
+ */
+async function recordVisit(c: pg.PoolClient, m: Membership, driveId: string, voterId: string, partNo: number, boothId: string, at: Date, only: boolean) {
+  const d = await c.query<{ ok_day: boolean; in_scope: boolean; assigned: boolean }>(
+    `SELECT ($5::date BETWEEN d.starts_on AND d.ends_on) AS ok_day,
+            (NOT EXISTS (SELECT 1 FROM drive_scope s WHERE s.drive_id = d.id)
+              OR EXISTS (SELECT 1 FROM drive_scope s LEFT JOIN zone_booths zb ON zb.zone_id = s.zone_id
+                          WHERE s.drive_id = d.id AND COALESCE(s.booth_id, zb.booth_id) = $4)) AS in_scope,
+            (d.assign <> 'selected' OR $6 OR EXISTS (SELECT 1 FROM drive_assignees a WHERE a.drive_id = d.id AND a.user_id = $7)) AS assigned
+       FROM drives d WHERE d.id = $1 AND d.party_id = $2 AND d.ac_no = $3 AND d.deleted_at IS NULL`,
+    [driveId, m.partyId, m.acNo, boothId, istDate(at), m.role === 'admin', m.userId]);
+  const r = d.rows[0];
+  const why = !r ? 'not_in_task' : !r.ok_day ? 'task_closed' : !r.in_scope || !r.assigned ? 'not_in_task' : null;
+  if (why) {
+    if (only) throw conflict(why, why === 'task_closed' ? 'This task is not running on this day.' : 'This voter is not part of this task.');
+    return;
+  }
+  await c.query(
+    `INSERT INTO drive_visits (drive_id, party_id, ac_no, voter_id, part_no, user_id, at) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (drive_id, voter_id) DO NOTHING`,
+    [driveId, m.partyId, m.acNo, voterId, partNo, m.userId, at]);
+}
+
+/** The India calendar date of a moment (YYYY-MM-DD). */
+const istDate = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);

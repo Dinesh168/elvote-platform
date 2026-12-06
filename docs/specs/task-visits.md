@@ -1,4 +1,4 @@
-# Per-task visits  (REQ V1–V4) · status: built (production migration waits for owner "OK migration")
+# Per-task visits  (REQ V1–V4) · status: built and DEPLOYED 2026-12-06
 
 ## Goal
 Owner 2026-12-06: when a volunteer already met voters and the admin then creates a task, the volunteer must go again for

@@ -531,11 +531,15 @@ export async function adminRoutes(app: FastifyInstance) {
     const ac = await areaCols(pool, m.acNo); // spec dec06-fixes I1
     return inParty(pool, m.partyId, async (c) => {
       const d = await c.query<{ id: string; kind: string; custom_name: string | null; segment: Segment; starts_on: string; ends_on: string; scope: string; scope_kind: string | null; scope_names: string[] }>(
-        `SELECT id, kind, custom_name, segment, to_char(starts_on, 'YYYY-MM-DD') AS starts_on, to_char(ends_on, 'YYYY-MM-DD') AS ends_on, scope, scope_kind, scope_names
+        `SELECT id, kind, custom_name, segment, to_char(starts_on, 'YYYY-MM-DD') AS starts_on, to_char(ends_on, 'YYYY-MM-DD') AS ends_on, scope, scope_kind, scope_names, progress_mode
            FROM drives WHERE party_id = $1 AND ac_no = $2 AND deleted_at IS NULL ORDER BY starts_on DESC`, [m.partyId, m.acNo]);
       const out = [];
       // spec drive-places D2: what the task was set for (older tasks: their scope only).
       for (const x of d.rows) out.push({ ...(await driveProgress(c, m, ac.en, x)), scopeKind: x.scope_kind ?? (x.scope === 'all' ? 'all' : x.scope), scopeNames: x.scope_names ?? [] });
+      // spec task-visits V3: names for the by-volunteer counts (users live in the core database)
+      const ids = [...new Set(out.flatMap((x) => x.byVolunteer.map((v) => v.userId)))];
+      const names = ids.length ? new Map((await core.query<{ id: string; name: string }>('SELECT id, name FROM users WHERE id = ANY($1::uuid[])', [ids])).rows.map((u) => [u.id, u.name])) : new Map<string, string>();
+      for (const x of out) x.byVolunteer = x.byVolunteer.map((v) => ({ ...v, name: names.get(v.userId) || '—' })).sort((a, b) => b.visits - a.visits);
       return out;
     });
   });
@@ -762,7 +766,27 @@ async function coveredBooths(c: pg.PoolClient, m: Membership, kind: string, cust
 }
 
 /** Drive progress: targeted = segment voters in scope; completed = of those, contacted within the drive dates. */
-async function driveProgress(c: pg.PoolClient, m: Membership, areaCol: AreaCols['en'], d: { id: string; kind: string; custom_name: string | null; segment: Segment; starts_on: string; ends_on: string; scope: string }) {
+/** spec task-visits V3: how many of this task's voters each person met (visits; older tasks: contacts during the dates). */
+async function volunteerCounts(c: pg.PoolClient, m: Membership, d: { id: string; segment: Segment; starts_on: string; ends_on: string }, visits: boolean) {
+  if (visits) {
+    const r = await c.query<{ user_id: string; n: number }>('SELECT user_id, count(*)::int AS n FROM drive_visits WHERE drive_id = $1 GROUP BY user_id', [d.id]);
+    return r.rows.map((x) => ({ userId: x.user_id, name: '', visits: x.n }));
+  }
+  const params: unknown[] = [m.partyId, m.acNo, d.id, d.starts_on, d.ends_on];
+  const seg = segmentSql(d.segment ?? {}, params);
+  const r = await c.query<{ user_id: string; n: number }>(
+    `SELECT ce.user_id, count(DISTINCT ce.voter_id)::int AS n
+       FROM contact_events ce JOIN voters v ON v.ac_no = ce.ac_no AND v.id = ce.voter_id
+       LEFT JOIN voter_contacts c ON c.party_id = $1 AND c.ac_no = v.ac_no AND c.voter_id = v.id
+      WHERE ce.party_id = $1 AND ce.ac_no = $2 AND ce.at >= $4::date AND ce.at < $5::date + 1
+        AND (NOT EXISTS (SELECT 1 FROM drive_scope s WHERE s.drive_id = $3)
+             OR v.booth_id IN (SELECT COALESCE(s.booth_id, zb.booth_id) FROM drive_scope s LEFT JOIN zone_booths zb ON zb.zone_id = s.zone_id WHERE s.drive_id = $3))${seg}
+      GROUP BY ce.user_id`, params);
+  return r.rows.map((x) => ({ userId: x.user_id, name: '', visits: x.n }));
+}
+
+async function driveProgress(c: pg.PoolClient, m: Membership, areaCol: AreaCols['en'], d: { id: string; kind: string; custom_name: string | null; segment: Segment; starts_on: string; ends_on: string; scope: string; progress_mode?: string }) {
+  const visits = (d.progress_mode ?? 'visits') === 'visits';
   const params: unknown[] = [m.partyId, m.acNo, d.id, d.starts_on, d.ends_on];
   const seg = segmentSql(d.segment ?? {}, params);
   // spec dec06-fixes I1: per booth (with zone, block, area) so the admin can narrow from the task's level down to booths.
@@ -773,12 +797,15 @@ async function driveProgress(c: pg.PoolClient, m: Membership, areaCol: AreaCols[
          OR b.id IN (SELECT s.booth_id FROM drive_scope s WHERE s.drive_id = $3 AND s.booth_id IS NOT NULL)
          OR b.id IN (SELECT zb.booth_id FROM drive_scope s JOIN zone_booths zb ON zb.zone_id = s.zone_id WHERE s.drive_id = $3)))
      SELECT b.part_no, b.name, z.id AS zone_id, z.name AS zone, z.number AS znum, nullif(trim(b.block), '') AS block, nullif(trim(b.${areaCol}), '') AS area, count(*)::int AS targeted,
-            count(*) FILTER (WHERE c.last_contacted_at >= $4::date AND c.last_contacted_at < $5::date + 1)::int AS completed
+            count(*) FILTER (WHERE ${visits
+              // spec task-visits V3: new tasks count this task's own visits; older tasks keep "any contact during the dates"
+              ? 'EXISTS (SELECT 1 FROM drive_visits dv WHERE dv.drive_id = $3 AND dv.voter_id = v.id)'
+              : 'c.last_contacted_at >= $4::date AND c.last_contacted_at < $5::date + 1'})::int AS completed
        FROM voters v
        LEFT JOIN voter_contacts c ON c.party_id = $1 AND c.ac_no = v.ac_no AND c.voter_id = v.id
        JOIN booths b ON b.id = v.booth_id
        LEFT JOIN zone_booths zb ON zb.party_id = $1 AND zb.booth_id = v.booth_id LEFT JOIN zones z ON z.id = zb.zone_id
-      WHERE v.ac_no = $2 AND v.status IN ('active','added') AND v.booth_id IN (SELECT id FROM scope)${seg}
+      WHERE v.ac_no = $2 AND v.status IN ('active','added') AND v.booth_id IN (SELECT id FROM scope) AND $4::date <= $5::date${seg}
       GROUP BY b.part_no, b.name, z.id, z.name, z.number, b.block, b.${areaCol} ORDER BY b.part_no`, params);
   // by zone, from the booths (zone number order, booths with no zone last)
   const zMap = new Map<string, { zone: string | null; znum: number | null; targeted: number; completed: number }>();
@@ -796,6 +823,7 @@ async function driveProgress(c: pg.PoolClient, m: Membership, areaCol: AreaCols[
   return {
     id: d.id, kind: d.kind, name: d.kind === 'other' ? d.custom_name : DRIVE_NAMES[d.kind], segment: d.segment, startsOn: d.starts_on, endsOn: d.ends_on, scope: d.scope,
     status, daysLeft, targeted, completed, pct: targeted ? Math.round((completed / targeted) * 1000) / 10 : 0,
+    mode: visits ? 'visits' : 'contacts', byVolunteer: await volunteerCounts(c, m, d, visits),
     byBooth: rb.rows.map((x) => ({ no: x.part_no, name: x.name, zoneId: x.zone_id, zone: x.zone ?? 'Unassigned', block: x.block, area: x.area, targeted: x.targeted, completed: x.completed })),
     byZone: r.rows.map((x) => ({ zone: x.zone ?? 'Unassigned', targeted: x.targeted, completed: x.completed, pct: x.targeted ? Math.round((x.completed / x.targeted) * 1000) / 10 : 0 })),
   };

@@ -375,3 +375,14 @@ tsc / eslint / jest / vitest → deploy demo → `eas update` + new APK only if 
   mode 'visits'). Server side (backend-v2: migrations/state/023_drive_visits.sql, lib/changes.ts, routes/admin.ts,
   routes/field.ts, test 99…z-task-visits) built, backend 425/425, NOT committed, NOT deployed: needs owner "OK migration",
   then pg_dump of demo_elvote_pb / demo_elvote_up, rehearse on a copy, apply, deploy the three files.
+
+## 2026-12-06 ~11:25 IST: per-task visits LIVE (owner "do it" after "OK migration" ask; "don't lose any customer and voter data")
+- Read-only data validation first (all teams): dashboard counters recounted per booth from raw tables → 0 of 1,208 booths wrong;
+  phones collected 14,177 (AC150) / 6,220 (AC361), 0 bad format; task targets = dashboard (first-time / senior / women);
+  past results: party votes ≈ 95% of booth totals (independents / NOTA not in the file; % uses the full total).
+- Backups: /root/backups/demo_elvote_{pb,up,core}-20261206-0552.dump (63 / 54 / 47 tables, verified) + elvote-v2-demo-api-20261206-0553.tgz.
+- Rehearsal on a restored pb copy: voters 482,960 / contacts 39,650 / tasks 21 / history 39,716 same before and after; 175 ms; re-run safe; copy dropped.
+- db:migrate (pb, up 023_drive_visits): existing tasks progress_mode = contacts (pb 21, up 4); new tasks default visits; drive_visits empty, RLS on.
+- Code: changes.ts, admin.ts, field.ts deployed, /health ok, no 500s. Fingerprint vs pre-migration snapshot: 81 tables identical;
+  only schema_migrations +1 (pb, up) and the new empty drive_visits tables.
+- Also today: R5 Trend booth card (results.ts totalVotes) deployed; banner in Facebook cover shape deployed.
