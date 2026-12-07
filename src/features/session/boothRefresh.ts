@@ -6,7 +6,8 @@
  */
 import { authApi } from '@/api/adminApi';
 import { api } from '@/api/client';
-import { keys, queryClient } from '@/features/data';
+import type { Booth } from '@/api/types';
+import { keys, queryClient, setOnBoothGone } from '@/features/data';
 import { i18n } from '@/i18n';
 import { useNotice } from '@/stores/notice';
 import { useOutbox } from '@/stores/outbox';
@@ -49,8 +50,12 @@ export async function refreshBooths(opts: { force?: boolean } = {}): Promise<Ref
   const cached = queryClient.getQueryCache().findAll({ queryKey: ['voters'] }).map((q) => Number(q.queryKey[1])).filter((n) => Number.isFinite(n));
   const waiting = useOutbox.getState().items.filter((w) => (w.mid ?? null) === mid && w.booth != null).map((w) => w.booth as number);
   const plan = boothRefreshPlan({ before, after, selected: usePrefs.getState().booth, cached, waiting });
+  // AB18: the saved booth list can be behind even when /me was already current (e.g. updated by another check).
+  const listed = queryClient.getQueryData<Booth[]>(keys.booths)?.map((b) => b.no).sort((a, b) => a - b);
+  const listStale = !!listed && listed.join(',') !== [...after].sort((a, b) => a - b).join(',');
+  if (listStale) void queryClient.invalidateQueries({ queryKey: keys.booths });
   if (plan.added.length || plan.removed.length) {
-    void queryClient.invalidateQueries({ queryKey: keys.booths });
+    if (!listStale) void queryClient.invalidateQueries({ queryKey: keys.booths });
     void queryClient.invalidateQueries({ queryKey: keys.tasks });
     const list = [...plan.added.map((n) => `+${n}`), ...plan.removed.map((n) => `−${n}`)].join(' ');
     useNotice.getState().show(i18n.t('ab.changed', { list }));
@@ -60,3 +65,6 @@ export async function refreshBooths(opts: { force?: boolean } = {}): Promise<Ref
   for (const b of plan.prefetch) void queryClient.prefetchQuery({ queryKey: keys.voters(b), queryFn: () => api.getVoters(b) }).catch(() => undefined);
   return plan;
 }
+
+// spec admin-booths AB18: a booth the server refuses → check the booths at once (moves off it, lists only held booths).
+setOnBoothGone(() => { void refreshBooths({ force: true }); });

@@ -10,6 +10,7 @@ import { colors, spacing } from '@/design/tokens';
  * (the old text blamed the internet for every failure).
  */
 export function loadErrorText(t: TFunction, err: unknown): string {
+  if (err instanceof ApiError && err.code === 'booth_forbidden') return t('ab.notYours'); // spec admin-booths AB18
   if (err instanceof ApiError && err.status > 0) return t('common.loadErrorCode', { code: err.status });
   if (err instanceof ApiError || err instanceof TypeError) return t('common.noInternet');
   return t('common.loadError');

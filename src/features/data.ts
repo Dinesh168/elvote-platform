@@ -7,6 +7,7 @@ import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
+import { ApiError } from '@/api/http';
 import { applyPatch } from '@/api/mock/mockApi';
 import type { Booth, Voter, VoterPatch } from '@/api/types';
 import { requestSync, setOnSynced, useSyncState } from '@/features/sync/engine';
@@ -90,11 +91,31 @@ function withPending(booth: number, list: Voter[]): Voter[] {
   return list;
 }
 
+/** spec admin-booths AB18: the server says this booth is no longer the volunteer's (403 booth_forbidden). */
+const isBoothGone = (e: unknown) => e instanceof ApiError && e.code === 'booth_forbidden';
+let onBoothGone: (() => void) | null = null;
+/** The booth check registers here (no import cycle): it reloads the booths and moves off the removed one. */
+export const setOnBoothGone = (f: (() => void) | null) => { onBoothGone = f; };
+export function noteBoothGone(e: unknown) { if (isBoothGone(e)) onBoothGone?.(); }
+/** AB18: a removed booth is not retried (it will not come back); other failures retry twice as before. */
+export const votersRetry = (count: number, e: unknown) => !isBoothGone(e) && count < 2;
+
 export const useVoters = (booth: number) => {
   const regional = useRegionalData();
   const select = useCallback((list: Voter[]) => list.map((v) => localizeVoter(v, regional)), [regional]);
   // booth 0 = no booth picked (admin pages of a zone or the whole assembly): nothing to load.
-  return useQuery({ queryKey: keys.voters(booth), queryFn: async () => withPending(booth, await api.getVoters(booth)), select, enabled: booth > 0 });
+  return useQuery({
+    queryKey: keys.voters(booth),
+    queryFn: async () => {
+      try {
+        return withPending(booth, await api.getVoters(booth));
+      } catch (e) {
+        noteBoothGone(e);
+        throw e;
+      }
+    },
+    select, enabled: booth > 0, retry: votersRetry,
+  });
 };
 
 function patchCache(booth: number, id: string, patch: VoterPatch) {

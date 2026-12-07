@@ -22,6 +22,10 @@
 | TC-AB-18 | AB3, AB7, AB9, AB12, AB16 | Admin booth sheet (rendered). | Summary "Add · Remove"; unsent warning + "Remove anyway"; crowded line; tasks line; Save sends `before`; empty list disables Save. | ui |
 | TC-AB-19 | AB15, D4 | Team page: Booths button hidden when `editBooths` is off or for admins; shown for approved volunteers. | As described. | ui |
 | TC-AB-20 | all | Owner on the live site / phone, AC 151 demo: admin adds and removes a booth for a test volunteer; volunteer's phone shows the new booth without restarting (push or reopen); removed booth's voters gone; offline mark made before removal is saved. | As described. | manual |
+| TC-AB-21 | AB18 | Booth chooser opened; saved list has 1, 2, 3; the volunteer now holds only 3. | Only booth 3 listed; a booth check is asked for (forced). | ui |
+| TC-AB-22 | AB18 | Voter list refused with 403 `booth_forbidden`. | Booth check runs at once; no retry; text "This booth is no longer yours…" (not the 403 text). Other errors unchanged. | unit |
+| TC-AB-23 | AB18 | App open in volunteer mode for 10 minutes. | Booth check on open, then every 5 minutes; stops when closed. | unit |
+| TC-AB-24 | AB18 | Owner: remove a booth while the volunteer's app stays open on that booth. | Within 5 minutes (or on opening the chooser / reopening) the booth disappears and the screen moves to a remaining booth. | manual |
 
 ## Results (2026-12-07)
 - TC-AB-1 … TC-AB-14: **pass** (`backend-v2/test/99zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-admin-booths.test.ts`, written first; all 12 failed before the code — TC-AB-1 reproduced the live approve bug). Server 448/448.
@@ -29,3 +33,4 @@
 - TC-SB-5 updated (admin limit 50), TC-SB-10 / TC-SB-14 updated (`before` sent), TC-SB-15 retired (it guarded the previous release only).
 - Migration 019 rehearsed on a restored copy of production core (2026-12-07 17:06 UTC): existing tables identical, 496 open history rows = 496 held booths, 0 missing, second run harmless; copy dropped.
 - TC-AB-20: owner, after deploy.
+- TC-AB-21 … TC-AB-23 (AB18): **pass** (`src/features/common/boothSheet.test.tsx`, `src/features/session/boothGone.test.ts`, written first). App 392/392 (twice). TC-AB-24: owner.

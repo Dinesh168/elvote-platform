@@ -84,6 +84,18 @@ voter data on phones that no longer need it, and with the 17 risks found on 2026
 ### AB17 Dashboard counts only approved booths (issue #17)
 - Volunteers per booth (map, workers) count only approved booths, not booths someone only asked for.
 
+### AB18 Removed booths are never offered (owner 2026-12-07, after testing: "he should not get those option itself")
+- Bug: the volunteer's booth chooser showed a saved list; if the app did not notice the change (notification missed, app
+  never left the screen, update not yet applied), booths 1 and 2 were still offered and opening one said
+  "Could not load (the server answered 403)".
+- Fix: (a) opening the booth chooser reloads the booths first and it lists only booths the volunteer holds now (saved
+  list when offline); (b) a booth refused by the server (403 `booth_forbidden`) reloads the booths at once, moves to a
+  booth they still have, and says "This booth is no longer yours" (no retries); (c) while the app is open the booths are
+  re-checked every 5 minutes.
+- Acceptance: Given booths 1 and 2 were removed, When the volunteer opens the chooser, Then 1 and 2 are not listed;
+  When the screen was still on booth 1, Then it moves to booth 3 with the message, not the 403 text.
+- App only; no server or data change.
+
 ## Data / API changes
 - Core migration `019_booth_history.sql`: new table `membership_booth_history (id, membership_id, part_no, from_at,
   to_at, added_by, removed_by)`; open rows back-filled for every booth held today (from = decision time). No change to

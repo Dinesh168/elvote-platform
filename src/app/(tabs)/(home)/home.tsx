@@ -15,7 +15,6 @@ import {
   bandVoterPct, HOUSE_SHORTCUT, houseBandCounts, houseBandVoters, houseList, housePhone, SHORTCUT_FILTER, shortcutCounts, voterHouseKeys, type ShortcutKey,
 } from '@/features/easy/logic';
 import { inWhere, useWhereFor, WhereBar } from '@/features/easy/WhereBar';
-import { ProgressCard } from '@/features/home/Progress';
 import { useFeature } from '@/features/session/customer';
 import { TeamBanner } from '@/features/shell/TeamBanner';
 import { TeamBar } from '@/features/shell/TeamBar';
@@ -65,7 +64,7 @@ export default function HomeScreen() {
       <WhereBar voters={all} />
       {/* spec dec06-fixes I4: directions to the booth (pick one if several) */}
       <DirectionsButton />
-      <ProgressCard booth={booth} />
+      {/* spec home-progress-card HP1 (owner 2026-12-07): no today's-target / last-result / streak / rank card. */}
       {/* spec phones-meetings-search A5: no team meetings for volunteers (was: today's event) */}
 
       {/* spec web-house-task-ist H1: no "Go to a house" / "Open last house" buttons; houses open from the Houses tiles and Voters. */}

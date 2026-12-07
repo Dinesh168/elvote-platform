@@ -72,7 +72,7 @@ and as the volunteer (easy, role-based). Voter slip stays optional. Designs appr
 ### W2 Insights links
 - Trend card "N booths lost by under 50 votes" → Results map with that filter.
 
-### G1 Today's target ring (volunteer)
+### G1 Today's target ring (volunteer) — removed from Home 2026-12-07 (spec home-progress-card HP1)
 - `GET /v1/m/:mid/my-progress` → `{ today, target, streak, rank, teamSize, badges[] }`.
   - today = distinct voters this user marked today (India time); target = team daily target (default 25).
   - streak = consecutive days (ending today or yesterday) with ≥ 1 voter marked.
