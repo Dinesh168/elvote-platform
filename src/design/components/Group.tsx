@@ -47,14 +47,16 @@ export interface RowProps {
   last?: boolean;
   a11yLabel?: string;
   titleColor?: string;
+  /** Buttons in their own bar under the text, outside the row's tap area (spec admin-booths AB19). */
+  actions?: ReactNode;
 }
 
 /** Grouped-list row. The hairline divider is inset to start after the leading element. */
-export function Row({ title, subtitle, value, leading, trailing, chevron, onPress, last, a11yLabel, titleColor }: RowProps) {
+export function Row({ title, subtitle, value, leading, trailing, chevron, onPress, last, a11yLabel, titleColor, actions }: RowProps) {
   const body = (
     <>
       {leading}
-      <View style={[s.inner, !last && s.divider]}>
+      <View style={[s.inner, !last && !actions && s.divider]}>
         <View style={s.texts}>
           <AppText variant="body" color={titleColor ?? colors.text} numberOfLines={2}>
             {title}
@@ -75,8 +77,7 @@ export function Row({ title, subtitle, value, leading, trailing, chevron, onPres
       </View>
     </>
   );
-  if (!onPress) return <View style={s.row}>{body}</View>;
-  return (
+  const main = !onPress ? <View style={s.row}>{body}</View> : (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={a11yLabel ?? [title, subtitle, value].filter(Boolean).join(', ')}
@@ -85,6 +86,13 @@ export function Row({ title, subtitle, value, leading, trailing, chevron, onPres
     >
       {body}
     </Pressable>
+  );
+  if (!actions) return main;
+  return (
+    <View style={s.withActions}>
+      {main}
+      <View style={[s.actions, !last && s.divider]}>{actions}</View>
+    </View>
   );
 }
 
@@ -108,5 +116,7 @@ const s = StyleSheet.create({
   inner: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, alignSelf: 'stretch', minHeight: touch.row, paddingRight: spacing.lg, paddingVertical: 8 },
   divider: { borderBottomWidth: hairline, borderBottomColor: colors.separator },
   texts: { flex: 1, minWidth: 0 },
+  withActions: { backgroundColor: colors.surface },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginLeft: spacing.lg, paddingRight: spacing.lg, paddingBottom: spacing.md },
   square: { width: 30, height: 30, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
 });

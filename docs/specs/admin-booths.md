@@ -96,6 +96,20 @@ voter data on phones that no longer need it, and with the 17 risks found on 2026
   When the screen was still on booth 1, Then it moves to booth 3 with the message, not the 403 text.
 - App only; no server or data change.
 
+### AB19 Team list row laid out properly (owner 2026-12-07: "volunteer card is messed up - not proper")
+- Bug: after AB15 each approved row on a phone held Call + Booths + Disable beside the text, which squeezed the name,
+  booths, today/total and last-sync lines into a narrow column.
+- Fix (layout only, every action kept):
+  - Phone / narrow web: the text uses the full row width; the buttons sit in their own bar under the text, equal widths
+    (Call · Booths · Disable/Enable for volunteers; Call only for admins). The bar is outside the row's tap area, so a
+    tap between buttons does not open the summary. Tapping the text still opens the summary.
+  - Wide web table: the Booth column shows the numbers with the Booths button; Access holds only Disable / Enable; Call
+    stays in its own column.
+- Acceptance: Given an approved volunteer Suraj, When the Team page shows Volunteers on a phone, Then an action bar under
+  his row holds Call Suraj, Booths Suraj, Disable Suraj and none of them is inside the row's tappable area; Boss (admin)
+  has only Call. On the wide table Booths Suraj sits in the Booth column and Access has only Disable.
+- App only; no server or data change.
+
 ## Data / API changes
 - Core migration `019_booth_history.sql`: new table `membership_booth_history (id, membership_id, part_no, from_at,
   to_at, added_by, removed_by)`; open rows back-filled for every booth held today (from = decision time). No change to

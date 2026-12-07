@@ -47,8 +47,9 @@ export default function Team() {
   // spec volunteer-summary A1: an approved person opens their summary; calling stays one tap on the row.
   const [summary, setSummary] = useState<TeamMember | null>(null);
   const dial = (p: TeamMember) => void Linking.openURL(`tel:${p.mobile}`);
-  const callButton = (p: TeamMember) => (p.mobile ? (
-    <Button kind="plain" compact icon={<Icon name="call" size={18} color={colors.accent} />} label={t('vsum.call')} a11yLabel={t('vsum.callName', { name: p.name })} onPress={() => dial(p)} />
+  // spec admin-booths AB19: in the phone row's action bar (`bar`) the buttons are tinted and share the width equally.
+  const callButton = (p: TeamMember, bar?: boolean) => (p.mobile ? (
+    <Button kind={bar ? 'tinted' : 'plain'} style={bar ? s.barBtn : undefined} compact icon={<Icon name="call" size={18} color={colors.accent} />} label={t('vsum.call')} a11yLabel={t('vsum.callName', { name: p.name })} onPress={() => dial(p)} />
   ) : null);
   // spec disable-volunteer D1: disable (after confirm) / enable a volunteer.
   const [disabling, setDisabling] = useState<TeamMember | null>(null);
@@ -60,10 +61,10 @@ export default function Team() {
       (e: Error) => setPauseErr(e.message),
     );
   };
-  const pauseButton = (p: TeamMember) => (p.role !== 'volunteer' ? null : p.paused ? (
-    <Button kind="success" compact label={t('dv.enable')} a11yLabel={`${t('dv.enable')} ${p.name}`} onPress={() => setPaused(p, false)} />
+  const pauseButton = (p: TeamMember, bar?: boolean) => (p.role !== 'volunteer' ? null : p.paused ? (
+    <Button kind="success" style={bar ? s.barBtn : undefined} compact label={t('dv.enable')} a11yLabel={`${t('dv.enable')} ${p.name}`} onPress={() => setPaused(p, false)} />
   ) : (
-    <Button kind="plain" compact label={t('dv.disable')} a11yLabel={`${t('dv.disable')} ${p.name}`} onPress={() => setDisabling(p)} />
+    <Button kind={bar ? 'tinted' : 'plain'} style={bar ? s.barBtn : undefined} compact label={t('dv.disable')} a11yLabel={`${t('dv.disable')} ${p.name}`} onPress={() => setDisabling(p)} />
   ));
   const q = useQuery({ queryKey: ['team', mid, tab, search], queryFn: () => adminApi.team(mid, tab, search || undefined), enabled: !!mid });
   const pendingQ = useQuery({ queryKey: ['team', mid, 'pending', ''], queryFn: () => adminApi.team(mid, 'pending'), enabled: !!mid });
@@ -88,14 +89,21 @@ export default function Team() {
   // spec admin-booths AB15 / D4: approved volunteers' booths, unless the provider switched it off for this team.
   const boothsOn = m?.features?.editBooths !== false;
   const [boothsFor, setBoothsFor] = useState<TeamMember | null>(null);
-  const boothButton = (p: TeamMember) => (p.role === 'volunteer' && boothsOn ? (
-    <Button kind="plain" compact label={t('ab.button')} a11yLabel={`${t('ab.button')} ${p.name}`} onPress={() => setBoothsFor(p)} />
+  const boothButton = (p: TeamMember, bar?: boolean) => (p.role === 'volunteer' && boothsOn ? (
+    <Button kind={bar ? 'tinted' : 'plain'} style={bar ? s.barBtn : undefined} compact label={t('ab.button')} a11yLabel={`${t('ab.button')} ${p.name}`} onPress={() => setBoothsFor(p)} />
   ) : null);
   const press = (p: TeamMember) => (tab === 'pending' ? setOpen(p) : tab === 'approved' && vsumOn ? setSummary(p) : p.mobile ? dial(p) : undefined);
   const cols: Column<TeamMember>[] = [
     { key: 'name', label: t('admin.col.name'), value: (p) => p.name, flex: 2 },
     { key: 'mobile', label: t('admin.col.mobile'), value: (p) => (p.mobile ? `+91 ${p.mobile}` : '—'), flex: 1.4 },
-    { key: 'booths', label: t('admin.col.booth'), value: (p) => p.booths.join(', '), flex: 1.2 },
+    { key: 'booths', label: t('admin.col.booth'), value: (p) => p.booths.join(', '), flex: tab === 'approved' ? 1.6 : 1.2,
+      // spec admin-booths AB19: the Booths button sits next to the numbers it changes.
+      ...(tab === 'approved' ? { render: (p: TeamMember) => (
+        <View style={s.acts} testID={`team-booth-${p.membershipId}`}>
+          <AppText variant="callout" style={s.flex} numberOfLines={2}>{p.booths.join(', ')}</AppText>
+          {boothButton(p)}
+        </View>
+      ) } : {}) },
     ...(tab === 'approved'
       ? [
           { key: 'today', label: t('admin.col.today'), value: (p: TeamMember) => p.contactedToday, align: 'right' as const },
@@ -103,7 +111,7 @@ export default function Team() {
           // Sync-modes S9: last sync and changes still on the volunteer's phone (as reported at their last sync).
           { key: 'sync', label: t('admin.col.lastSync'), flex: 1.3, value: (p: TeamMember) => p.lastSyncAt ?? '', render: (p: TeamMember) => <AppText variant="callout" tabular>{p.lastSyncAt ? ago(p.lastSyncAt) : t('admin.col.neverSynced')}</AppText> },
           { key: 'unsent', label: t('admin.col.unsent'), value: (p: TeamMember) => p.unsent ?? 0, align: 'right' as const, render: (p: TeamMember) => <AppText variant="callout" tabular color={p.unsent ? colors.warning : colors.text}>{String(p.unsent ?? 0)}</AppText> },
-          { key: 'access', label: t('dv.access'), sortable: false, flex: 1.2, value: (p: TeamMember) => (p.paused ? 1 : 0), render: (p: TeamMember) => <View style={s.acts}>{boothButton(p)}{pauseButton(p)}</View> },
+          { key: 'access', label: t('dv.access'), sortable: false, flex: 1, value: (p: TeamMember) => (p.paused ? 1 : 0), render: (p: TeamMember) => <View style={s.acts} testID={`team-access-${p.membershipId}`}>{pauseButton(p)}</View> },
           { key: 'call', label: t('vsum.call'), sortable: false, flex: 1, value: () => '', render: (p: TeamMember) => callButton(p) },
         ]
       : tab === 'rejected'
@@ -168,7 +176,11 @@ export default function Team() {
                       onPress={() => void adminApi.approve(mid, p.membershipId, p.booths).then(() => qc.invalidateQueries({ queryKey: ['team', mid] }))} />
                   ) : null}
                 </View>
-              ) : tab === 'approved' ? <View style={s.acts}>{callButton(p)}{boothButton(p)}{pauseButton(p)}</View> : undefined}
+              ) : undefined}
+              // spec admin-booths AB19: Call · Booths · Disable in a bar under the text, outside the row's tap area.
+              actions={tab === 'approved' && (p.mobile || p.role === 'volunteer') ? (
+                <View style={s.bar} testID={`team-actions-${p.membershipId}`}>{callButton(p, true)}{boothButton(p, true)}{pauseButton(p, true)}</View>
+              ) : undefined}
               onPress={tab === 'pending' ? undefined : tab === 'approved' && vsumOn ? () => setSummary(p) : p.mobile ? () => dial(p) : undefined}
               last={i === sec.rows.length - 1}
             />
@@ -245,6 +257,8 @@ function ApproveSheet({ mid, member, onDone }: { mid: string; member: TeamMember
 
 const s = themed(() => StyleSheet.create({
   acts: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  bar: { flex: 1, flexDirection: 'row', gap: spacing.sm },
+  barBtn: { flex: 1 },
   tableGap: { marginTop: spacing.xl },
   pad: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, gap: spacing.md },
   empty: { padding: spacing.xxl },

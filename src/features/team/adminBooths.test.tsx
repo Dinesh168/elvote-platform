@@ -1,6 +1,6 @@
-/** TC-AB-17 … TC-AB-19 (docs/test-cases/admin-booths.md): the admin's booth sheet and the Booths button. */
+/** TC-AB-17 … TC-AB-19, TC-AB-25 (docs/test-cases/admin-booths.md): the admin's booth sheet and the Booths button. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react-native';
+import { cleanup, fireEvent, render as rtlRender, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import en from '@/i18n/en.json';
@@ -9,8 +9,12 @@ import pa from '@/i18n/pa.json';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => false },
-  useLocalSearchParams: () => ({}), usePathname: () => '/admin/team', Link: () => null,
+  useLocalSearchParams: () => ({}), usePathname: () => '/admin/team', Link: () => null, useFocusEffect: () => undefined,
 }));
+
+// TC-AB-25: the wide web table is switched on per test; everything else keeps the real layout.
+let mockWide = false;
+jest.mock('@/design/layout', () => ({ ...jest.requireActual('@/design/layout'), useWide: () => mockWide }));
 
 const MAP = [31, 32, 33, 97].map((no) => ({ no, name: `Booth school ${no}`, zone: null, lat: null, lng: null, total: 0, met: 0, our: 0, target: 0, opp: 0, strength: 'M', pct: 0, workers: 0, contact: null, result: null }));
 const person = (membershipId: string, name: string, booths: number[], role: 'admin' | 'volunteer' = 'volunteer') => ({
@@ -24,6 +28,7 @@ const mockApi: Record<string, jest.Mock> = {
   map: jest.fn(async () => MAP),
   boothInfo: jest.fn(async () => INFO),
   setBooths: jest.fn(async () => ({ booths: [31, 32, 97], added: [97], removed: [33] })),
+  volunteerSummary: jest.fn(async () => ({})),
 };
 jest.mock('@/api/adminApi', () => {
   const handler = { get: (_: unknown, k: string) => mockApi[k] ?? (async () => (k.endsWith('s') ? [] : {})) };
@@ -47,7 +52,7 @@ const asAdmin = (features: Record<string, boolean> = {}) => useSession.setState(
   mode: 'admin', membershipId: 'mA',
   me: { user: { id: 'uA', name: 'Boss', mobile: '9000000002' }, memberships: [{ id: 'mA', role: 'admin', status: 'approved', partyName: 'INC', stateCode: 'PB', acNo: 151, acName: 'Kharar', booths: [], features }] } as never,
 });
-afterEach(async () => { await cleanup(); qc?.clear(); Object.values(mockApi).forEach((f) => f.mockClear()); });
+afterEach(async () => { mockWide = false; await cleanup(); qc?.clear(); Object.values(mockApi).forEach((f) => f.mockClear()); });
 
 describe('admin booths (app)', () => {
   it('TC-AB-17 the refused-change text says the booth is no longer yours and to show the admin (AB4)', () => {
@@ -101,5 +106,32 @@ describe('admin booths (app)', () => {
     await fireEvent.press((await screen.findAllByText(en.admin.approved))[0]);
     await waitFor(() => expect(screen.getByText('Suraj')).toBeTruthy());
     expect(screen.queryByLabelText('Booths Suraj')).toBeNull();
+  });
+
+  it('TC-AB-25 Team row: buttons in a bar under the text, outside the row tap; wide table puts Booths in the Booth column (AB19)', async () => {
+    asAdmin();
+    await render(<Team />);
+    await fireEvent.press((await screen.findAllByText(en.admin.approved))[0]);
+    const bar = await screen.findByTestId('team-actions-m-suraj');
+    for (const l of ['Call Suraj', 'Booths Suraj', 'Disable Suraj']) expect(within(bar).getByLabelText(l)).toBeTruthy();
+    const row = screen.getByLabelText(/^Suraj, /);
+    expect(within(row).queryByLabelText('Booths Suraj')).toBeNull();
+    expect(within(row).queryByLabelText('Call Suraj')).toBeNull();
+    const boss = screen.getByTestId('team-actions-m-admin');
+    expect(within(boss).getByLabelText('Call Boss')).toBeTruthy();
+    expect(within(boss).queryByLabelText(/^(Booths|Disable) Boss$/)).toBeNull();
+    await fireEvent.press(screen.getByText('Suraj'));
+    await waitFor(() => expect(mockApi.volunteerSummary).toHaveBeenCalledWith('mA', 'm-suraj', expect.anything()));
+    await cleanup();
+    qc?.clear();
+    mockWide = true;
+    await render(<Team />);
+    await fireEvent.press((await screen.findAllByText(en.admin.approved))[0]);
+    const cell = await screen.findByTestId('team-booth-m-suraj');
+    expect(within(cell).getByText('31, 32, 33')).toBeTruthy();
+    expect(within(cell).getByLabelText('Booths Suraj')).toBeTruthy();
+    const access = screen.getByTestId('team-access-m-suraj');
+    expect(within(access).getByLabelText('Disable Suraj')).toBeTruthy();
+    expect(within(access).queryByLabelText('Booths Suraj')).toBeNull();
   });
 });

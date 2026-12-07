@@ -26,6 +26,7 @@
 | TC-AB-22 | AB18 | Voter list refused with 403 `booth_forbidden`. | Booth check runs at once; no retry; text "This booth is no longer yours…" (not the 403 text). Other errors unchanged. | unit |
 | TC-AB-23 | AB18 | App open in volunteer mode for 10 minutes. | Booth check on open, then every 5 minutes; stops when closed. | unit |
 | TC-AB-24 | AB18 | Owner: remove a booth while the volunteer's app stays open on that booth. | Within 5 minutes (or on opening the chooser / reopening) the booth disappears and the screen moves to a remaining booth. | manual |
+| TC-AB-25 | AB19 | Team page, Volunteers tab: phone layout and wide table. | Phone: action bar under each row (Call, Booths, Disable for a volunteer; Call only for an admin), not inside the row's tap area; tapping the name opens the summary. Wide: Booths button in the Booth column, Access has only Disable. | ui |
 
 ## Results (2026-12-07)
 - TC-AB-1 … TC-AB-14: **pass** (`backend-v2/test/99zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-admin-booths.test.ts`, written first; all 12 failed before the code — TC-AB-1 reproduced the live approve bug). Server 448/448.
@@ -34,3 +35,4 @@
 - Migration 019 rehearsed on a restored copy of production core (2026-12-07 17:06 UTC): existing tables identical, 496 open history rows = 496 held booths, 0 missing, second run harmless; copy dropped.
 - TC-AB-20: owner, after deploy.
 - TC-AB-21 … TC-AB-23 (AB18): **pass** (`src/features/common/boothSheet.test.tsx`, `src/features/session/boothGone.test.ts`, written first). App 392/392 (twice). TC-AB-24: owner.
+- TC-AB-25 (AB19): **pass** (`src/features/team/adminBooths.test.tsx`, written first; failed with no action bar before the fix). App 393/393; tsc clean; eslint clean on changed files.
