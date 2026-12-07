@@ -234,7 +234,7 @@ export async function customerRoutes(app: FastifyInstance) {
   /** Change role, booths, or remove a person from one customer. */
   app.patch('/v1/admin/memberships/:id', async (req) => {
     const { id } = parse(z.object({ id: Uuid }), req.params);
-    const b = parse(z.object({ reason: Reason, role: z.enum(['admin', 'volunteer']).optional(), booths: z.array(PartNo).min(1).max(20).optional(), remove: z.literal(true).optional() }).strict(), req.body);
+    const b = parse(z.object({ reason: Reason, role: z.enum(['admin', 'volunteer']).optional(), booths: z.array(PartNo).min(1).max(1000).optional(), remove: z.literal(true).optional() }).strict(), req.body); // super-admin-booths SB7: no limit
     const m = await core.query<{ user_id: string; role: string; party_constituency_id: string; state_code: string; ac_no: number }>(
       `SELECT m.user_id, m.role, m.party_constituency_id, trim(pc.state_code) AS state_code, pc.ac_no FROM memberships m JOIN party_constituencies pc ON pc.id = m.party_constituency_id WHERE m.id = $1`, [id]);
     if (!m.rowCount) throw notFound();

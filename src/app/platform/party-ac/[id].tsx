@@ -9,6 +9,8 @@ import { AppText, Button, Field, Group, Icon, LargeTitle, Row, Screen, Segmented
 import { colors, spacing } from "@/design/tokens";
 import { QueryState } from '@/features/common/QueryState';
 import { firebaseOn } from '@/features/auth/firebaseAuth';
+import { othersByBooth } from '@/features/platform/boothPick';
+import { BoothEditor, BoothSelect } from '@/features/platform/BoothSelect';
 
 /** One party in one AC: max zones, status, admins, and the guarded "clear data" action. */
 export default function PartyAc() {
@@ -21,11 +23,11 @@ export default function PartyAc() {
   const people = useQuery({ queryKey: ['members', id], queryFn: () => platformApi.members(id), enabled: !!id });
   const cust = useQuery({ queryKey: ['customer', id], queryFn: () => platformApi.customer(id), enabled: !!id });
   const [role, setRole] = useState<'admin' | 'volunteer'>('volunteer');
-  const [boothsText, setBoothsText] = useState('');
+  // spec super-admin-booths SB1/SB3: booths are picked from the assembly's list (no typing).
+  const [addBooths, setAddBooths] = useState<number[]>([]);
   const [editing, setEditing] = useState<TeamPerson | null>(null);
   const [removing, setRemoving] = useState<TeamPerson | null>(null);
   const [access, setAccess] = useState<TeamPerson | null>(null);
-  const parseBooths = (x: string) => [...new Set(x.split(/[\s,]+/).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
   const [name, setName] = useState('');
   const [mobile, setMobile] = useState('');
   const [email, setEmail] = useState('');
@@ -94,7 +96,7 @@ export default function PartyAc() {
                     <Button kind="plain" compact label={t('easy.sa.access')} a11yLabel={`${t('easy.sa.access')} ${p.name}`} onPress={() => setAccess(p)} />
                     {r === 'volunteer' ? (
                       <Button kind="plain" compact label={t('steam.booths')} a11yLabel={`${t('steam.booths')} ${p.name}`}
-                        onPress={() => { setEditing(p); setBoothsText(p.booths.join(', ')); }} />
+                        onPress={() => setEditing(p)} />
                     ) : null}
                     <Pressable accessibilityRole="button" accessibilityLabel={`${t('steam.remove')} ${p.name}`} hitSlop={8} onPress={() => setRemoving(p)}>
                       <Icon name="close-circle" size={22} color={colors.textSecondary} />
@@ -117,14 +119,14 @@ export default function PartyAc() {
             <Field label={t('platform.mobile')} prefix="+91" value={mobile} keyboardType="number-pad" onChangeText={(x) => setMobile(x.replace(/\D/g, '').slice(0, 10))} />
           )}
           {role === 'volunteer' ? (
-            <Field label={t('steam.booths')} value={boothsText} onChangeText={setBoothsText} keyboardType="numbers-and-punctuation" hint={t('steam.boothsHint')} />
+            <BoothSelect state={pa.stateCode} acNo={pa.acNo} value={addBooths} onChange={setAddBooths} others={othersByBooth(people.data ?? [])} testID="add-booths" />
           ) : null}
           <Button kind="filled" label={role === 'admin' ? t('platform.addAdmin') : t('steam.addVolunteer')}
-            disabled={name.trim().length < 2 || (byEmail ? !emailOk : mobile.length !== 10) || (role === 'volunteer' && !parseBooths(boothsText).length)}
+            disabled={name.trim().length < 2 || (byEmail ? !emailOk : mobile.length !== 10) || (role === 'volunteer' && !addBooths.length)}
             onPress={() => {
               const who = byEmail ? { email: email.trim() } : { mobile };
-              const done = () => { setName(''); setMobile(''); setEmail(''); setBoothsText(''); setMsg({ ok: true, text: t('admin.saved') }); refresh(); };
-              void (role === 'admin' ? platformApi.addAdmin(who, name.trim(), pa.id) : platformApi.addVolunteer(who, name.trim(), pa.id, parseBooths(boothsText))).then(done, fail);
+              const done = () => { setName(''); setMobile(''); setEmail(''); setAddBooths([]); setMsg({ ok: true, text: t('admin.saved') }); refresh(); };
+              void (role === 'admin' ? platformApi.addAdmin(who, name.trim(), pa.id) : platformApi.addVolunteer(who, name.trim(), pa.id, addBooths)).then(done, fail);
             }} />
         </View>
       </Group>
@@ -150,11 +152,14 @@ export default function PartyAc() {
           </>
         ) : null}
       </Sheet>
-      <Sheet visible={!!editing} title={editing?.name ?? ''} onClose={() => setEditing(null)} footer={t('steam.boothsHint')}>
+      {/* spec super-admin-booths SB2/SB5/SB6: tick booths, see Add / Remove and the unsent warning, then save. */}
+      <Sheet visible={!!editing} title={editing?.name ?? ''} onClose={() => setEditing(null)}>
         <View style={s.form}>
-          <Field label={t('steam.booths')} value={boothsText} onChangeText={setBoothsText} keyboardType="numbers-and-punctuation" />
-          <Button kind="filled" label={t('admin.save')} disabled={!parseBooths(boothsText).length}
-            onPress={() => editing && void platformApi.setMemberBooths(pa.id, editing.membershipId, parseBooths(boothsText)).then(() => { setEditing(null); setMsg({ ok: true, text: t('admin.saved') }); refresh(); }, fail)} />
+          {editing ? (
+            <BoothEditor key={editing.membershipId} state={pa.stateCode} acNo={pa.acNo} name={editing.name} current={editing.booths}
+              others={othersByBooth(people.data ?? [], editing.membershipId)} unsent={editing.unsent} lastSyncAt={editing.lastSyncAt}
+              onSave={(b) => platformApi.setMemberBooths(pa.id, editing.membershipId, b).then(() => { setEditing(null); setMsg({ ok: true, text: t('admin.saved') }); refresh(); })} />
+          ) : null}
         </View>
       </Sheet>
       <Sheet visible={!!removing} title={t('steam.removeTitle', { name: removing?.name ?? '' })} onClose={() => setRemoving(null)} footer={t('steam.removeHint')}>

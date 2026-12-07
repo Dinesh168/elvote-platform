@@ -8,6 +8,8 @@ import { AppText, Button, ChoiceRow, DataTable, Field, Group, Icon, LargeTitle, 
 import { useWide } from '@/design/layout';
 import { colors, fonts, radius, spacing } from '@/design/tokens';
 import { QueryState } from '@/features/common/QueryState';
+import { othersByBooth } from '@/features/platform/boothPick';
+import { BoothEditor } from '@/features/platform/BoothSelect';
 
 type RoleF = 'all' | 'admin' | 'volunteer' | 'super' | 'blocked';
 const PAGE = 50;
@@ -116,7 +118,6 @@ function StatusChip({ u }: { u: AdminUser }) {
 function UserSheet({ user, onClose, onChanged }: { user: AdminUser; onClose: () => void; onChanged: (u: AdminUser | null) => void }) {
   const { t } = useTranslation();
   const [reason, setReason] = useState('');
-  const [booths, setBooths] = useState<Record<string, string>>({});
   const [mobile, setMobile] = useState(user.mobile ?? '');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -171,17 +172,27 @@ function UserSheet({ user, onClose, onChanged }: { user: AdminUser; onClose: () 
                 onPress={() => void run(() => platformApi.updateMembership(m.id, { reason: reason.trim(), remove: true }), t('users.removed'))} />
             </View>
             {m.role === 'volunteer' ? (
-              <View style={s.row}>
-                <View style={s.flex}><Field label={t('users.booths')} value={booths[m.id] ?? m.booths.join(', ')} onChangeText={(x) => setBooths({ ...booths, [m.id]: x.replace(/[^\d, ]/g, '') })} /></View>
-                <Button kind="tinted" compact disabled={!ok || busy || booths[m.id] === undefined} label={t('users.saveBooths')} style={s.saveBooths}
-                  onPress={() => void run(() => platformApi.updateMembership(m.id, { reason: reason.trim(), booths: (booths[m.id] ?? '').split(/[ ,]+/).filter(Boolean).map(Number) }), t('users.boothsSaved'))} />
-              </View>
+              <VolunteerBooths m={m} name={user.name} blocked={!ok || busy}
+                onSave={(b) => run(() => platformApi.updateMembership(m.id, { reason: reason.trim(), booths: b }), t('users.boothsSaved'))} />
             ) : null}
           </View>
         ))}
         {msg ? <AppText variant="callout" color={msg.ok ? colors.success : colors.danger}>{msg.text}</AppText> : null}
       </View>
     </Sheet>
+  );
+}
+
+/**
+ * spec super-admin-booths SB4: the person's booths in one team, picked from the assembly's list. Who else has each booth and
+ * the phone's unsent changes come from the team list. The reason above is still required (blocked until given).
+ */
+function VolunteerBooths({ m, name, blocked, onSave }: { m: AdminUser['memberships'][number]; name: string; blocked: boolean; onSave: (b: number[]) => Promise<unknown> }) {
+  const team = useQuery({ queryKey: ['members', m.partyAcId], queryFn: () => platformApi.members(m.partyAcId) });
+  const me = team.data?.find((p) => p.membershipId === m.id);
+  return (
+    <BoothEditor key={m.booths.join(',')} state={m.stateCode} acNo={m.acNo} name={name} current={m.booths}
+      others={othersByBooth(team.data ?? [], m.id)} unsent={me?.unsent} lastSyncAt={me?.lastSyncAt} blocked={blocked} onSave={onSave} />
   );
 }
 

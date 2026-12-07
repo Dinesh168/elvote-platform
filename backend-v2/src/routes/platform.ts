@@ -248,18 +248,21 @@ export async function platformRoutes(app: FastifyInstance) {
     const ok = await pool.query('SELECT part_no FROM booths WHERE ac_no = $1 AND part_no = ANY($2::smallint[]) AND deleted_at IS NULL', [ac, booths]);
     if (ok.rowCount !== new Set(booths).size) throw invalid('booth_invalid', 'Some booth numbers are not in this assembly.');
   };
-  const Booths = z.array(z.number().int().min(1).max(9999)).min(1, 'Pick at least one booth').max(50);
+  // spec super-admin-booths SB7 (owner: no limit): any number of the assembly's booths; 1,000 is only a sanity cap per request.
+  const Booths = z.array(z.number().int().min(1).max(9999)).min(1, 'Pick at least one booth').max(1000);
 
   app.get('/v1/admin/customers/:id/members', async (req) => {
     const { id } = parse(z.object({ id: Uuid }), req.params);
     await teamOf(id);
-    const r = await core.query<{ id: string; user_id: string; name: string; mobile: string | null; email: string | null; role: string; status: string; booths: number[]; paused: boolean; deny: string[] }>(
-      `SELECT m.id, u.id AS user_id, u.name, u.mobile, u.email, m.role, m.status, m.paused, m.deny,
+    const r = await core.query<{ id: string; user_id: string; name: string; mobile: string | null; email: string | null; role: string; status: string; booths: number[]; paused: boolean; deny: string[]; unsent: number | null; last_sync_at: Date | null }>(
+      `SELECT m.id, u.id AS user_id, u.name, u.mobile, u.email, m.role, m.status, m.paused, m.deny, m.unsent, m.last_sync_at,
               COALESCE(array_agg(mb.part_no ORDER BY mb.part_no) FILTER (WHERE mb.part_no IS NOT NULL), '{}') AS booths
          FROM memberships m JOIN users u ON u.id = m.user_id LEFT JOIN membership_booths mb ON mb.membership_id = m.id
         WHERE m.party_constituency_id = $1 AND m.status IN ('approved','pending') AND u.deleted_at IS NULL
         GROUP BY m.id, u.id ORDER BY m.role, u.name`, [id]);
-    return r.rows.map((x) => ({ membershipId: x.id, userId: x.user_id, name: x.name, mobile: x.mobile, email: x.email, role: x.role, status: x.status, booths: x.booths, paused: x.paused, deny: x.deny }));
+    // spec super-admin-booths SB6: what the volunteer's phone reported at its last sync (unsent changes).
+    return r.rows.map((x) => ({ membershipId: x.id, userId: x.user_id, name: x.name, mobile: x.mobile, email: x.email, role: x.role, status: x.status, booths: x.booths, paused: x.paused, deny: x.deny,
+      unsent: x.unsent, lastSyncAt: x.last_sync_at ? x.last_sync_at.toISOString() : null }));
   });
 
   app.post('/v1/admin/volunteers', async (req) => {

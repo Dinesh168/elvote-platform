@@ -2576,5 +2576,26 @@
     "teamPhotoA11y": "Team photo, tap to view",
     "noTeamPhoto": "No team photo",
     "openLeader": "see your leader"
+  },
+  "sab": {
+    "label": "Booths",
+    "placeholder": "Choose booths",
+    "search": "Search number, booth or village",
+    "all": "All ({{count}})",
+    "selected": "Selected ({{count}})",
+    "selectAll": "Select all shown",
+    "loading": "Loading booths…",
+    "none": "No booth matches",
+    "also": "also: {{names}}",
+    "done": "Done · {{count}} chosen",
+    "add": "Add: {{list}}",
+    "remove": "Remove: {{list}}",
+    "noChange": "No changes yet",
+    "save": "Save booths",
+    "removeAnyway": "Remove anyway and save",
+    "unsentWarn_one": "{{name}} has {{count}} change not sent yet (last sync {{time}}). Removing booth {{booths}} may refuse it.",
+    "unsentWarn_other": "{{name}} has {{count}} changes not sent yet (last sync {{time}}). Removing booth {{booths}} may refuse them.",
+    "never": "never",
+    "atLeastOne": "Keep at least one booth. To take everything away, remove the person from the team."
   }
 }

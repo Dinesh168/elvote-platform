@@ -179,7 +179,9 @@ export type BoothGroup = 'safe' | 'swing' | 'tough';
 export type RemindTemplate = 'booth_needs_you' | 'days_left' | 'call_me';
 /** A voter found on polling day (spec flow-fixes P1). Other booths carry no group, phone or notes. */
 export interface PollFound { id: string; sno: number; part: number; boothName: string; name: string; nameLocal: string | null; relation: string | null; relative: string | null; age: number | null; gender: string | null; voted: boolean; own: boolean }
-export interface TeamPerson { membershipId: string; userId: string; name: string; mobile: string | null; email: string | null; role: 'admin' | 'volunteer'; status: 'approved' | 'pending'; booths: number[]; paused?: boolean; deny?: TeamAccess['deny'] }
+export interface TeamPerson { membershipId: string; userId: string; name: string; mobile: string | null; email: string | null; role: 'admin' | 'volunteer'; status: 'approved' | 'pending'; booths: number[]; paused?: boolean; deny?: TeamAccess['deny'];
+  /** spec super-admin-booths SB6: what the phone reported at its last sync. */
+  unsent?: number | null; lastSyncAt?: string | null }
 
 export interface TrendYear { year: number; total: number; votes: Record<string, number>; shares: Record<string, number>; ours: number; winner: string | null; margin: number; estimated?: number }
 /** spec trend-multi P1/P2: `strength` is for the selected party. */
