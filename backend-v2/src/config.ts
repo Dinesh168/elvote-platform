@@ -34,6 +34,7 @@ if (env.NODE_ENV === 'production' && env.AUTH_MODE === 'dev') {
 /** States configured in this environment. In production these rows live in core.states / core.shards. */
 export const ALL_STATES = [
   { code: 'PB', stateNo: 3, name: 'Punjab', nameLocal: 'ਪੰਜਾਬ', lang: 'pa', db: 'elvote_pb', hostRef: 'STATE_DB_PB' },
+  { code: 'CH', stateNo: 4, name: 'Chandigarh', nameLocal: 'चंडीगढ़', lang: 'hi', db: 'elvote_ch', hostRef: 'STATE_DB_CH' },
   { code: 'HR', stateNo: 6, name: 'Haryana', nameLocal: 'हरियाणा', lang: 'hi', db: 'elvote_hr', hostRef: 'STATE_DB_HR' },
   { code: 'UP', stateNo: 9, name: 'Uttar Pradesh', nameLocal: 'उत्तर प्रदेश', lang: 'hi', db: 'elvote_up', hostRef: 'STATE_DB_UP' },
 ] as const;

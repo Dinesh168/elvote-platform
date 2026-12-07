@@ -7,6 +7,6 @@ describe('states per environment', () => {
     expect(statesFor('PB, up,XX').map((s) => s.code)).toEqual(['PB', 'UP']);
   });
   it('empty list = all built-in states', () => {
-    expect(statesFor('').map((s) => s.code)).toEqual(['PB', 'HR', 'UP']);
+    expect(statesFor('').map((s) => s.code)).toEqual(['PB', 'CH', 'HR', 'UP']);
   });
 });
