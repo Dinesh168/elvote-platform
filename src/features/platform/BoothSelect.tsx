@@ -1,5 +1,6 @@
 /**
- * Super-admin booth picker (spec super-admin-booths SB1, SB2, SB5, SB6). Only used on super-admin pages.
+ * Booth picker (spec super-admin-booths SB1, SB2, SB5, SB6; admin-booths AB3, AB7, AB9, AB12). Super-admin pages load the
+ * assembly's booths from the platform list; the admin's sheet passes its own `source`.
  * - BoothSelect: a box with the chosen booths; tap → opens in place (works inside sheets): search (number, booth, village),
  *   All / Selected, "Select all shown", one checkbox row per booth of the assembly, "also: <names>" for shared booths.
  * - BoothEditor: BoothSelect + "Add: … · Remove: …" + unsent-changes warning + Save (current list → new list).
@@ -13,20 +14,28 @@ import { AppText, Button, Icon } from '@/design/components';
 import { themed } from '@/design/theme';
 import { colors, fonts, radius, spacing } from '@/design/tokens';
 import { searchList } from '@/lib/search';
-import { boothChanges } from './boothPick';
+import { boothChanges, crowded, tasksLost } from './boothPick';
 
 type Box = 'none' | 'some' | 'all';
+/** One booth in the list. */
+export interface PickBooth { no: number; name: string; locality?: string | null; area?: string | null }
+/** Where the booth list comes from (default: the super-admin's platform list for state + assembly). */
+export interface BoothSource { key: readonly unknown[]; load: () => Promise<PickBooth[]> }
+const platformSource = (state: string, acNo: number): BoothSource => ({
+  key: ['adminBooths', state, acNo], load: async () => (await platformApi.booths(state, acNo)).items,
+});
 const boxIcon = (st: Box) => (st === 'all' ? 'checkbox' : st === 'some' ? 'remove-circle' : 'square-outline');
 
-export function BoothSelect({ state, acNo, value, onChange, others, label, testID = 'booth-select' }: {
-  state: string; acNo: number; value: number[]; onChange: (v: number[]) => void; others?: Map<number, string[]>; label?: string; testID?: string;
+export function BoothSelect({ state = '', acNo = 0, source, value, onChange, others, label, testID = 'booth-select' }: {
+  state?: string; acNo?: number; source?: BoothSource; value: number[]; onChange: (v: number[]) => void; others?: Map<number, string[]>; label?: string; testID?: string;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const [only, setOnly] = useState(false);
-  const list = useQuery({ queryKey: ['adminBooths', state, acNo], queryFn: () => platformApi.booths(state, acNo), enabled: open, staleTime: 5 * 60_000 });
-  const booths = list.data?.items ?? [];
+  const src = source ?? platformSource(state, acNo);
+  const list = useQuery({ queryKey: src.key, queryFn: src.load, enabled: open, staleTime: 5 * 60_000 });
+  const booths = list.data ?? [];
   const chosen = new Set(value);
   const pool = only ? booths.filter((b) => chosen.has(b.no)) : booths;
   const shown = searchList(pool, q, (b) => [b.name, b.locality, b.area], (b) => [b.no]).items;
@@ -114,8 +123,10 @@ function useAgo() {
   };
 }
 
-export function BoothEditor({ state, acNo, name, current, others, unsent, lastSyncAt, blocked = false, onSave }: {
-  state: string; acNo: number; name: string; current: number[]; others?: Map<number, string[]>; unsent?: number | null; lastSyncAt?: string | null;
+export function BoothEditor({ state, acNo, source, name, current, others, unsent, lastSyncAt, tasks, blocked = false, onSave }: {
+  state?: string; acNo?: number; source?: BoothSource; name: string; current: number[]; others?: Map<number, string[]>; unsent?: number | null; lastSyncAt?: string | null;
+  /** spec admin-booths AB12: open tasks with their booths (null = whole assembly). */
+  tasks?: { name: string; parts: number[] | null }[];
   /** e.g. the Users page's reason is missing: Save stays disabled. */
   blocked?: boolean; onSave: (booths: number[]) => Promise<unknown>;
 }) {
@@ -127,6 +138,8 @@ export function BoothEditor({ state, acNo, name, current, others, unsent, lastSy
   const ch = boothChanges(current, value);
   const changed = ch.add.length + ch.remove.length > 0;
   const warn = ch.remove.length > 0 && (unsent ?? 0) > 0;
+  const busyBooths = crowded(ch.add, others); // AB9
+  const lost = tasksLost(tasks ?? [], current, value); // AB12
   const parts = [ch.add.length ? t('sab.add', { list: ch.add.join(', ') }) : null, ch.remove.length ? t('sab.remove', { list: ch.remove.join(', ') }) : null].filter(Boolean);
   const save = async () => {
     setBusy(true);
@@ -141,10 +154,20 @@ export function BoothEditor({ state, acNo, name, current, others, unsent, lastSy
   };
   return (
     <View style={s.editor}>
-      <BoothSelect state={state} acNo={acNo} value={value} onChange={setValue} others={others} />
+      <BoothSelect state={state} acNo={acNo} source={source} value={value} onChange={setValue} others={others} />
       <AppText testID="booth-summary" variant="callout" weight="semibold" color={changed ? colors.text : colors.textSecondary}>
         {changed ? parts.join(' · ') : t('sab.noChange')}
       </AppText>
+      {busyBooths.length ? (
+        <AppText testID="booth-crowded" variant="callout" color={colors.warning}>
+          {busyBooths.map((x) => t('ab.crowded', { no: x.no, n: x.n })).join(' · ')}
+        </AppText>
+      ) : null}
+      {lost.length ? (
+        <AppText testID="booth-tasks-lost" variant="callout" color={colors.warning}>
+          {t('ab.tasksLost', { count: lost.length, name, list: lost.map((x) => x.name).join(', ') })}
+        </AppText>
+      ) : null}
       {warn ? (
         <AppText testID="booth-unsent-warning" variant="callout" color={colors.danger}>
           {t('sab.unsentWarn', { name, count: unsent ?? 0, time: ago(lastSyncAt), booths: ch.remove.join(', ') })}

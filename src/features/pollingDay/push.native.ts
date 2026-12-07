@@ -60,3 +60,13 @@ export function listenPushTaps(open: (url: string) => void): () => void {
   });
   return () => sub.remove();
 }
+
+/** spec admin-booths AB2: a notification arriving while the app is open → its type (e.g. booths_changed). */
+export function listenPushReceived(on: (type: string) => void): () => void {
+  if (Platform.OS === 'web') return () => undefined;
+  const sub = Notifications.addNotificationReceivedListener((n) => {
+    const type = (n.request.content.data as { type?: unknown } | undefined)?.type;
+    if (typeof type === 'string') on(type);
+  });
+  return () => sub.remove();
+}

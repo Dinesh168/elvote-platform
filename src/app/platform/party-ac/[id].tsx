@@ -158,7 +158,7 @@ export default function PartyAc() {
           {editing ? (
             <BoothEditor key={editing.membershipId} state={pa.stateCode} acNo={pa.acNo} name={editing.name} current={editing.booths}
               others={othersByBooth(people.data ?? [], editing.membershipId)} unsent={editing.unsent} lastSyncAt={editing.lastSyncAt}
-              onSave={(b) => platformApi.setMemberBooths(pa.id, editing.membershipId, b).then(() => { setEditing(null); setMsg({ ok: true, text: t('admin.saved') }); refresh(); })} />
+              onSave={(b) => platformApi.setMemberBooths(pa.id, editing.membershipId, b, editing.booths).then(() => { setEditing(null); setMsg({ ok: true, text: t('admin.saved') }); refresh(); })} />
           ) : null}
         </View>
       </Sheet>

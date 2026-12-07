@@ -61,7 +61,7 @@
     "retry": "Retry",
     "dismiss": "Remove",
     "reason": {
-      "booth_forbidden": "This booth is no longer yours",
+      "booth_forbidden": "This booth is no longer yours. Show this to your admin, or remove it.",
       "voter_not_found": "Voter not in the roll any more",
       "feature_off": "Feature turned off for your team",
       "invalid": "Change could not be read",
@@ -713,7 +713,8 @@
       "copyEpic": "Copy EPIC",
       "houses": "Houses list",
       "callList": "Call list",
-      "langSwitch": "Language switch"
+      "langSwitch": "Language switch",
+      "editBooths": "Admins change booths"
     },
     "featureSub": {
       "map": "Admin map of booths by % contacted",
@@ -747,7 +748,8 @@
       "copyEpic": "Tap or hold to copy the EPIC",
       "houses": "Houses mode and house tiles",
       "callList": "Polling-day call list",
-      "langSwitch": "Change the app language"
+      "langSwitch": "Change the app language",
+      "editBooths": "Admins add or remove booths for their volunteers"
     },
     "langHint": "The team’s app opens in the default language the first time. People can switch only between the languages that are on.",
     "default": "Default",
@@ -2597,5 +2599,15 @@
     "unsentWarn_other": "{{name}} has {{count}} changes not sent yet (last sync {{time}}). Removing booth {{booths}} may refuse them.",
     "never": "never",
     "atLeastOne": "Keep at least one booth. To take everything away, remove the person from the team."
+  },
+  "ab": {
+    "button": "Booths",
+    "title": "Booths · {{name}}",
+    "crowded": "Booth {{no}} will have {{n}} volunteers",
+    "tasksLost_one": "This takes {{count}} open task away from {{name}}: {{list}}",
+    "tasksLost_other": "This takes {{count}} open tasks away from {{name}}: {{list}}",
+    "saved": "Booths saved",
+    "changed": "Your booths changed: {{list}}",
+    "loadError": "Could not load. Check the internet and try again."
   }
 }

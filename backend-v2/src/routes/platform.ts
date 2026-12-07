@@ -11,7 +11,8 @@ import { heldRows, mergeImport, stageImport } from '../lib/imports.js';
 import { stateLang } from '../lib/lang.js';
 import { createCustomer } from '../lib/scopes.js';
 import { assertOneRole } from '../lib/roles.js';
-import { areaOf, notify } from '../lib/notify.js';
+import { areaOf, notify, tellBooths } from '../lib/notify.js';
+import { clearBooths, setBooths } from '../lib/boothAssign.js';
 import { accessAdminRoutes } from './access.js';
 import { customerRoutes } from './customers.js';
 import { pollingAdminRoutes } from './polling.js';
@@ -278,8 +279,7 @@ export async function platformRoutes(app: FastifyInstance) {
        ON CONFLICT (user_id, party_constituency_id) DO UPDATE SET role = 'volunteer', status = 'approved', reject_reason = NULL, decided_by = $3, decided_at = now(), updated_at = now()
        RETURNING id`, [userId, b.partyAcId, req.userId]);
     const mid = m.rows[0].id;
-    await core.query('DELETE FROM membership_booths WHERE membership_id = $1', [mid]);
-    for (const no of new Set(b.booths)) await core.query('INSERT INTO membership_booths (membership_id, part_no, approved_by) VALUES ($1,$2,$3)', [mid, no, req.userId]);
+    await setBooths(mid, b.booths, req.userId); // spec admin-booths AB11: booth history
     await audit({ actor: req.userId, role: 'super_admin', action: 'volunteer.add', partyId: pc.party_id, stateCode: pc.state_code, acNo: pc.ac_no, entity: 'membership', entityId: mid, details: { booths: [...new Set(b.booths)] } });
     await notify([userId], 'approved', await areaOf(b.partyAcId));
     return { membershipId: mid, userId };
@@ -287,15 +287,16 @@ export async function platformRoutes(app: FastifyInstance) {
 
   app.put('/v1/admin/customers/:id/members/:mid/booths', async (req) => {
     const p = parse(z.object({ id: Uuid, mid: Uuid }), req.params);
-    const b = parse(z.object({ booths: Booths }), req.body);
+    // spec admin-booths AB16: `before` = the list the page started from (optional here so older pages keep working).
+    const b = parse(z.object({ booths: Booths, before: z.array(z.number().int().min(1).max(9999)).max(1000).optional() }), req.body);
     const pc = await teamOf(p.id);
     await checkBooths(pc.state_code, pc.ac_no, b.booths);
-    const m = await core.query(`SELECT 1 FROM memberships WHERE id = $1 AND party_constituency_id = $2 AND role = 'volunteer' AND status = 'approved'`, [p.mid, p.id]);
+    const m = await core.query<{ user_id: string }>(`SELECT user_id FROM memberships WHERE id = $1 AND party_constituency_id = $2 AND role = 'volunteer' AND status = 'approved'`, [p.mid, p.id]);
     if (!m.rowCount) throw notFound();
-    await core.query('DELETE FROM membership_booths WHERE membership_id = $1', [p.mid]);
-    for (const no of new Set(b.booths)) await core.query('INSERT INTO membership_booths (membership_id, part_no, approved_by) VALUES ($1,$2,$3)', [p.mid, no, req.userId]);
-    await audit({ actor: req.userId, role: 'super_admin', action: 'volunteer.booths', partyId: pc.party_id, stateCode: pc.state_code, acNo: pc.ac_no, entity: 'membership', entityId: p.mid, details: { booths: [...new Set(b.booths)] } });
-    return { ok: true };
+    const ch = await setBooths(p.mid, b.booths, req.userId, { before: b.before });
+    await audit({ actor: req.userId, role: 'super_admin', action: 'volunteer.booths', partyId: pc.party_id, stateCode: pc.state_code, acNo: pc.ac_no, entity: 'membership', entityId: p.mid, details: { ...ch, booths: ch.after } });
+    await tellBooths(m.rows[0].user_id, ch, p.id); // AB2
+    return { ok: true, booths: ch.after, added: ch.added, removed: ch.removed };
   });
 
   app.delete('/v1/admin/customers/:id/members/:mid', async (req) => {
@@ -304,7 +305,7 @@ export async function platformRoutes(app: FastifyInstance) {
     const r = await core.query<{ user_id: string; role: string }>(
       `UPDATE memberships SET status = 'removed', updated_at = now() WHERE id = $1 AND party_constituency_id = $2 AND status <> 'removed' RETURNING user_id, role`, [p.mid, p.id]);
     if (!r.rowCount) throw notFound();
-    await core.query('DELETE FROM membership_booths WHERE membership_id = $1', [p.mid]);
+    await clearBooths(p.mid, req.userId); // AB11: their booth periods end now (history kept)
     await audit({ actor: req.userId, role: 'super_admin', action: 'member.remove', partyId: pc.party_id, stateCode: pc.state_code, acNo: pc.ac_no, entity: 'membership', entityId: p.mid, details: { role: r.rows[0].role } });
     await notify([r.rows[0].user_id], 'removed', await areaOf(p.id));
     return { ok: true };

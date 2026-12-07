@@ -173,7 +173,7 @@ function UserSheet({ user, onClose, onChanged }: { user: AdminUser; onClose: () 
             </View>
             {m.role === 'volunteer' ? (
               <VolunteerBooths m={m} name={user.name} blocked={!ok || busy}
-                onSave={(b) => run(() => platformApi.updateMembership(m.id, { reason: reason.trim(), booths: b }), t('users.boothsSaved'))} />
+                onSave={(b) => run(() => platformApi.updateMembership(m.id, { reason: reason.trim(), booths: b, before: m.booths }), t('users.boothsSaved'))} />
             ) : null}
           </View>
         ))}

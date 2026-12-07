@@ -17,7 +17,8 @@ import { teamParty } from './results.js';
 import { areaCols, type AreaCols } from '../lib/places.js';
 import { RANGES, volunteerSummary } from '../lib/volunteerSummary.js';
 import { istToday } from '../lib/time.js';
-import { notify } from '../lib/notify.js';
+import { notify, tellBooths } from '../lib/notify.js';
+import { ADMIN_MAX_BOOTHS, checkBoothsExist, setBooths } from '../lib/boothAssign.js';
 import { PLACE_KINDS, partsOf, surnameBooths, surnameList, surnamePlaces, type PlaceKind } from '../lib/surnames.js';
 
 const Mid = z.object({ mid: Uuid });
@@ -71,9 +72,9 @@ async function strengthOf(pool: pg.Pool, m: Membership) {
 async function volunteersByBooth(m: Membership): Promise<Map<number, { n: number; name: string; mobile: string | null }>> {
   const r = await core.query<{ part_no: number; n: number; name: string; mobile: string | null }>(
     `SELECT DISTINCT ON (mb.part_no) mb.part_no, count(*) OVER (PARTITION BY mb.part_no)::int AS n, u.name, u.mobile
-       FROM memberships ms JOIN membership_booths mb ON mb.membership_id = ms.id JOIN users u ON u.id = ms.user_id
+       FROM memberships ms JOIN membership_booths mb ON mb.membership_id = ms.id AND NOT mb.requested JOIN users u ON u.id = ms.user_id
       WHERE ms.party_constituency_id = $1 AND ms.status = 'approved' AND ms.role = 'volunteer'
-      ORDER BY mb.part_no, ms.created_at`,
+      ORDER BY mb.part_no, ms.created_at`, // spec admin-booths AB17: approved booths only
     [m.partyAcId],
   );
   return new Map(r.rows.map((x) => [x.part_no, { n: x.n, name: x.name, mobile: x.mobile }]));
@@ -81,7 +82,7 @@ async function volunteersByBooth(m: Membership): Promise<Map<number, { n: number
 
 async function workersByBooth(m: Membership): Promise<Map<number, number>> {
   const r = await core.query<{ part_no: number; n: number }>(
-    `SELECT mb.part_no, count(*)::int AS n FROM memberships ms JOIN membership_booths mb ON mb.membership_id = ms.id
+    `SELECT mb.part_no, count(*)::int AS n FROM memberships ms JOIN membership_booths mb ON mb.membership_id = ms.id AND NOT mb.requested
       WHERE ms.party_constituency_id = $1 AND ms.status = 'approved' AND ms.role = 'volunteer' GROUP BY mb.part_no`,
     [m.partyAcId],
   );
@@ -430,7 +431,7 @@ export async function adminRoutes(app: FastifyInstance) {
   app.post('/v1/m/:mid/team/:membershipId/approve', async (req) => {
     const { m } = await admin(req);
     const { membershipId } = parse(z.object({ mid: Uuid, membershipId: Uuid }), req.params);
-    const b = parse(z.object({ booths: z.array(PartNo).min(1).max(20) }), req.body);
+    const b = parse(z.object({ booths: z.array(PartNo).min(1).max(ADMIN_MAX_BOOTHS) }), req.body); // spec admin-booths AB14 (was 20)
     await approveVolunteer(m, membershipId, b.booths, { userId: m.userId, role: actorRole(m) });
     return { ok: true };
   });
@@ -441,6 +442,59 @@ export async function adminRoutes(app: FastifyInstance) {
     const b = parse(z.object({ reason: z.string().trim().min(2).max(200) }), req.body);
     await rejectVolunteer(m, membershipId, b.reason, { userId: m.userId, role: actorRole(m) });
     return { ok: true };
+  });
+
+  // ---------- spec admin-booths: an admin changes a volunteer's booths (AB2, AB3, AB7, AB11, AB12, AB14–AB16) ----------
+  /** AB15: an approved volunteer of this admin's own team (never an admin, never another team). */
+  const teamVolunteer = async (m: Membership, membershipId: string) => {
+    const r = await core.query<{ user_id: string; role: string; status: string; paused: boolean; paused_by: string | null; unsent: number | null; last_sync_at: Date | null; booths: number[] }>(
+      `SELECT ms.user_id, ms.role, ms.status, ms.paused, ms.paused_by, ms.unsent, ms.last_sync_at,
+              COALESCE(array_agg(mb.part_no ORDER BY mb.part_no) FILTER (WHERE mb.part_no IS NOT NULL), '{}') AS booths
+         FROM memberships ms LEFT JOIN membership_booths mb ON mb.membership_id = ms.id
+        WHERE ms.id = $1 AND ms.party_constituency_id = $2 GROUP BY ms.id`, [membershipId, m.partyAcId]);
+    const t = r.rows[0];
+    if (!t || t.status !== 'approved') throw notFound();
+    if (t.role !== 'volunteer') throw new ApiError(403, 'volunteers_only', 'Only volunteers have booths to change here.');
+    return t;
+  };
+
+  app.get('/v1/m/:mid/team/:membershipId/booths', async (req) => {
+    const { m, pool } = await admin(req, 'editBooths');
+    const { membershipId } = parse(z.object({ mid: Uuid, membershipId: Uuid }), req.params);
+    const t = await teamVolunteer(m, membershipId);
+    // AB12: open tasks this person can see, with their booths (null = whole assembly), so the sheet can say which a removal takes away.
+    const tasks = await inParty(pool, m.partyId, (c) => c.query<{ id: string; kind: string; custom_name: string | null; scope: string; parts: number[] | null }>(
+      `SELECT d.id, d.kind, d.custom_name, d.scope,
+              (SELECT array_agg(DISTINCT b.part_no ORDER BY b.part_no) FROM drive_scope s
+                 LEFT JOIN zone_booths zb ON zb.zone_id = s.zone_id
+                 JOIN booths b ON b.id = COALESCE(s.booth_id, zb.booth_id)
+                WHERE s.drive_id = d.id) AS parts
+         FROM drives d
+        WHERE d.party_id = $1 AND d.ac_no = $2 AND d.deleted_at IS NULL AND d.ends_on >= current_date
+          AND (d.assign <> 'selected' OR EXISTS (SELECT 1 FROM drive_assignees a WHERE a.drive_id = d.id AND a.user_id = $3))
+        ORDER BY d.ends_on`, [m.partyId, m.acNo, t.user_id]));
+    return {
+      booths: t.booths, unsent: t.unsent ?? 0, lastSyncAt: t.last_sync_at ? t.last_sync_at.toISOString() : null,
+      tasks: tasks.rows
+        .map((d) => ({ id: d.id, name: d.kind === 'other' ? d.custom_name ?? 'Other' : DRIVE_NAMES[d.kind] ?? d.kind, parts: d.scope === 'all' ? null : d.parts ?? [] }))
+        .filter((d) => d.parts === null || d.parts.some((p) => t.booths.includes(p))),
+    };
+  });
+
+  app.put('/v1/m/:mid/team/:membershipId/booths', async (req) => {
+    const { m } = await admin(req, 'editBooths');
+    const { membershipId } = parse(z.object({ mid: Uuid, membershipId: Uuid }), req.params);
+    // AB7: at least one booth; AB14: at most ADMIN_MAX_BOOTHS; AB16: `before` = the list the sheet started from (required).
+    const b = parse(z.object({ booths: z.array(PartNo).min(1, 'Pick at least one booth').max(ADMIN_MAX_BOOTHS), before: z.array(PartNo).max(1000) }).strict(), req.body);
+    const t = await teamVolunteer(m, membershipId);
+    const by = actorRole(m);
+    if (t.paused && t.paused_by === 'super_admin' && by !== 'super_admin') throw new ApiError(403, 'paused_by_provider', 'Your provider disabled this volunteer. Contact your provider.');
+    await checkBoothsExist(m.stateCode, m.acNo, b.booths);
+    const ch = await setBooths(membershipId, b.booths, m.userId, { before: b.before });
+    await audit({ actor: m.userId, role: by, action: 'member.booths', partyId: m.partyId, stateCode: m.stateCode, acNo: m.acNo, entity: 'membership', entityId: membershipId,
+      details: { before: ch.before, after: ch.after, added: ch.added, removed: ch.removed } });
+    await tellBooths(t.user_id, ch, m.partyAcId); // AB2
+    return { booths: ch.after, added: ch.added, removed: ch.removed };
   });
 
   /** spec disable-volunteer D1/D2: disable / enable a volunteer of this team. */

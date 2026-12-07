@@ -70,7 +70,7 @@ describe('super-admin pages', () => {
     await fireEvent.press(screen.getByTestId('booth-row-33'));
     expect(screen.getByTestId('booth-summary').props.children).toBe('Add: 97 · Remove: 33');
     await fireEvent.press(screen.getByText('Save booths'));
-    expect(mockApi.setMemberBooths).toHaveBeenCalledWith('pa1', 'm-suraj', [31, 32, 97]);
+    expect(mockApi.setMemberBooths).toHaveBeenCalledWith('pa1', 'm-suraj', [31, 32, 97], [31, 32, 33]); // spec admin-booths AB16: + the list it started from
   });
 
   it('TC-SB-14 Users page: needs a reason, then saves the picked booths with it', async () => {
@@ -85,6 +85,6 @@ describe('super-admin pages', () => {
     expect(mockApi.updateMembership).not.toHaveBeenCalled(); // no reason yet
     await fireEvent.changeText(screen.getByLabelText('Reason (needed for every change)'), 'owner asked');
     await fireEvent.press(screen.getByText('Save booths'));
-    expect(mockApi.updateMembership).toHaveBeenCalledWith('m-suraj', { reason: 'owner asked', booths: [31, 32, 33, 97] });
+    expect(mockApi.updateMembership).toHaveBeenCalledWith('m-suraj', { reason: 'owner asked', booths: [31, 32, 33, 97], before: [31, 32, 33] }); // AB16
   });
 });

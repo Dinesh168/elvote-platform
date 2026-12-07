@@ -1,5 +1,4 @@
-/** TC-SB-7 … TC-SB-12, TC-SB-15 (docs/test-cases/super-admin-booths.md): the super-admin booth drop-down and editor. */
-import { execFileSync } from 'node:child_process';
+/** TC-SB-7 … TC-SB-12 (docs/test-cases/super-admin-booths.md), TC-AB-16 (admin-booths.md): the super-admin booth drop-down and editor. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
@@ -15,7 +14,7 @@ const mockBooths = jest.fn(async (_s: string, _a: number) => ({ items: BOOTHS, t
 jest.mock('@/api/adminApi', () => ({ platformApi: { booths: (s: string, a: number) => mockBooths(s, a) } }));
 
 // eslint-disable-next-line import/first
-import { boothChanges, othersByBooth } from './boothPick';
+import { boothChanges, crowded, othersByBooth, tasksLost } from './boothPick';
 // eslint-disable-next-line import/first
 import { BoothEditor, BoothSelect } from './BoothSelect';
 
@@ -137,9 +136,24 @@ describe('BoothEditor (SB2, SB6)', () => {
 });
 
 describe('O1', () => {
-  it('TC-SB-15 admin and volunteer code untouched by this change', () => {
-    const out = execFileSync('git', ['diff', '--name-only', 'HEAD', '--', 'src/app/admin', 'src/app/(tabs)', 'src/design/components/MultiSelect.tsx',
-      'backend-v2/src/routes/admin.ts', 'backend-v2/src/lib/members.ts'], { encoding: 'utf8' });
-    expect(out.trim()).toBe('');
+  // TC-SB-15 (admin and volunteer code untouched) applied to the super-admin-booths release only; retired by
+  // spec admin-booths (owner 2026-12-07 "fix all issues"), which changes those screens on purpose.
+
+  it('TC-AB-16a tasks a removal takes away: only tasks left with none of the booths (AB12)', () => {
+    const tasks = [
+      { id: 'a', name: 'Door to door', parts: [1] },
+      { id: 'b', name: 'Women', parts: [1, 2] },
+      { id: 'c', name: 'Whole AC', parts: null },
+      { id: 'd', name: 'Other booth', parts: [7] },
+    ];
+    expect(tasksLost(tasks, [1, 2], [2]).map((x) => x.id)).toEqual(['a']);
+    expect(tasksLost(tasks, [1, 2], [3]).map((x) => x.id)).toEqual(['a', 'b']);
+    expect(tasksLost(tasks, [1, 2], [1, 2])).toEqual([]);
+  });
+
+  it('TC-AB-16b crowded booths: 3 or more volunteers after adding (AB9)', () => {
+    const others = new Map([[97, ['Asha', 'Ravi']], [98, ['Asha']]]);
+    expect(crowded([97, 98, 99], others)).toEqual([{ no: 97, n: 3 }]);
+    expect(crowded([97], undefined)).toEqual([]);
   });
 });

@@ -49,7 +49,9 @@ export const FEATURE_KEYS = ['map', 'poll', 'zones', 'tasks', 'slip', 'surnames'
   // spec feature-switches F1: a switch for every feature and button (missing = On, so existing teams keep everything)
   'meetings', 'messages', 'needs', 'vsummary', 'bell', 'winPlan', 'trace', 'search', 'places',
   'dashBooths', 'dashHouses', 'dashPhones', 'dashAge', 'dashGender', 'dashTeam', 'dashLast',
-  'callBtn', 'whatsapp', 'shareSlip', 'copyEpic', 'houses', 'callList', 'langSwitch'] as const;
+  'callBtn', 'whatsapp', 'shareSlip', 'copyEpic', 'houses', 'callList', 'langSwitch',
+  // spec admin-booths D4: admins change their volunteers' booths
+  'editBooths'] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 export type Features = Record<FeatureKey, boolean>;
 export interface Look {

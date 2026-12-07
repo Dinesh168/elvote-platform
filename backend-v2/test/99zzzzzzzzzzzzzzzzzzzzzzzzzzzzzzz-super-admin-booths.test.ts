@@ -73,11 +73,11 @@ describe('super-admin booths', () => {
     expect((await members()).find((x) => x.name === 'Booth Picker Test')!.booths).toEqual([101, 125]);
   });
 
-  it('TC-SB-5 the team admin approve limit (20) is unchanged (O1)', async () => {
+  it('TC-SB-5 the team admin approve limit is 50 (spec admin-booths AB14, was 20)', async () => {
     const tok = (await login('9000000002')).token;
     const mid = await membership(tok, (m) => m.role === 'admin' && m.acNo === 66 && m.partyName === 'Jan Vikas Party');
     const m = (await members()).find((x) => x.name === 'Booth Picker Test')!;
-    const r = await call(tok).post(`/v1/m/${mid}/team/${m.membershipId}/approve`, { booths: ALL.slice(0, 21) });
+    const r = await call(tok).post(`/v1/m/${mid}/team/${m.membershipId}/approve`, { booths: Array.from({ length: 51 }, (_, i) => 101 + i) });
     expect(r.statusCode).toBe(422);
   });
 

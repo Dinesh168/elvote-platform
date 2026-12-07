@@ -55,7 +55,9 @@ export type FeatureKey = 'map' | 'poll' | 'zones' | 'tasks' | 'slip' | 'surnames
   // spec feature-switches F1
   | 'meetings' | 'messages' | 'needs' | 'vsummary' | 'bell' | 'winPlan' | 'trace' | 'search' | 'places'
   | 'dashBooths' | 'dashHouses' | 'dashPhones' | 'dashAge' | 'dashGender' | 'dashTeam' | 'dashLast'
-  | 'callBtn' | 'whatsapp' | 'shareSlip' | 'copyEpic' | 'houses' | 'callList' | 'langSwitch';
+  | 'callBtn' | 'whatsapp' | 'shareSlip' | 'copyEpic' | 'houses' | 'callList' | 'langSwitch'
+  // spec admin-booths D4
+  | 'editBooths';
 export interface CustomerLook {
   appName: string | null; logoUrl: string | null; bannerUrl?: string | null; colour: string | null;
   candidateName: string | null; candidatePhotoUrl: string | null; ballotNo: number | null; slogan: string | null;

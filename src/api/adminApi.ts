@@ -122,6 +122,10 @@ export const adminApi = {
   /** spec assembly-boundary B2: the team's own assembly outline (404 no_boundary when none is loaded). */
   boundary: (mid: string) => http.get<{ acNo: number; name: string | null; geometry: { type: 'Polygon' | 'MultiPolygon'; coordinates: unknown } }>(`${m(mid)}/boundary`),
   approve: (mid: string, membershipId: string, booths: number[]) => http.post(`${m(mid)}/team/${membershipId}/approve`, { booths }),
+  // spec admin-booths: a volunteer's booths, open tasks (AB12) and unsent changes (AB3); change them (AB16: with `before`)
+  boothInfo: (mid: string, membershipId: string) => http.get<VolunteerBoothInfo>(`${m(mid)}/team/${membershipId}/booths`),
+  setBooths: (mid: string, membershipId: string, booths: number[], before: number[]) =>
+    http.put<{ booths: number[]; added: number[]; removed: number[] }>(`${m(mid)}/team/${membershipId}/booths`, { booths, before }),
   /** spec volunteer-summary B1: what one team member has done (counts only). */
   volunteerSummary: (mid: string, membershipId: string, range: SummaryRange) =>
     http.get<VolunteerSummary>(`${m(mid)}/team/${membershipId}/summary${qs({ range })}`),
@@ -228,6 +232,9 @@ export interface Election extends PdElection { stateCode: string; stateName: str
 export type ElectionInput = { stateCode: string; kind: 'assembly' | 'parliament' | 'local' | 'bye'; name: string; pollDate: string; acNos: number[] | null; opensAt: string; closesAt: string };
 export interface AdminBooth { no: number; name: string; locality: string | null; area?: string | null; lat: number | null; lng: number | null; source: 'upload' | 'gps' | 'edited' | null }
 
+/** spec admin-booths AB12: open tasks the volunteer can see (parts null = whole assembly). */
+export interface BoothTask { id: string; name: string; parts: number[] | null }
+export interface VolunteerBoothInfo { booths: number[]; unsent: number; lastSyncAt: string | null; tasks: BoothTask[] }
 export interface TraceEvent { at: string; by: string; party: string; change: Record<string, unknown>; source: string }
 export interface Trace { voter: { id: string; name: string; epic: string; booth: number; sno: number; house: string | null; age: number | null; relative: string | null }; events: TraceEvent[] }
 
@@ -235,7 +242,9 @@ export type FeatureKey = 'map' | 'poll' | 'zones' | 'tasks' | 'slip' | 'surnames
   // spec feature-switches F1
   | 'meetings' | 'messages' | 'needs' | 'vsummary' | 'bell' | 'winPlan' | 'trace' | 'search' | 'places'
   | 'dashBooths' | 'dashHouses' | 'dashPhones' | 'dashAge' | 'dashGender' | 'dashTeam' | 'dashLast'
-  | 'callBtn' | 'whatsapp' | 'shareSlip' | 'copyEpic' | 'houses' | 'callList' | 'langSwitch';
+  | 'callBtn' | 'whatsapp' | 'shareSlip' | 'copyEpic' | 'houses' | 'callList' | 'langSwitch'
+  // spec admin-booths D4
+  | 'editBooths';
 export interface Customer {
   id: string; partyName: string; stateCode: string; acNo: number; acName: string;
   appName: string | null; logoUrl: string | null; bannerUrl?: string | null; colour: string | null; candidateName: string | null; candidatePhotoUrl: string | null;
@@ -299,7 +308,8 @@ export const platformApi = {
   /** spec admin-views S1–S3: a team's people; add a volunteer directly; change booths; remove. */
   members: (partyAcId: string) => http.get<TeamPerson[]>(`/v1/admin/customers/${partyAcId}/members`),
   addVolunteer: (who: { email?: string; mobile?: string }, name: string, partyAcId: string, booths: number[]) => http.post('/v1/admin/volunteers', { ...who, name, partyAcId, booths }),
-  setMemberBooths: (partyAcId: string, membershipId: string, booths: number[]) => http.put(`/v1/admin/customers/${partyAcId}/members/${membershipId}/booths`, { booths }),
+  // spec admin-booths AB16: `before` = the list the editor started from (refused when someone changed it meanwhile)
+  setMemberBooths: (partyAcId: string, membershipId: string, booths: number[], before?: number[]) => http.put(`/v1/admin/customers/${partyAcId}/members/${membershipId}/booths`, { booths, ...(before ? { before } : {}) }),
   removeMember: (partyAcId: string, membershipId: string) => http.del(`/v1/admin/customers/${partyAcId}/members/${membershipId}`),
   /** spec admin-views G1: a booth's area (tehsil / ward) and village. */
   setBoothPlace: (state: string, ac: number, no: number, p: { area?: string | null; village?: string | null }) => http.patch(`/v1/admin/booths/${state}/${ac}/${no}/place`, p),
@@ -324,7 +334,7 @@ export const platformApi = {
   block: (id: string, reason: string) => http.post(`/v1/admin/users/${id}/block`, { reason }),
   unblock: (id: string, reason: string) => http.post(`/v1/admin/users/${id}/unblock`, { reason }),
   signOutUser: (id: string) => http.post(`/v1/admin/users/${id}/signout`),
-  updateMembership: (id: string, p: { reason: string; role?: 'admin' | 'volunteer'; booths?: number[]; remove?: true }) => http.patch(`/v1/admin/memberships/${id}`, p),
+  updateMembership: (id: string, p: { reason: string; role?: 'admin' | 'volunteer'; booths?: number[]; before?: number[]; remove?: true }) => http.patch(`/v1/admin/memberships/${id}`, p),
   trace: (state: string, ac: number, epic: string) => http.get<Trace>(`/v1/admin/trace?state=${state}&ac=${ac}&epic=${encodeURIComponent(epic)}`),
   // Polling day (spec polling-day S1–S3, A2)
   elections: () => http.get<Election[]>('/v1/admin/elections'),

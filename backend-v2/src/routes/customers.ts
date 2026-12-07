@@ -4,11 +4,12 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { core, statePool } from '../db/pools.js';
+import { core } from '../db/pools.js';
 import { ABILITIES, audit, checkLimit, FEATURE_KEYS, featuresOf, forgetUserStatus } from '../lib/access.js';
 import { ApiError, invalid, notFound } from '../lib/errors.js';
 import { Mobile, parse, PartNo, Uuid } from '../lib/http.js';
-import { areaOf, notify } from '../lib/notify.js';
+import { areaOf, notify, tellBooths } from '../lib/notify.js';
+import { checkBoothsExist, clearBooths, setBooths, type BoothChange } from '../lib/boothAssign.js';
 import { saveImage } from '../lib/images.js';
 import { traceVoter } from '../lib/trace.js';
 import { istToday } from '../lib/time.js';
@@ -234,14 +235,15 @@ export async function customerRoutes(app: FastifyInstance) {
   /** Change role, booths, or remove a person from one customer. */
   app.patch('/v1/admin/memberships/:id', async (req) => {
     const { id } = parse(z.object({ id: Uuid }), req.params);
-    const b = parse(z.object({ reason: Reason, role: z.enum(['admin', 'volunteer']).optional(), booths: z.array(PartNo).min(1).max(1000).optional(), remove: z.literal(true).optional() }).strict(), req.body); // super-admin-booths SB7: no limit
+    const b = parse(z.object({ reason: Reason, role: z.enum(['admin', 'volunteer']).optional(), booths: z.array(PartNo).min(1).max(1000).optional(), before: z.array(PartNo).max(1000).optional(), remove: z.literal(true).optional() }).strict(), req.body); // super-admin-booths SB7: no limit; admin-booths AB16: optional `before`
     const m = await core.query<{ user_id: string; role: string; party_constituency_id: string; state_code: string; ac_no: number }>(
       `SELECT m.user_id, m.role, m.party_constituency_id, trim(pc.state_code) AS state_code, pc.ac_no FROM memberships m JOIN party_constituencies pc ON pc.id = m.party_constituency_id WHERE m.id = $1`, [id]);
     if (!m.rowCount) throw notFound();
     const cur = m.rows[0];
+    let ch: BoothChange | null = null;
     if (b.remove) {
       await core.query(`UPDATE memberships SET status = 'removed', updated_at = now() WHERE id = $1`, [id]);
-      await core.query('DELETE FROM membership_booths WHERE membership_id = $1', [id]);
+      await clearBooths(id, req.userId); // spec admin-booths AB11: booth periods end now (history kept)
       await notify([cur.user_id], 'removed', await areaOf(cur.party_constituency_id)); // accounts-access AC11
     } else {
       if (b.role && b.role !== cur.role) {
@@ -249,14 +251,13 @@ export async function customerRoutes(app: FastifyInstance) {
         await core.query(`UPDATE memberships SET role = $2, status = 'approved', decided_by = $3, decided_at = now(), updated_at = now() WHERE id = $1`, [id, b.role, req.userId]);
       }
       if (b.booths) {
-        const pool = await statePool(cur.state_code);
-        const valid = await pool.query('SELECT part_no FROM booths WHERE ac_no = $1 AND part_no = ANY($2::smallint[])', [cur.ac_no, b.booths]);
-        if (valid.rowCount !== new Set(b.booths).size) throw invalid('booth_invalid', 'Pick booths from the list.');
-        await core.query('DELETE FROM membership_booths WHERE membership_id = $1', [id]);
-        for (const no of new Set(b.booths)) await core.query('INSERT INTO membership_booths (membership_id, part_no, approved_by) VALUES ($1,$2,$3)', [id, no, req.userId]);
+        await checkBoothsExist(cur.state_code, cur.ac_no, b.booths); // AB14: only booths that exist (not deleted)
+        ch = await setBooths(id, b.booths, req.userId, { before: b.before });
       }
     }
-    await audit({ actor: req.userId, role: 'super_admin', action: b.remove ? 'member.remove' : 'member.update', entity: 'membership', entityId: id, details: { reason: b.reason, role: b.role, booths: b.booths } });
+    await audit({ actor: req.userId, role: 'super_admin', action: b.remove ? 'member.remove' : 'member.update', entity: 'membership', entityId: id,
+      details: { reason: b.reason, role: b.role, booths: b.booths, ...(ch ? { before: ch.before, added: ch.added, removed: ch.removed } : {}) } });
+    if (ch && cur.role === 'volunteer') await tellBooths(cur.user_id, ch, cur.party_constituency_id); // AB2
     return { ok: true };
   });
 

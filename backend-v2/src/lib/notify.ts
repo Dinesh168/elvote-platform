@@ -5,7 +5,7 @@
 import { core } from '../db/pools.js';
 import { sendPush, type PushMessage } from './push.js';
 
-export type NoticeType = 'volunteer_request' | 'admin_request' | 'approved' | 'rejected' | 'removed' | 'remind_booth' | 'remind_days' | 'remind_call' | 'event_reminder' | 'team_message' | 'task_new';
+export type NoticeType = 'volunteer_request' | 'admin_request' | 'approved' | 'rejected' | 'removed' | 'remind_booth' | 'remind_days' | 'remind_call' | 'event_reminder' | 'team_message' | 'task_new' | 'booths_changed';
 type Lang = 'en' | 'hi' | 'pa';
 type P = Record<string, string>;
 
@@ -122,6 +122,12 @@ const T: Record<NoticeType, Record<Lang, { title: string; body: (p: P) => string
     hi: { title: '🚩 नया काम', body: (p) => `${p.name} · ${shortDate(p.end, 'hi')} तक` },
     pa: { title: '🚩 ਨਵਾਂ ਕੰਮ', body: (p) => `${p.name} · ${shortDate(p.end, 'pa')} ਤੱਕ` },
   },
+  // spec admin-booths AB2: added / removed = "97, 98" or '' (the phone reloads its booths when this arrives)
+  booths_changed: {
+    en: { title: 'Your booths changed', body: (p) => [p.added ? `Added: ${p.added}` : '', p.removed ? `Removed: ${p.removed}` : ''].filter(Boolean).join(' · ') },
+    hi: { title: 'आपके बूथ बदल गए', body: (p) => [p.added ? `जोड़े गए: ${p.added}` : '', p.removed ? `हटाए गए: ${p.removed}` : ''].filter(Boolean).join(' · ') },
+    pa: { title: 'ਤੁਹਾਡੇ ਬੂਥ ਬਦਲ ਗਏ', body: (p) => [p.added ? `ਜੋੜੇ ਗਏ: ${p.added}` : '', p.removed ? `ਹਟਾਏ ਗਏ: ${p.removed}` : ''].filter(Boolean).join(' · ') },
+  },
   removed: {
     en: { title: 'Access removed', body: (p) => `Your access to ${p.party} · ${p.area} was removed.` },
     hi: { title: 'पहुँच हटा दी गई', body: (p) => `${p.party} · ${p.area} की आपकी पहुँच हटा दी गई।` },
@@ -136,6 +142,7 @@ const URL: Record<NoticeType, string> = {
   approved: '/',
   rejected: '/waiting',
   removed: '/',
+  booths_changed: '/',
   remind_booth: '/',
   remind_days: '/',
   remind_call: '/',
@@ -213,4 +220,10 @@ export async function areaOf(partyAcId: string): Promise<{ party: string; area: 
        FROM party_constituencies pc JOIN parties p ON p.id = pc.party_id WHERE pc.id = $1`, [partyAcId]);
   const x = r.rows[0];
   return x ? { party: x.party, area: `${x.ac_name} (${x.state_code} ${x.ac_no})` } : { party: '', area: '' };
+}
+
+/** spec admin-booths AB2: tell a volunteer their booths changed (nothing when nothing changed). */
+export async function tellBooths(userId: string, ch: { added: number[]; removed: number[] }, partyAcId: string | null) {
+  if (!ch.added.length && !ch.removed.length) return;
+  await notify([userId], 'booths_changed', { added: ch.added.join(', '), removed: ch.removed.join(', ') }, partyAcId);
 }

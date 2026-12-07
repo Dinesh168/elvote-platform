@@ -345,3 +345,9 @@ Block Punjabi names: `backend-v2/scripts/data/pb-blocks.json`.
 
 - ~~`users.photo_url`~~: added by core migration 017 and dropped by 018 the same day (2026-12-06; never held a value). No personal profile photo.
 - `party_constituencies.candidate_photo_url` is the team's one **leader photo** (spec leader-photo): set by the super-admin (customer upload) or by any team admin (`/v1/m/:mid/leader-photo`). No schema change.
+
+## 2026-12-07: membership_booth_history (core/019, spec admin-booths AB1 / AB11)
+- New table `membership_booth_history (id, membership_id → memberships ON DELETE CASCADE, part_no, from_at, to_at NULL = still held, added_by, removed_by)`; one open row per held booth (unique where `to_at IS NULL`), index (membership_id, part_no).
+- Back-filled with an open row for every booth an approved person held on 2026-12-07 (from = the membership's decision time).
+- Written only by `backend-v2/src/lib/boothAssign.ts` (every booth write path). Used to accept offline voter changes made while a booth was still held (≤ 14 days after removal) and to answer who had a booth when. `membership_booths` is unchanged.
+- New feature key `editBooths` in `party_constituencies.features` (missing = On).

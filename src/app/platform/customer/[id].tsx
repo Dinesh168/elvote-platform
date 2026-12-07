@@ -27,7 +27,7 @@ type Tab = 'look' | 'candidate' | 'features' | 'language' | 'limits' | 'messages
 const FEATURE_GROUPS: { key: string; items: FeatureKey[] }[] = [
   { key: 'work', items: ['tasks', 'surnames', 'houses', 'slip', 'addPhone', 'residence', 'help', 'tips', 'langSwitch'] },
   { key: 'polling', items: ['poll', 'callList', 'boothGps'] },
-  { key: 'team', items: ['issues', 'meetings', 'messages', 'needs', 'vsummary', 'bell'] },
+  { key: 'team', items: ['issues', 'meetings', 'messages', 'needs', 'vsummary', 'bell', 'editBooths'] },
   { key: 'analysis', items: ['reports', 'trend', 'map', 'zones', 'winPlan', 'trace', 'search', 'places'] },
   { key: 'dash', items: ['dashBooths', 'dashHouses', 'dashPhones', 'dashAge', 'dashGender', 'dashTeam', 'dashLast'] },
   { key: 'buttons', items: ['callBtn', 'whatsapp', 'shareSlip', 'copyEpic'] },
@@ -38,7 +38,7 @@ const PLANS: Record<'basic' | 'pro' | 'all', FeatureKey[]> = {
   // spec feature-switches decision 3: Basic = core field work; Pro = + team, analysis, dashboard groups; All = everything.
   basic: ['tasks', 'surnames', 'issues', 'houses', 'slip', 'addPhone', 'residence', 'langSwitch', 'bell', 'callBtn', 'whatsapp', 'shareSlip', 'copyEpic'],
   pro: ['tasks', 'surnames', 'issues', 'houses', 'slip', 'addPhone', 'residence', 'langSwitch', 'bell', 'callBtn', 'whatsapp', 'shareSlip', 'copyEpic',
-    'map', 'zones', 'help', 'boothGps', 'meetings', 'messages', 'needs', 'vsummary', 'reports', 'trend', 'winPlan', 'trace', 'search', 'places',
+    'map', 'zones', 'help', 'boothGps', 'meetings', 'messages', 'needs', 'vsummary', 'editBooths', 'reports', 'trend', 'winPlan', 'trace', 'search', 'places',
     'dashBooths', 'dashHouses', 'dashPhones', 'dashAge', 'dashGender', 'dashTeam', 'dashLast'],
   all: FEATURES,
 };

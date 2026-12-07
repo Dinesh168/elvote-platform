@@ -9,6 +9,7 @@
 import type pg from 'pg';
 import { z } from 'zod';
 import { requireAbility, requireBooth, requireFeature, type Membership } from './access.js';
+import { heldAt } from './boothAssign.js';
 import { conflict, notFound } from './errors.js';
 import { Mobile, Uuid } from './http.js';
 import { electionFor } from './presence.js';
@@ -69,7 +70,9 @@ export async function applyChange(c: pg.PoolClient, m: Membership, electionId: s
   // voter of the assembly. Every other change stays limited to the volunteer's own booths.
   const votedOnly = Object.keys(p).length === 1 && 'votedAt' in p;
   const mine = m.role === 'admin' || m.booths.includes(partNo);
-  if (!mine && !movedFromMine(m, v.rows[0], op.clientAt) && !(votedOnly && (await electionFor(m.stateCode, m.acNo))?.inWindow)) requireBooth(m, partNo);
+  // spec admin-booths AB1: work saved offline while the booth was still theirs (removed at most GRACE_DAYS ago) is kept.
+  if (!mine && !movedFromMine(m, v.rows[0], op.clientAt) && !(votedOnly && (await electionFor(m.stateCode, m.acNo))?.inWindow)
+    && !(op.clientAt && !m.asSuperAdmin && (await heldAt(m.id, partNo, changeTime(op.clientAt))))) requireBooth(m, partNo);
   if ('votedAt' in p) requireFeature(m, 'poll');
   // spec easy-redesign B4: abilities the super-admin switched off for this person.
   if ('votedAt' in p) requireAbility(m, 'poll');

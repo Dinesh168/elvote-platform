@@ -10,7 +10,8 @@ import { useActiveMembership } from '@/stores/session';
 import { AppShell, type NavItem } from '@/features/shell/AppShell';
 import { webNav } from '@/features/shell/menu';
 import { PollingGate } from '@/features/pollingDay/PollingGate';
-import { registerPush } from '@/features/pollingDay/push';
+import { listenPushReceived, registerPush } from '@/features/pollingDay/push';
+import { refreshBooths } from '@/features/session/boothRefresh';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { queryClient } from '@/features/data';
@@ -40,10 +41,16 @@ export default function TabsLayout() {
   // spec web-house-task-ist T2: coming back to the app reloads the task list and the 🔔 count (a new task may be waiting).
   useEffect(() => {
     const sub = AppState.addEventListener('change', (st) => {
-      if (st === 'active') { void queryClient.invalidateQueries({ queryKey: ['tasks'] }); void queryClient.invalidateQueries({ queryKey: UNREAD_KEY }); }
+      if (st === 'active') { void queryClient.invalidateQueries({ queryKey: ['tasks'] }); void queryClient.invalidateQueries({ queryKey: UNREAD_KEY }); void refreshBooths(); }
     });
     return () => sub.remove();
   }, []);
+  // spec admin-booths AB2: booths changed by the admin / provider → on open, on the push, and (above) back in the app.
+  useEffect(() => {
+    if (!m?.id) return undefined;
+    void refreshBooths({ force: true });
+    return listenPushReceived((type) => { if (type === 'booths_changed') void refreshBooths({ force: true }); });
+  }, [m?.id]);
   useSyncEngine(); // sync mode set by the super-admin (spec sync-modes S3)
   const on = (k: 'poll' | 'tasks' | 'surnames') => m?.features?.[k] !== false;
   if (guard) return guard;

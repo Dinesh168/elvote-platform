@@ -63,3 +63,8 @@ export async function unregisterPush() {
 export function listenPushTaps(_open: (url: string) => void): () => void {
   return () => undefined;
 }
+
+/** spec admin-booths AB2: a notification arriving while the app is open (phones only; the web reloads on focus). */
+export function listenPushReceived(_on: (type: string) => void): () => void {
+  return () => undefined;
+}

@@ -15,6 +15,7 @@ import { useActiveMembership } from '@/stores/session';
 import { TeamBar } from '@/features/shell/TeamBar';
 import { SyncBadge } from '@/features/sync/SyncBadge';
 import { VolunteerSummarySheet } from '@/features/team/VolunteerSummary';
+import { AdminBoothSheet } from '@/features/team/AdminBoothSheet';
 import { ArrivedBack } from '@/features/shell/ArrivedBack';
 
 type Tab = 'pending' | 'approved' | 'rejected';
@@ -84,6 +85,12 @@ export default function Team() {
   // spec feature-switches F1: Volunteer summary and Team messages can be switched off (then a tap calls, as before).
   const vsumOn = m?.features?.vsummary !== false;
   const msgOn = m?.features?.messages !== false;
+  // spec admin-booths AB15 / D4: approved volunteers' booths, unless the provider switched it off for this team.
+  const boothsOn = m?.features?.editBooths !== false;
+  const [boothsFor, setBoothsFor] = useState<TeamMember | null>(null);
+  const boothButton = (p: TeamMember) => (p.role === 'volunteer' && boothsOn ? (
+    <Button kind="plain" compact label={t('ab.button')} a11yLabel={`${t('ab.button')} ${p.name}`} onPress={() => setBoothsFor(p)} />
+  ) : null);
   const press = (p: TeamMember) => (tab === 'pending' ? setOpen(p) : tab === 'approved' && vsumOn ? setSummary(p) : p.mobile ? dial(p) : undefined);
   const cols: Column<TeamMember>[] = [
     { key: 'name', label: t('admin.col.name'), value: (p) => p.name, flex: 2 },
@@ -96,7 +103,7 @@ export default function Team() {
           // Sync-modes S9: last sync and changes still on the volunteer's phone (as reported at their last sync).
           { key: 'sync', label: t('admin.col.lastSync'), flex: 1.3, value: (p: TeamMember) => p.lastSyncAt ?? '', render: (p: TeamMember) => <AppText variant="callout" tabular>{p.lastSyncAt ? ago(p.lastSyncAt) : t('admin.col.neverSynced')}</AppText> },
           { key: 'unsent', label: t('admin.col.unsent'), value: (p: TeamMember) => p.unsent ?? 0, align: 'right' as const, render: (p: TeamMember) => <AppText variant="callout" tabular color={p.unsent ? colors.warning : colors.text}>{String(p.unsent ?? 0)}</AppText> },
-          { key: 'access', label: t('dv.access'), sortable: false, flex: 1.2, value: (p: TeamMember) => (p.paused ? 1 : 0), render: (p: TeamMember) => pauseButton(p) },
+          { key: 'access', label: t('dv.access'), sortable: false, flex: 1.2, value: (p: TeamMember) => (p.paused ? 1 : 0), render: (p: TeamMember) => <View style={s.acts}>{boothButton(p)}{pauseButton(p)}</View> },
           { key: 'call', label: t('vsum.call'), sortable: false, flex: 1, value: () => '', render: (p: TeamMember) => callButton(p) },
         ]
       : tab === 'rejected'
@@ -161,7 +168,7 @@ export default function Team() {
                       onPress={() => void adminApi.approve(mid, p.membershipId, p.booths).then(() => qc.invalidateQueries({ queryKey: ['team', mid] }))} />
                   ) : null}
                 </View>
-              ) : tab === 'approved' ? <View style={s.acts}>{callButton(p)}{pauseButton(p)}</View> : undefined}
+              ) : tab === 'approved' ? <View style={s.acts}>{callButton(p)}{boothButton(p)}{pauseButton(p)}</View> : undefined}
               onPress={tab === 'pending' ? undefined : tab === 'approved' && vsumOn ? () => setSummary(p) : p.mobile ? () => dial(p) : undefined}
               last={i === sec.rows.length - 1}
             />
@@ -184,6 +191,7 @@ export default function Team() {
         ]}
       />
       {summary ? <VolunteerSummarySheet person={summary} onClose={() => setSummary(null)} /> : null}
+      {boothsFor ? <AdminBoothSheet mid={mid} person={boothsFor} team={approvedQ.data ?? []} onClose={() => setBoothsFor(null)} /> : null}
       {open ? (
         <ApproveSheet
           mid={mid}
