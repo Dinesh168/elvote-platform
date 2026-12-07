@@ -3,6 +3,7 @@
  * super-admin team page and Users page, approve, add volunteer, remove member) goes through here, so the booth
  * history (from / to) and the before / after / added / removed in the log are always right.
  */
+import { unitOf } from '../config.js';
 import { core, inTx, statePool } from '../db/pools.js';
 import { conflict, invalid } from './errors.js';
 
@@ -17,8 +18,11 @@ const sorted = (x: number[]) => [...new Set(x)].sort((a, b) => a - b);
 export async function checkBoothsExist(stateCode: string, acNo: number, booths: number[]) {
   const pool = await statePool(stateCode);
   const ok = await pool.query('SELECT part_no FROM booths WHERE ac_no = $1 AND part_no = ANY($2::smallint[]) AND deleted_at IS NULL', [acNo, booths]);
-  if (ok.rowCount !== new Set(booths).size) throw invalid('booth_invalid', 'Some booth numbers are not in this assembly.');
+  if (ok.rowCount !== new Set(booths).size) throw invalid('booth_invalid', boothsMissingText(stateCode));
 }
+
+/** spec ward-relation W3: the message names the state's unit. */
+export const boothsMissingText = (stateCode: string) => `Some booth numbers are not in this ${unitOf(stateCode) === 'ward' ? 'ward' : 'assembly'}.`;
 
 export interface BoothChange { before: number[]; after: number[]; added: number[]; removed: number[] }
 

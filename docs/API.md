@@ -311,3 +311,9 @@ One team photo = `party_constituencies.candidate_photo_url`, returned to every m
 - `POST /v1/me/photo` — multipart `file` (PNG / JPG / WebP by bytes, ≤ 2 MB) → `{ url }` (`/files/<32 hex>.<ext>`). Replaces the old photo (old file deleted). Audit `profile.photo_set`. Errors 414 `file_missing` / `file_too_big` / `not_image`.
 - `DELETE /v1/me/photo` → `{ ok }`; file deleted; audit `profile.photo_remove`.
 - `GET /v1/me` → `user.photoUrl` (null when none). The photo is returned only to its owner; no route changes someone else's photo.
+
+## Chandigarh wards + relation labels (spec ward-relation, 2026-12-08)
+- `GET /v1/me` memberships carry `unit`: `'ac'` (assembly) or `'ward'` (Chandigarh, `CH`). From the state code in code (`STATE_UNITS` in backend-v2/src/config.ts), not stored. Older apps ignore it.
+- Voter `relation` labels (voter list, sync): `S/o`, `D/o`, `W/o` as before, plus `H/o` (a man whose relative is his wife, stored H) and `Rel` (stored O). Older apps show these as S/o.
+- Roll upload: the relation column accepts words (Father / Husband / Wife / Spouse / Mother / Other, S/o, W/o, …, and Hindi / Punjabi words): F / H / M / O stored as before.
+- `booth_invalid` and the admin-map `admin_only` messages say "ward" for a ward team.

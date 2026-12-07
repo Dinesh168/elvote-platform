@@ -23,6 +23,8 @@ export interface MembershipInfo {
   partyName: string;
   partyAcId: string;
   stateCode: string;
+  /** spec ward-relation W1: what the unit is called (Chandigarh = ward). Missing (older server) = assembly. */
+  unit?: 'ac' | 'ward';
   acNo: number;
   acName: string;
   booths: number[];

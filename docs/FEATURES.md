@@ -302,3 +302,7 @@ block and locations loaded from the owner's sheet.
 - **Profile** (admin `/admin/profile`, volunteer tab "Profile" `/me`): admin: the team's leader (candidate) photo with Change / Add photo and Remove photo (asks first; any team admin, PNG/JPG/WebP ≤ 1 MB); volunteer: own initials plus a view-only **Your leader** group (tap photo → full screen). Own name, role · party, assembly, mobile, email, my booths (volunteer), Settings, Sign out, Delete account.
 - **Settings** (admin `/admin/more`, volunteer `/settings`): you → Profile, team set-up (admin), language, notifications, sync (status, send now, problems), polling day (volunteer), switch role.
 - Side menu and Settings top row: photo (admin: team photo; volunteer: initials) + name → Profile; an Account section (Profile, Settings) at the end.
+
+## Chandigarh wards + relation labels (spec ward-relation, 2026-12-08)
+- A ward team (Chandigarh) reads "Ward 28 · Maloya", "Whole ward", "Switch ward" … in en / hi / pa; assembly teams and super-admin screens unchanged (`src/i18n/ward/*.json`, `src/i18n/unit.ts`).
+- Relation: a husband shows "H/o" (पति / ਪਤੀ), "other" relatives "Rel." (संबंधी / ਰਿਸ਼ਤੇਦਾਰ), everywhere the relation shows (list, search, polling day, help list, slip).

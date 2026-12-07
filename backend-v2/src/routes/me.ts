@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { unitOf } from '../config.js';
 import { core, statePool } from '../db/pools.js';
 import { effectiveFeatures, isSuperAdmin, membershipsOf, type Membership } from '../lib/access.js';
 import { assertOneRole } from '../lib/roles.js';
@@ -20,7 +21,7 @@ export async function clientMemberships(ms: Membership[]) {
   for (const st of [...new Set(ms.map((m) => m.stateCode))]) langs.set(st, await acLangs(st, ms.filter((m) => m.stateCode === st).map((m) => m.acNo)));
   return ms.map((m, i) => ({
     id: m.id, role: m.role, status: m.status, partyId: m.partyId, partyName: m.partyName, partyAcId: m.partyAcId,
-    stateCode: m.stateCode, acNo: m.acNo, acName: m.acName, booths: m.booths, maxZones: m.maxZones, zoneCount: m.zoneCount,
+    stateCode: m.stateCode, unit: unitOf(m.stateCode), acNo: m.acNo, acName: m.acName, booths: m.booths, maxZones: m.maxZones, zoneCount: m.zoneCount,
     active: m.active, features: effectiveFeatures(m), look: m.look, sync: m.sync, paused: m.paused, deny: m.deny,
     boothRadiusM: m.boothRadiusM, views: m.views, resultMargin: m.resultMargin, pollingDay: days[i], dataLang: langs.get(m.stateCode)?.get(m.acNo) ?? 'hi',
     ...(m.asSuperAdmin ? { asSuperAdmin: true } : {}),

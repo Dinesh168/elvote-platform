@@ -37,7 +37,7 @@ export default function Slip() {
     gender: t('slip.gender'), address: t('slip.address'), epic: t('slip.epic'),
     pollDay: date ? t('slip.pollDay', { date }) : t('slip.pollDayUnknown'),
     genders: { M: t('admin.male'), F: t('admin.female'), T: t('admin.third') },
-    rels: { 'S/o': t('rel.so'), 'W/o': t('rel.wo'), 'D/o': t('rel.do') },
+    rels: { 'S/o': t('rel.so'), 'W/o': t('rel.wo'), 'D/o': t('rel.do'), 'H/o': t('rel.ho'), Rel: t('rel.rel') },
     addr: (x) => t('voters.addrLine', { house: x.house, ward: x.ward, village: x.village }),
   };
 

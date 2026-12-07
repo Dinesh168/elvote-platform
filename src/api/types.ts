@@ -4,7 +4,7 @@
  */
 
 export type GroupCode = 'our' | 'target' | 'opp';
-export type Relation = 'S/o' | 'W/o' | 'D/o';
+export type Relation = 'S/o' | 'W/o' | 'D/o' | 'H/o' | 'Rel';
 export type Gender = 'M' | 'F' | 'T';
 export type Residence = 'here' | 'moved' | 'died' | 'not_found';
 

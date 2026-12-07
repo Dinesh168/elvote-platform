@@ -38,6 +38,13 @@ export const ALL_STATES = [
   { code: 'UP', stateNo: 9, name: 'Uttar Pradesh', nameLocal: 'उत्तर प्रदेश', lang: 'hi', db: 'elvote_up', hostRef: 'STATE_DB_UP' },
 ] as const;
 
+/**
+ * spec ward-relation W1/W4: what a state's unit is called. Chandigarh (municipal wards) = ward; every other state = assembly.
+ * Kept in code, not the database: the unit number is stored as the assembly number either way.
+ */
+export const STATE_UNITS: Readonly<Record<string, 'ac' | 'ward'>> = { CH: 'ward' };
+export const unitOf = (stateCode: string): 'ac' | 'ward' => STATE_UNITS[stateCode.trim().toUpperCase()] ?? 'ac';
+
 /** spec states-keyboard O1: the built-in states named in `list` (unknown codes ignored); empty = all. */
 export const statesFor = (list: string) => {
   const want = list.split(',').map((x) => x.trim().toUpperCase()).filter(Boolean);

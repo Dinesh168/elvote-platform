@@ -4,6 +4,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { unitOf } from '../config.js';
 import { allStateCodes, statePool } from '../db/pools.js';
 import { audit, requireMembership } from '../lib/access.js';
 import { ApiError, invalid, notFound } from '../lib/errors.js';
@@ -88,7 +89,7 @@ export async function boundaryRoutes(app: FastifyInstance) {
   app.get('/v1/m/:mid/boundary', async (req, reply) => {
     const { mid } = parse(z.object({ mid: Uuid }), req.params);
     const m = await requireMembership(req.userId, mid);
-    if (m.role !== 'admin') throw new ApiError(403, 'admin_only', 'Only admins see the assembly map.');
+    if (m.role !== 'admin') throw new ApiError(403, 'admin_only', `Only admins see the ${unitOf(m.stateCode) === 'ward' ? 'ward' : 'assembly'} map.`); // spec ward-relation W3
     const pool = await statePool(m.stateCode);
     const r = await pool.query<{ ac_no: number; name: string | null; geometry: Geometry }>('SELECT ac_no, name, geometry FROM ac_boundaries WHERE ac_no = $1', [m.acNo]);
     if (!r.rows[0]) throw notFound('no_boundary');

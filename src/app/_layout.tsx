@@ -14,13 +14,14 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, web } from '@/design/tokens';
 import { persistOptions, queryClient } from '@/features/data';
 import { initI18n } from '@/i18n';
+import { applyUnit, unitFor } from '@/i18n/unit';
 import { Toast } from '@/design/components';
 import { useNotice } from '@/stores/notice';
 import { usePrefs } from '@/stores/prefs';
 // Defines the polling-day background location task at start-up (the phone may wake the app just for it).
 import '@/features/pollingDay/tracker';
 import { listenPushTaps } from '@/features/pollingDay/push';
-import { activeMembership } from '@/stores/session';
+import { activeMembership, useActiveMembership, useSession } from '@/stores/session';
 import { goLanding } from '@/features/session/session';
 import { useTrackHistory } from '@/features/shell/navHistory';
 import { NotoSansDevanagari_400Regular, NotoSansDevanagari_600SemiBold, NotoSansDevanagari_700Bold } from '@expo-google-fonts/noto-sans-devanagari';
@@ -71,6 +72,14 @@ export default function RootLayout() {
     if (!hydrated) return;
     void initI18n(lang).then(() => setI18nReady(true));
   }, [hydrated, lang]);
+
+  // spec ward-relation W1: a ward team (Chandigarh) reads "Ward" instead of "AC / Assembly"; everyone else is unchanged.
+  const unitTeam = useActiveMembership();
+  const sessionMode = useSession((x) => x.mode);
+  const unit = unitFor(sessionMode, unitTeam);
+  useEffect(() => {
+    if (i18nReady) applyUnit(unit);
+  }, [i18nReady, unit, lang]);
 
   // Spec sync-modes S1: load the device copy of the data BEFORE any screen asks for data, then keep saving it.
   // (If screens start first, their empty requests win over the restored data and get saved over it.)

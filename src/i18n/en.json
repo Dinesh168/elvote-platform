@@ -1113,7 +1113,9 @@
   "rel": {
     "so": "S/o",
     "wo": "W/o",
-    "do": "D/o"
+    "do": "D/o",
+    "ho": "H/o",
+    "rel": "Rel."
   },
   "profile": {
     "title": "Your details",

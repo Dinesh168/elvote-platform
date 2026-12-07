@@ -16,7 +16,9 @@ export const VOTER_SELECT = `
     LEFT JOIN voter_contacts c ON c.party_id = $1::uuid AND c.ac_no = v.ac_no AND c.voter_id = v.id
     LEFT JOIN poll_marks pm ON pm.election_id = $2::uuid AND pm.party_id = $1::uuid AND pm.ac_no = v.ac_no AND pm.voter_id = v.id`;
 
-const rel = (relation: string, gender: string) => (relation === 'H' ? 'W/o' : gender === 'F' ? 'D/o' : 'S/o');
+/** spec ward-relation R2/R3: H = spouse (a man → H/o, else W/o), O = neutral "Rel", F / M = child of (S/o, D/o). */
+export const relLabel = (relation: string, gender: string) =>
+  relation === 'H' ? (gender === 'M' ? 'H/o' : 'W/o') : relation === 'O' ? 'Rel' : gender === 'F' ? 'D/o' : 'S/o';
 
 export function toVoter(r: VoterRow) {
   const voted = r.marked_at && !r.undone_at;
@@ -30,7 +32,7 @@ export function toVoter(r: VoterRow) {
     ...(r.relative_name_local ? { relativeLocal: r.relative_name_local } : {}),
     ...(r.section_local ? { villageLocal: r.section_local } : {}),
     isNew: r.is_new,
-    relation: rel(r.relation, r.gender),
+    relation: relLabel(r.relation, r.gender),
     relative: r.relative_name ?? '',
     age: r.age ?? 0,
     gender: r.gender,

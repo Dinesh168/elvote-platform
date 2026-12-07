@@ -1,0 +1,61 @@
+{
+  "poll": {
+    "find": {
+      "foot": "Search the whole ward. You can mark Voted for any booth while voting is open."
+    }
+  },
+  "admin": {
+    "acTitle": "Ward {{no}} · {{name}}"
+  },
+  "web": {
+    "switchAc": "Switch ward",
+    "brand2": "See your ward live, booth by booth"
+  },
+  "pd": {
+    "noElection": "No polling day is set for this ward yet.",
+    "b": {
+      "err": {
+        "booth_unknown": "no such booth in this ward"
+      }
+    }
+  },
+  "asur": {
+    "assembly": "Whole ward",
+    "allPlaces": "Whole ward"
+  },
+  "trend": {
+    "kind": {
+      "assembly": "Whole ward"
+    }
+  },
+  "bmap": {
+    "fit": "Show whole ward"
+  },
+  "allb": {
+    "overall": "Whole ward"
+  },
+  "easy": {
+    "wholeAc": "Whole ward",
+    "reportsSub": "Whole ward. Every bar and number can be tapped."
+  },
+  "asearch": {
+    "sub": "Any voter of your ward"
+  },
+  "aprofile": {
+    "ac": "Ward"
+  },
+  "issues": {
+    "subAll": "All booths of the ward"
+  },
+  "events": {
+    "place": {
+      "assembly": "Whole ward"
+    }
+  },
+  "mv": {
+    "kind": {
+      "all": "Whole ward"
+    },
+    "everyone": "Everyone in the ward"
+  }
+}

@@ -351,3 +351,7 @@ Block Punjabi names: `backend-v2/scripts/data/pb-blocks.json`.
 - Back-filled with an open row for every booth an approved person held on 2026-12-07 (from = the membership's decision time).
 - Written only by `backend-v2/src/lib/boothAssign.ts` (every booth write path). Used to accept offline voter changes made while a booth was still held (≤ 14 days after removal) and to answer who had a booth when. `membership_booths` is unchanged.
 - New feature key `editBooths` in `party_constituencies.features` (missing = On).
+
+## Chandigarh wards + relation (spec ward-relation, 2026-12-08) — no schema change
+- `voters.relation` (state DBs) F / H / M / O unchanged; H now reads as "spouse": shown W/o for a woman, H/o for a man. O shown "Rel".
+- A Chandigarh ward is stored like an assembly: `ac_no` = ward number (state `CH`, database `<prefix>elvote_ch`, same state migrations). The word "ward" comes from code (`STATE_UNITS`), not the database.

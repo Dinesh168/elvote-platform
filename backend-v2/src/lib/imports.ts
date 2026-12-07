@@ -53,6 +53,21 @@ export async function readTable(fileName: string, buf: Buffer): Promise<string[]
   return parseCsv(buf.toString('utf8').replace(/^﻿/, ''));
 }
 
+/**
+ * spec ward-relation R1: the stored relation letter from the roll's word (English, Hindi or Punjabi). H = spouse (husband or
+ * wife: the label comes from the voter's gender), M = mother, O = other; anything else = F (father), as before.
+ */
+const REL_WORDS: Record<string, 'F' | 'H' | 'M' | 'O'> = {
+  F: 'F', FATHER: 'F', SO: 'F', DO: 'F', 'पिता': 'F', 'ਪਿਤਾ': 'F',
+  H: 'H', HUSBAND: 'H', WIFE: 'H', SPOUSE: 'H', WO: 'H', 'पति': 'H', 'पत्नी': 'H', 'ਪਤੀ': 'H', 'ਪਤਨੀ': 'H',
+  M: 'M', MOTHER: 'M', MO: 'M', 'माता': 'M', 'ਮਾਤਾ': 'M',
+  O: 'O', OTHER: 'O', OTHERS: 'O', 'अन्य': 'O', 'ਹੋਰ': 'O',
+};
+export function relationOf(word: string): 'F' | 'H' | 'M' | 'O' {
+  const w = word.trim();
+  return REL_WORDS[w] ?? REL_WORDS[w.toUpperCase().replace(/[^A-Z]/g, '')] ?? 'F';
+}
+
 /** Validates one row; returns normalised data or an error message. */
 export function checkRow(r: Raw): { data?: Record<string, unknown>; error?: string } {
   const need = (k: keyof Raw) => (r[k] ?? '').trim();
@@ -71,8 +86,7 @@ export function checkRow(r: Raw): { data?: Record<string, unknown>; error?: stri
   const ageS = need('age');
   const age = ageS ? Number(ageS) : null;
   if (age != null && (!Number.isInteger(age) || age < 18 || age > 125)) return { error: 'age must be 18–125' };
-  const relS = need('relation').toUpperCase().replace(/[^A-Z]/g, '');
-  const relation = relS === 'WO' || relS === 'H' || relS === 'HUSBAND' ? 'H' : relS === 'MO' || relS === 'M' || relS === 'MOTHER' ? 'M' : relS === 'O' ? 'O' : 'F';
+  const relation = relationOf(need('relation'));
   const mob = need('mobile').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
   const lat = need('lat') ? Number(need('lat')) : null;
   const lng = need('lng') ? Number(need('lng')) : null;
