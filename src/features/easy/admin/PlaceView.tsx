@@ -8,7 +8,6 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import type { Voter } from '@/api/types';
 import { adminApi, type TeamMember } from '@/api/adminApi';
 import { PlaceCard } from '@/design/components/PlaceCard';
 import type { FeatureKey } from '@/stores/session';
@@ -25,32 +24,13 @@ import { BoothIssuesCard } from '@/features/issues/BoothIssuesCard';
 import { MeetingsCard } from '@/features/events/MeetingsCard';
 import { sectionKey, sectionLabel } from '../labels';
 import {
-  BAND_OF_METRIC, BAND_VOTERS, bandVoterPct, boothTiles, DASH_GROUPS, houseBandCounts, houseBandVoters, houseList, last14Days, leadOf, METRICS, shortcutCounts, sumStats, type BoothStatRow, type Metric, type MetricGroup, type StatTotals,
+  BAND_OF_METRIC, BAND_VOTERS, bandVoterPct, boothTiles, boothTotals, DASH_GROUPS, last14Days, leadOf, METRICS, sumStats, type Metric, type MetricGroup, type StatTotals,
 } from '../logic';
 import { scopeName, scopeParams, useAdminRoutes, useAllBoothStats, useBoothStats, type Scope } from './scope';
 import { searchAll } from '@/lib/search';
 
 const fmt = (n: number) => Math.round(n).toLocaleString('en-IN');
 export const GROUP_ICON: Record<MetricGroup, string> = { poll: 'checkbox', voters: 'people', houses: 'home', houseSize: 'business', phones: 'call', age: 'calendar', gender: 'male-female', living: 'walk', team: 'people-circle', last: 'trending-up' };
-
-/** Totals for a booth or a section worked out from its voter list (same rules as the volunteer's numbers). */
-function totalsFromVoters(vs: Voter[], row?: BoothStatRow): StatTotals {
-  const c = shortcutCounts(vs);
-  const hl = houseList(vs);
-  const hb = houseBandCounts(hl); // spec house-size A2
-  const hv = houseBandVoters(hl); // spec trend-meetings-places A7
-  const met = vs.filter((v) => v.group).length;
-  const voted = vs.filter((v) => v.votedAt);
-  const g = (x: string) => voted.filter((v) => v.group === x).length;
-  return {
-    booths: 1, total: vs.length, met, our: c.our, target: c.target, opp: c.opp, moved: c.moved, withMobile: c.withPhone, phonesAdded: c.phoneAdded, ourMobile: c.ourWithPhone,
-    targetMobile: 0, oppMobile: 0, houses: c.houses, housesVisited: c.houses - c.leftHouses, housesWithMobile: 0, ourHouses: c.ourHouses, targetHouses: c.targetHouses,
-    oppHouses: c.oppHouses, housesXl: hb.xl, housesL: hb.l, housesM: hb.m, housesS: hb.s,
-    houseVotersXl: hv.xl, houseVotersL: hv.l, houseVotersM: hv.m, houseVotersS: hv.s, firstTime: c.a1, young: c.a2, mid: c.a3, senior: c.a4, male: c.men, female: c.women, third: vs.filter((v) => v.gender === 'T').length,
-    helpNeeded: c.help, voted: voted.length, ourVoted: g('our'), targetVoted: g('target'), oppVoted: g('opp'), helpVoted: voted.filter((v) => v.needsHelp).length,
-    died: c.died, notFound: c.notFound, volunteers: row?.volunteers ?? 0, metToday: row?.metToday ?? 0, lastMargin: row?.lastMargin ?? 0,
-  };
-}
 
 export function useMetricGo(scope: Scope) {
   const r = useAdminRoutes();
@@ -96,7 +76,7 @@ export function PlaceView({ scope, root }: { scope: Scope; root?: boolean }) {
   const boothRow = scope.booth ? all.find((b) => b.no === scope.booth) : undefined;
   const boothVoters = useMemo(() => (scope.booth ? (votersQ.data ?? []).filter((v) => v.booth === scope.booth && (!scope.sec || sectionKey(v) === scope.sec)) : []), [votersQ.data, scope.booth, scope.sec]);
   const tot: StatTotals | null = scope.booth
-    ? (votersQ.data ? totalsFromVoters(boothVoters, boothRow) : boothRow ? sumStats([boothRow]) : null)
+    ? (votersQ.data ? boothTotals(boothVoters, boothRow) : boothRow ? sumStats([boothRow]) : null)
     : groupQ.data ? sumStats(rows) : null;
 
   const days = useMemo(() => {

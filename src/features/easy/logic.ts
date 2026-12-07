@@ -249,6 +249,27 @@ export function sumStats(rows: BoothStatRow[]): StatTotals {
   return t;
 }
 
+/** A booth's (or one section's) numbers worked out from its voter list, same rules as the volunteer's numbers.
+ *  spec house-phone H3: houses with a phone and Swing / Opposition with a phone are counted here too (were always 0). */
+export function boothTotals(vs: Voter[], row?: Pick<BoothStatRow, 'volunteers' | 'metToday' | 'lastMargin'>): StatTotals {
+  const c = shortcutCounts(vs);
+  const hl = houseList(vs);
+  const hb = houseBandCounts(hl); // spec house-size A2
+  const hv = houseBandVoters(hl); // spec trend-meetings-places A7
+  const met = vs.filter((v) => v.group).length;
+  const voted = vs.filter((v) => v.votedAt);
+  const g = (x: string) => voted.filter((v) => v.group === x).length;
+  return {
+    booths: 1, total: vs.length, met, our: c.our, target: c.target, opp: c.opp, moved: c.moved, withMobile: c.withPhone, phonesAdded: c.phoneAdded, ourMobile: c.ourWithPhone,
+    targetMobile: c.targetWithPhone, oppMobile: c.oppWithPhone, houses: c.houses, housesVisited: c.houses - c.leftHouses, housesWithMobile: hl.filter((h) => housePhone(h)).length,
+    ourHouses: c.ourHouses, targetHouses: c.targetHouses,
+    oppHouses: c.oppHouses, housesXl: hb.xl, housesL: hb.l, housesM: hb.m, housesS: hb.s,
+    houseVotersXl: hv.xl, houseVotersL: hv.l, houseVotersM: hv.m, houseVotersS: hv.s, firstTime: c.a1, young: c.a2, mid: c.a3, senior: c.a4, male: c.men, female: c.women, third: vs.filter((v) => v.gender === 'T').length,
+    helpNeeded: c.help, voted: voted.length, ourVoted: g('our'), targetVoted: g('target'), oppVoted: g('opp'), helpVoted: voted.filter((v) => v.needsHelp).length,
+    died: c.died, notFound: c.notFound, volunteers: row?.volunteers ?? 0, metToday: row?.metToday ?? 0, lastMargin: row?.lastMargin ?? 0,
+  };
+}
+
 /** Who leads a booth: ours − opposition beyond 5 % of its voters; otherwise a close fight (shown as Swing colour). */
 export function leadOf(r: Pick<BoothStatRow, 'our' | 'opp' | 'total'>): GroupCode {
   const d = r.our - r.opp;
