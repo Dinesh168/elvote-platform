@@ -10,7 +10,7 @@ import { colors, spacing } from "@/design/tokens";
 import { QueryState } from '@/features/common/QueryState';
 import { firebaseOn } from '@/features/auth/firebaseAuth';
 import { othersByBooth } from '@/features/platform/boothPick';
-import { BoothEditor, BoothSelect } from '@/features/platform/BoothSelect';
+import { BoothEditorSheet, BoothSelect } from '@/features/platform/BoothSelect';
 
 /** One party in one AC: max zones, status, admins, and the guarded "clear data" action. */
 export default function PartyAc() {
@@ -153,15 +153,12 @@ export default function PartyAc() {
         ) : null}
       </Sheet>
       {/* spec super-admin-booths SB2/SB5/SB6: tick booths, see Add / Remove and the unsent warning, then save. */}
-      <Sheet visible={!!editing} title={editing?.name ?? ''} onClose={() => setEditing(null)}>
-        <View style={s.form}>
-          {editing ? (
-            <BoothEditor key={editing.membershipId} state={pa.stateCode} acNo={pa.acNo} name={editing.name} current={editing.booths}
-              others={othersByBooth(people.data ?? [], editing.membershipId)} unsent={editing.unsent} lastSyncAt={editing.lastSyncAt}
-              onSave={(b) => platformApi.setMemberBooths(pa.id, editing.membershipId, b, editing.booths).then(() => { setEditing(null); setMsg({ ok: true, text: t('admin.saved') }); refresh(); })} />
-          ) : null}
-        </View>
-      </Sheet>
+      {/* spec admin-booths AB20: Save in a fixed bar under the list. */}
+      {editing ? (
+        <BoothEditorSheet key={editing.membershipId} title={editing.name} onClose={() => setEditing(null)} state={pa.stateCode} acNo={pa.acNo} name={editing.name} current={editing.booths}
+          others={othersByBooth(people.data ?? [], editing.membershipId)} unsent={editing.unsent} lastSyncAt={editing.lastSyncAt}
+          onSave={(b) => platformApi.setMemberBooths(pa.id, editing.membershipId, b, editing.booths).then(() => { setEditing(null); setMsg({ ok: true, text: t('admin.saved') }); refresh(); })} />
+      ) : null}
       <Sheet visible={!!removing} title={t('steam.removeTitle', { name: removing?.name ?? '' })} onClose={() => setRemoving(null)} footer={t('steam.removeHint')}>
         <View style={s.form}>
           <Button kind="danger" label={t('steam.remove')}

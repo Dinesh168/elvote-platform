@@ -27,6 +27,8 @@
 | TC-AB-23 | AB18 | App open in volunteer mode for 10 minutes. | Booth check on open, then every 5 minutes; stops when closed. | unit |
 | TC-AB-24 | AB18 | Owner: remove a booth while the volunteer's app stays open on that booth. | Within 5 minutes (or on opening the chooser / reopening) the booth disappears and the screen moves to a remaining booth. | manual |
 | TC-AB-25 | AB19 | Team page, Volunteers tab: phone layout and wide table. | Phone: action bar under each row (Call, Booths, Disable for a volunteer; Call only for an admin), not inside the row's tap area; tapping the name opens the summary. Wide: Booths button in the Booth column, Access has only Disable. | ui |
+| TC-AB-26 | AB20 | Admin booth sheet opened, list opened. | Save bar (Add / Remove, Save) is outside the sheet's scroll area; Done is in the list's top part (above the rows); no "Booths" caption in the sheet; Save from the bar saves. Users-page editor: bar inline, Done on top. | ui |
+| TC-AB-27 | AB20 | Sizes for 320×568, 360×640, 390×844, 430×932 (status bar / home bar per phone), Save bar 94 high (154 with the warning), picker top 50 + 144. | List ≥ 100 and the open picker fits the sheet's rows on all four (320×568 without the warning); whole sheet ≤ screen; sheets without a bar keep 75 %; wide dialog bounded by its 85 % limit. Keyboard 300 open: sheet ≤ screen − keyboard. | unit |
 
 ## Results (2026-12-07)
 - TC-AB-1 … TC-AB-14: **pass** (`backend-v2/test/99zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-admin-booths.test.ts`, written first; all 12 failed before the code — TC-AB-1 reproduced the live approve bug). Server 448/448.
@@ -36,3 +38,4 @@
 - TC-AB-20: owner, after deploy.
 - TC-AB-21 … TC-AB-23 (AB18): **pass** (`src/features/common/boothSheet.test.tsx`, `src/features/session/boothGone.test.ts`, written first). App 392/392 (twice). TC-AB-24: owner.
 - TC-AB-25 (AB19): **pass** (`src/features/team/adminBooths.test.tsx`, written first; failed with no action bar before the fix). App 393/393; tsc clean; eslint clean on changed files.
+- TC-AB-26, TC-AB-27 (AB20): **pass** (`src/features/team/adminBooths.test.tsx`, `src/design/sheetSize.test.ts`, written first; both failed before the code). Also measured on the web build at 320×568, 360×640 (+ warning), 390×844, 430×932, 1100×680: no sheet scrolling, Save in view. TC-AB-25 now uses a stub summary (the real one left a chart timer running that broke other suites at random). App 401/401; tsc clean.

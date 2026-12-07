@@ -8,7 +8,7 @@ export { BackLink, LargeTitle, Screen } from './Screen';
 export { SegmentedControl } from './SegmentedControl';
 export { Select } from './Select';
 export type { SelectOption } from './Select';
-export { ChoiceRow, Sheet } from './Sheet';
+export { ChoiceRow, Sheet, useSheetBody, type SheetBody } from './Sheet';
 export { Toast } from './Toast';
 export { BarList, Columns, PartyShare, PartyTrend, ShareTrend, StackedBar, groupParts } from './Charts';
 export type { BarItem, Part } from './Charts';

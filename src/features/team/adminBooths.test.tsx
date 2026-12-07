@@ -1,4 +1,4 @@
-/** TC-AB-17 … TC-AB-19, TC-AB-25 (docs/test-cases/admin-booths.md): the admin's booth sheet and the Booths button. */
+/** TC-AB-17 … TC-AB-19, TC-AB-25, TC-AB-26 (docs/test-cases/admin-booths.md): the admin's booth sheet and the Booths button. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render as rtlRender, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
@@ -16,6 +16,14 @@ jest.mock('expo-router', () => ({
 let mockWide = false;
 jest.mock('@/design/layout', () => ({ ...jest.requireActual('@/design/layout'), useWide: () => mockWide }));
 
+// The real summary draws an animated chart whose timer outlives the test; TC-AB-25 only needs to see it open.
+jest.mock('@/features/team/VolunteerSummary', () => ({
+  VolunteerSummarySheet: ({ person }: { person: { name: string } }) => {
+    const { Text } = jest.requireActual('react-native');
+    return <Text>{`summary of ${person.name}`}</Text>;
+  },
+}));
+
 const MAP = [31, 32, 33, 97].map((no) => ({ no, name: `Booth school ${no}`, zone: null, lat: null, lng: null, total: 0, met: 0, our: 0, target: 0, opp: 0, strength: 'M', pct: 0, workers: 0, contact: null, result: null }));
 const person = (membershipId: string, name: string, booths: number[], role: 'admin' | 'volunteer' = 'volunteer') => ({
   membershipId, userId: `u-${membershipId}`, name, mobile: '7888600000', epic: null, role, status: 'approved', requestedAt: '2026-12-01T00:00:00Z', rejectReason: null,
@@ -28,7 +36,6 @@ const mockApi: Record<string, jest.Mock> = {
   map: jest.fn(async () => MAP),
   boothInfo: jest.fn(async () => INFO),
   setBooths: jest.fn(async () => ({ booths: [31, 32, 97], added: [97], removed: [33] })),
-  volunteerSummary: jest.fn(async () => ({})),
 };
 jest.mock('@/api/adminApi', () => {
   const handler = { get: (_: unknown, k: string) => mockApi[k] ?? (async () => (k.endsWith('s') ? [] : {})) };
@@ -121,7 +128,7 @@ describe('admin booths (app)', () => {
     expect(within(boss).getByLabelText('Call Boss')).toBeTruthy();
     expect(within(boss).queryByLabelText(/^(Booths|Disable) Boss$/)).toBeNull();
     await fireEvent.press(screen.getByText('Suraj'));
-    await waitFor(() => expect(mockApi.volunteerSummary).toHaveBeenCalledWith('mA', 'm-suraj', expect.anything()));
+    await waitFor(() => expect(screen.getByText('summary of Suraj')).toBeTruthy());
     await cleanup();
     qc?.clear();
     mockWide = true;
@@ -133,5 +140,23 @@ describe('admin booths (app)', () => {
     const access = screen.getByTestId('team-access-m-suraj');
     expect(within(access).getByLabelText('Disable Suraj')).toBeTruthy();
     expect(within(access).queryByLabelText('Booths Suraj')).toBeNull();
+  });
+
+  it('TC-AB-26 sheet: Save bar outside the scroll area, Done above the rows, no caption; Save from the bar saves (AB20)', async () => {
+    await render(<AdminBoothSheet mid="mA" person={TEAM[0]} team={TEAM} onClose={jest.fn()} />);
+    await waitFor(() => expect(screen.getByTestId('booth-select-box')).toBeTruthy());
+    const bar = screen.getByTestId('booth-save-bar');
+    expect(within(screen.getByTestId('sheet-scroll')).queryByTestId('booth-save-bar')).toBeNull();
+    expect(within(bar).getByText(en.sab.save)).toBeTruthy();
+    expect(within(bar).getByTestId('booth-summary')).toBeTruthy();
+    expect(screen.queryByText(en.sab.label)).toBeNull();
+    await fireEvent.press(screen.getByTestId('booth-select-box'));
+    await waitFor(() => expect(screen.getByTestId('booth-row-97')).toBeTruthy());
+    const head = screen.getByTestId('booth-panel-head');
+    expect(within(head).getByTestId('booth-done')).toBeTruthy();
+    expect(within(head).queryByTestId('booth-row-97')).toBeNull();
+    await fireEvent.press(screen.getByTestId('booth-row-97'));
+    await fireEvent.press(within(screen.getByTestId('booth-save-bar')).getByText(en.sab.save));
+    await waitFor(() => expect(mockApi.setBooths).toHaveBeenCalledWith('mA', 'm-suraj', [31, 32, 33, 97], [31, 32, 33]));
   });
 });

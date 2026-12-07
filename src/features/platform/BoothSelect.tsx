@@ -4,13 +4,17 @@
  * - BoothSelect: a box with the chosen booths; tap → opens in place (works inside sheets): search (number, booth, village),
  *   All / Selected, "Select all shown", one checkbox row per booth of the assembly, "also: <names>" for shared booths.
  * - BoothEditor: BoothSelect + "Add: … · Remove: …" + unsent-changes warning + Save (current list → new list).
+ * - BoothEditorSheet: the same in a sheet, with the Add / Remove line, warning and Save in a fixed bar (spec AB20).
+ * spec admin-booths AB20: Done sits at the top of the open list; the list's height comes from the screen (sheet space
+ * minus the picker's measured top part), so search, Done, the list and Save fit on small and large phones.
  */
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { platformApi } from '@/api/adminApi';
-import { AppText, Button, Icon } from '@/design/components';
+import { AppText, Button, Icon, Sheet, useSheetBody } from '@/design/components';
+import { boothListHeight } from '@/design/sheetSize';
 import { themed } from '@/design/theme';
 import { colors, fonts, radius, spacing } from '@/design/tokens';
 import { searchList } from '@/lib/search';
@@ -46,22 +50,43 @@ export function BoothSelect({ state = '', acNo = 0, source, value, onChange, oth
   const toggle = (no: number) => onChange(chosen.has(no) ? value.filter((x) => x !== no) : sorted([...value, no]));
   const toggleShown = () => onChange(allState === 'all' ? value.filter((x) => !shownNos.includes(x)) : sorted([...value, ...shownNos]));
   const summary = value.length ? `${sorted(value).join(', ')}` : t('sab.placeholder');
+  // spec AB20: in a sheet the title already says "Booths"; the list takes the sheet space left after the top part.
+  const sheet = useSheetBody();
+  const { height } = useWindowDimensions();
+  const caption = !sheet;
+  const [boxH, setBoxH] = useState(caption ? 74 : 50);
+  const [headH, setHeadH] = useState(144);
+  const listH = sheet ? boothListHeight(sheet.bodyMax, boxH + headH) : Math.min(360, Math.max(120, Math.round(height * 0.55)));
+  const close = () => { setOpen(false); setQ(''); };
+  const toggleOpen = () => {
+    if (open) return close();
+    setOpen(true);
+    sheet?.scrollTop();
+  };
 
   return (
     <View style={s.wrap}>
-      <AppText variant="footnote" color={colors.textSecondary} style={s.label}>{label ?? t('sab.label')}</AppText>
+      <View style={s.wrap} onLayout={(e) => setBoxH(Math.ceil(e.nativeEvent.layout.height))}>
+      {caption ? <AppText variant="footnote" color={colors.textSecondary} style={s.label}>{label ?? t('sab.label')}</AppText> : null}
       <Pressable testID={`${testID}-box`} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${label ?? t('sab.label')}, ${summary}`}
-        onPress={() => setOpen((o) => !o)} style={[s.box, open && s.boxOpen]}>
+        onPress={toggleOpen} style={[s.box, open && s.boxOpen]}>
         <AppText variant="body" color={value.length ? colors.text : colors.textTertiary} style={s.flex} numberOfLines={2}>{summary}</AppText>
         {value.length ? <View style={s.count}><AppText variant="caption" weight="bold" color={colors.textOnAccent}>{String(value.length)}</AppText></View> : null}
         <Icon name={open ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textSecondary} />
       </Pressable>
+      </View>
       {open ? (
         <View style={s.panel}>
-          <View style={s.search}>
-            <Icon name="search" size={18} color={colors.textSecondary} />
-            <TextInput accessibilityLabel={t('sab.search')} placeholder={t('sab.search')} placeholderTextColor={colors.textTertiary}
-              value={q} onChangeText={setQ} style={s.input} autoCorrect={false} />
+          <View testID="booth-panel-head" style={s.head} onLayout={(e) => setHeadH(Math.ceil(e.nativeEvent.layout.height))}>
+          <View style={s.searchRow}>
+            <View style={s.search}>
+              <Icon name="search" size={18} color={colors.textSecondary} />
+              <TextInput accessibilityLabel={t('sab.search')} placeholder={t('sab.search')} placeholderTextColor={colors.textTertiary}
+                value={q} onChangeText={setQ} style={s.input} autoCorrect={false} />
+            </View>
+            <View testID="booth-done">
+              <Button kind="filled" compact label={t('common.done')} a11yLabel={t('sab.done', { count: value.length })} onPress={close} />
+            </View>
           </View>
           <View style={s.filters}>
             {([false, true] as const).map((sel) => (
@@ -76,14 +101,17 @@ export function BoothSelect({ state = '', acNo = 0, source, value, onChange, oth
           {list.isLoading ? <AppText variant="callout" color={colors.textSecondary} style={s.note}>{t('sab.loading')}</AppText> : null}
           {list.isError ? <AppText variant="callout" color={colors.danger} style={s.note}>{(list.error as Error).message}</AppText> : null}
           {!list.isLoading && !list.isError ? (
-            <>
               <Pressable testID="booth-select-all" accessibilityRole="checkbox" accessibilityState={{ checked: allState === 'all' ? true : allState === 'some' ? 'mixed' : false }}
                 accessibilityLabel={t('sab.selectAll')} disabled={!shownNos.length} onPress={toggleShown} style={[s.row, s.allRow]}>
                 <Icon name={boxIcon(allState)} size={26} color={allState === 'none' ? colors.chevron : colors.accent} />
                 <AppText variant="body" weight="semibold" style={s.flex}>{t('sab.selectAll')}</AppText>
               </Pressable>
+          ) : null}
+          </View>
+          {!list.isLoading && !list.isError ? (
+            <>
               {shown.length === 0 ? <AppText variant="callout" color={colors.textSecondary} style={s.note}>{t('sab.none')}</AppText> : null}
-              <ScrollView style={s.list} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+              <ScrollView testID="booth-list" style={{ maxHeight: listH }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
                 {shown.map((b) => {
                   const on = chosen.has(b.no);
                   const also = others?.get(b.no);
@@ -104,7 +132,6 @@ export function BoothSelect({ state = '', acNo = 0, source, value, onChange, oth
               </ScrollView>
             </>
           ) : null}
-          <Button kind="tinted" label={t('sab.done', { count: value.length })} onPress={() => { setOpen(false); setQ(''); }} />
         </View>
       ) : null}
     </View>
@@ -123,16 +150,21 @@ function useAgo() {
   };
 }
 
-export function BoothEditor({ state, acNo, source, name, current, others, unsent, lastSyncAt, tasks, blocked = false, onSave }: {
+interface EditorProps {
   state?: string; acNo?: number; source?: BoothSource; name: string; current: number[]; others?: Map<number, string[]>; unsent?: number | null; lastSyncAt?: string | null;
   /** spec admin-booths AB12: open tasks with their booths (null = whole assembly). */
   tasks?: { name: string; parts: number[] | null }[];
   /** e.g. the Users page's reason is missing: Save stays disabled. */
   blocked?: boolean; onSave: (booths: number[]) => Promise<unknown>;
-}) {
+}
+
+/** The editor's state and its two parts: the picker with its notes, and the Save bar. */
+function useBoothEdit({ state, acNo, source, name, current, others, unsent, lastSyncAt, tasks, blocked = false, onSave }: EditorProps) {
   const { t } = useTranslation();
   const ago = useAgo();
-  const [value, setValue] = useState<number[]>(current);
+  // Nothing picked yet → the current list (which may arrive after the sheet opens).
+  const [picked, setValue] = useState<number[] | null>(null);
+  const value = picked ?? current;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const ch = boothChanges(current, value);
@@ -152,12 +184,9 @@ export function BoothEditor({ state, acNo, source, name, current, others, unsent
       setBusy(false);
     }
   };
-  return (
-    <View style={s.editor}>
+  const picker = (
+    <>
       <BoothSelect state={state} acNo={acNo} source={source} value={value} onChange={setValue} others={others} />
-      <AppText testID="booth-summary" variant="callout" weight="semibold" color={changed ? colors.text : colors.textSecondary}>
-        {changed ? parts.join(' · ') : t('sab.noChange')}
-      </AppText>
       {busyBooths.length ? (
         <AppText testID="booth-crowded" variant="callout" color={colors.warning}>
           {busyBooths.map((x) => t('ab.crowded', { no: x.no, n: x.n })).join(' · ')}
@@ -168,6 +197,13 @@ export function BoothEditor({ state, acNo, source, name, current, others, unsent
           {t('ab.tasksLost', { count: lost.length, name, list: lost.map((x) => x.name).join(', ') })}
         </AppText>
       ) : null}
+    </>
+  );
+  const bar = (
+    <View testID="booth-save-bar" style={s.bar}>
+      <AppText testID="booth-summary" variant="callout" weight="semibold" color={changed ? colors.text : colors.textSecondary}>
+        {changed ? parts.join(' · ') : t('sab.noChange')}
+      </AppText>
       {warn ? (
         <AppText testID="booth-unsent-warning" variant="callout" color={colors.danger}>
           {t('sab.unsentWarn', { name, count: unsent ?? 0, time: ago(lastSyncAt), booths: ch.remove.join(', ') })}
@@ -177,6 +213,33 @@ export function BoothEditor({ state, acNo, source, name, current, others, unsent
       {err ? <AppText variant="footnote" color={colors.danger}>{err}</AppText> : null}
       <Button kind={warn ? 'danger' : 'filled'} label={warn ? t('sab.removeAnyway') : t('sab.save')} disabled={!changed || !value.length || blocked || busy} onPress={() => void save()} />
     </View>
+  );
+  return { picker, bar };
+}
+
+/** On a page (super-admin Users): picker, notes and the Save bar one under the other. */
+export function BoothEditor(props: EditorProps) {
+  const { picker, bar } = useBoothEdit(props);
+  return (
+    <View style={s.editor}>
+      {picker}
+      {bar}
+    </View>
+  );
+}
+
+/** spec admin-booths AB20: in a sheet, the Save bar is fixed under the rows. `current` undefined = still loading (`top`). */
+export function BoothEditorSheet({ title, visible = true, onClose, top, current, ...rest }: Omit<EditorProps, 'current'> & {
+  title: string; visible?: boolean; onClose: () => void; top?: ReactNode; current?: number[];
+}) {
+  const { picker, bar } = useBoothEdit({ ...rest, current: current ?? [] });
+  return (
+    <Sheet visible={visible} title={title} onClose={onClose} bottom={current ? bar : undefined}>
+      <View style={s.sheetBody}>
+        {top}
+        {current ? picker : null}
+      </View>
+    </Sheet>
   );
 }
 
@@ -189,13 +252,16 @@ const s = themed(() => StyleSheet.create({
   boxOpen: { borderColor: colors.accent },
   count: { minWidth: 24, height: 24, paddingHorizontal: 6, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
   panel: { gap: spacing.sm, padding: spacing.sm, borderRadius: radius.md, borderWidth: 1, borderColor: colors.separator, backgroundColor: colors.surface },
-  search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, minHeight: 44, borderRadius: radius.md, backgroundColor: colors.fill },
-  input: { flex: 1, fontSize: 17, fontFamily: fonts.regular, color: colors.text, paddingVertical: 8 },
-  filters: { flexDirection: 'row', gap: spacing.sm },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  search: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, minHeight: 44, borderRadius: radius.md, backgroundColor: colors.fill },
+  input: { flex: 1, minWidth: 0, fontSize: 17, fontFamily: fonts.regular, color: colors.text, paddingVertical: 8 },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   filter: { minHeight: 40, paddingHorizontal: spacing.md, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill },
   filterOn: { backgroundColor: colors.accent },
   note: { padding: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 52, paddingHorizontal: spacing.sm, paddingVertical: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator },
-  allRow: { borderBottomWidth: StyleSheet.hairlineWidth },
-  list: { maxHeight: 360 },
+  allRow: { minHeight: 44, borderBottomWidth: StyleSheet.hairlineWidth },
+  head: { gap: spacing.sm },
+  bar: { gap: spacing.sm },
+  sheetBody: { gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
 }));

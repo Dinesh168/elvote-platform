@@ -110,6 +110,31 @@ voter data on phones that no longer need it, and with the 17 risks found on 2026
   has only Call. On the wide table Booths Suraj sits in the Booth column and Access has only Disable.
 - App only; no server or data change.
 
+### AB20 Booth picker fits the phone; Save always in view (owner 2026-12-07: "i need to scroll to bottom to see done and save booths… each assembly will have 100+… ui should fit in all mobile")
+- Bug: the open list (fixed 360 high, 100+ booths) pushed Done and Save below the screen; on small phones even the list did
+  not fit, so the sheet and the list both scrolled.
+- Fix (layout only, every function kept), for the admin Team → Booths sheet, the super-admin team-page sheet and the
+  super-admin Users page:
+  1. In the two sheets, a fixed bar at the bottom holds the Add / Remove line, the unsent-changes warning, "keep at least
+     one booth", any save error and Save. It never scrolls away. Crowded-booth and tasks-lost notes stay in the sheet
+     under the picker. The Users page keeps the bar under the picker (it is a page, not a sheet).
+  2. Done sits at the top of the open list, beside the search box (so it never wraps onto its own line).
+  3. The list's height comes from the screen: screen height minus the status bar, sheet title, Save bar and the
+     picker's own top part (measured, so large fonts are counted), between 100 and 420. Only the list scrolls. On the
+     wide web the dialog's own limit (85 % of the window) is counted too.
+     A sheet with a Save bar may use the full screen height (other sheets unchanged). Opening the list scrolls the sheet
+     to the top. While the phone keyboard is open (typing a search) the Save bar is hidden and the sheet stays above
+     the keyboard.
+  4. In the sheets the picker's "Booths" caption is not shown (the title says it).
+- Acceptance: Given 120 booths on a 360×640 phone, When the admin opens the list, Then search, All / Selected / Done, the
+  list and Save are all on screen without scrolling the sheet; ticking a booth and pressing Save saves. Same on 390×844
+  and 430×932; on 320×568 without the unsent warning.
+- Checked on the web build (2026-12-08, Punjabi, 130 booths): no sheet scrolling on 320×568, 360×640 (also with the unsent
+  warning), 390×844, 430×932 and a 1100×680 desktop window; list 135 / 207 (151 with warning) / 411 / 420 / 110 px.
+- Known gap: on a 320×568 phone (iPhone SE 1st gen) with the unsent warning showing, the sheet may scroll a little; Save
+  stays in view.
+- App only; no server or data change.
+
 ## Data / API changes
 - Core migration `019_booth_history.sql`: new table `membership_booth_history (id, membership_id, part_no, from_at,
   to_at, added_by, removed_by)`; open rows back-filled for every booth held today (from = decision time). No change to

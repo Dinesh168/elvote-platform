@@ -6,13 +6,11 @@
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { adminApi, type TeamMember } from '@/api/adminApi';
-import { AppText, Sheet } from '@/design/components';
-import { themed } from '@/design/theme';
-import { colors, spacing } from '@/design/tokens';
-import { BoothEditor, type BoothSource } from '@/features/platform/BoothSelect';
+import { AppText } from '@/design/components';
+import { colors } from '@/design/tokens';
+import { BoothEditorSheet, type BoothSource } from '@/features/platform/BoothSelect';
 import { othersByBooth } from '@/features/platform/boothPick';
 import { useNotice } from '@/stores/notice';
 
@@ -26,25 +24,18 @@ export function AdminBoothSheet({ mid, person, team, onClose }: { mid: string; p
   }), [mid]);
   const others = useMemo(() => othersByBooth(team, person.membershipId), [team, person.membershipId]);
   const d = info.data;
+  // spec admin-booths AB20: Save and the Add / Remove line stay in a fixed bar; the list fits the phone.
   return (
-    <Sheet visible title={t('ab.title', { name: person.name })} onClose={onClose}>
-      <View style={s.body}>
-        {info.isLoading ? <AppText variant="callout" color={colors.textSecondary}>{t('sab.loading')}</AppText> : null}
-        {info.isError ? <AppText variant="callout" color={colors.danger} accessibilityRole="alert">{t('ab.loadError')}</AppText> : null}
-        {d ? (
-          <BoothEditor source={source} name={person.name} current={d.booths} others={others} unsent={d.unsent} lastSyncAt={d.lastSyncAt} tasks={d.tasks}
-            onSave={async (booths) => {
-              await adminApi.setBooths(mid, person.membershipId, booths, d.booths);
-              await qc.invalidateQueries({ queryKey: ['team', mid] });
-              useNotice.getState().show(t('ab.saved'));
-              onClose();
-            }} />
-        ) : null}
-      </View>
-    </Sheet>
+    <BoothEditorSheet title={t('ab.title', { name: person.name })} onClose={onClose}
+      top={info.isLoading ? <AppText variant="callout" color={colors.textSecondary}>{t('sab.loading')}</AppText>
+        : info.isError ? <AppText variant="callout" color={colors.danger} accessibilityRole="alert">{t('ab.loadError')}</AppText> : null}
+      source={source} name={person.name} current={d?.booths} others={others} unsent={d?.unsent} lastSyncAt={d?.lastSyncAt} tasks={d?.tasks}
+      onSave={async (booths) => {
+        if (!d) return;
+        await adminApi.setBooths(mid, person.membershipId, booths, d.booths);
+        await qc.invalidateQueries({ queryKey: ['team', mid] });
+        useNotice.getState().show(t('ab.saved'));
+        onClose();
+      }} />
   );
 }
-
-const s = themed(() => StyleSheet.create({
-  body: { gap: spacing.sm, paddingBottom: spacing.md },
-}));
