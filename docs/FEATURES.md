@@ -306,3 +306,10 @@ block and locations loaded from the owner's sheet.
 ## Chandigarh wards + relation labels (spec ward-relation, 2026-12-08)
 - A ward team (Chandigarh) reads "Ward 28 · Maloya", "Whole ward", "Switch ward" … in en / hi / pa; assembly teams and super-admin screens unchanged (`src/i18n/ward/*.json`, `src/i18n/unit.ts`).
 - Relation: a husband shows "H/o" (पति / ਪਤੀ), "other" relatives "Rel." (संबंधी / ਰਿਸ਼ਤੇਦਾਰ), everywhere the relation shows (list, search, polling day, help list, slip).
+
+## 2026-12-08: marking inside tasks, clear a mark, edit a number (spec task-marking)
+- Inside a task the voter just marked (group, Met, phone…) stays with its card open ("Visited" shown) until the card closes; then it moves to Done.
+- The All / Our / Target / Opp / Not met counts inside a task count the whole task; a group chip lists the whole task (the To visit / Done switch shows with All only). Visited voters carry a "Visited" tag.
+- Tapping the selected Our / Target / Opp again clears the mark (Undo puts it back); voter list, house page and tasks.
+- A saved phone number has "Edit number" next to Call (change only; empty / invalid never saved). The keypad Done key now saves the number.
+- The Met toast has no Undo (a visit cannot be taken back).

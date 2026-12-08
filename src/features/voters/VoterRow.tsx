@@ -3,7 +3,7 @@ import { doneProps } from '@/design/components/DoneBar';
 import { useFeature } from '@/features/session/customer';
 import { themed } from '@/design/theme';
 import { router } from 'expo-router';
-import { Linking, Platform, Pressable, Share, StyleSheet, TextInput, View } from 'react-native';
+import { Keyboard, Linking, Platform, Pressable, Share, StyleSheet, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { GroupCode, Residence, Voter } from '@/api/types';
 import { AppText, GroupPicker, Icon, Select, SnoBadge, Button } from '@/design/components';
@@ -21,7 +21,8 @@ export interface VoterRowProps {
   first?: boolean;
   last?: boolean;
   onToggle: (id: string) => void;
-  onGroup: (v: Voter, g: GroupCode) => void;
+  /** null = the selected group tapped again: clear the mark (spec task-marking TM3). */
+  onGroup: (v: Voter, g: GroupCode | null) => void;
   onPatch: (v: Voter, patch: Partial<Voter>) => void;
   /** spec admin-fixes-r1 V1: opens the house page of this voter's house. */
   onSameAddress?: (house: string) => void;
@@ -91,8 +92,14 @@ export const VoterRow = memo(function VoterRow({ voter: v, open, onToggle, onGro
   const g = v.group ?? 'none';
   const tone = group[g];
   const groupLabel = v.group ? t(`groups.${v.group}`) : t('groups.none');
+  // spec task-marking TM4: a valid new number is saved; the same number just closes the box; empty / invalid never saved.
+  // Done and leaving the box both save; `sent` stops the same number being sent twice.
+  const sent = useRef<string | null>(null);
   const saveMobile = () => {
-    if (isValidMobile(mobile) && mobile !== v.mobile) { onPatch(v, { mobile }); setAddingPhone(false); }
+    if (isValidMobile(mobile) && mobile !== v.mobile) {
+      if (sent.current !== mobile) { sent.current = mobile; onPatch(v, { mobile }); }
+      setAddingPhone(false);
+    } else if (v.mobile && mobile === v.mobile) setAddingPhone(false);
   };
   const meta = [t(`voters.g.${v.gender}`, { defaultValue: v.gender }), t('voters.ageN', { n: v.age }), v.house ? t('voters.houseShort', { house: v.house }) : null].filter(Boolean).join(' · ');
   const pills = [
@@ -101,6 +108,8 @@ export const VoterRow = memo(function VoterRow({ voter: v, open, onToggle, onGro
     v.needsHelp ? { k: 'help', label: t('easy.needsHelp'), bg: easy.helpBlue } : null,
     v.votedAt ? { k: 'voted', label: t('easy.voted'), bg: group.our.text } : null,
     v.residence !== 'here' ? { k: 'res', label: t(`voters.res.${v.residence}`), bg: easy.pill } : null,
+    // spec task-marking TM2: inside a visits task, visited voters are tagged (the group chips list both)
+    taskVisit?.done ? { k: 'visited', label: t('tv.tag'), bg: colors.success } : null,
   ].filter((x): x is { k: string; label: string; bg: string } => !!x);
 
   return (
@@ -171,9 +180,13 @@ export const VoterRow = memo(function VoterRow({ voter: v, open, onToggle, onGro
           )}
           <View style={s.acts}>
             {v.mobile ? (
-              callOn ? <ActBtn icon="call" label={t('voters.call')} onPress={() => void Linking.openURL(`tel:${v.mobile}`)} /> : null
+              <>
+                {callOn ? <ActBtn icon="call" label={t('voters.call')} onPress={() => void Linking.openURL(`tel:${v.mobile}`)} /> : null}
+                {/* spec task-marking TM4: correct a saved number (change only, never delete) */}
+                {canAddPhone ? <ActBtn icon="create-outline" label={t('voters.editPhone')} on={addingPhone} onPress={() => { sent.current = null; setMobile(v.mobile ?? ''); setAddingPhone((x) => !x); }} /> : null}
+              </>
             ) : canAddPhone ? (
-              <ActBtn icon="add-circle" label={t('easy.addPhone')} onPress={() => setAddingPhone((x) => !x)} on={addingPhone} />
+              <ActBtn icon="add-circle" label={t('easy.addPhone')} onPress={() => { sent.current = null; setAddingPhone((x) => !x); }} on={addingPhone} />
             ) : null}
             {/* spec whatsapp-mylocation W1: just open the voter's WhatsApp chat (no slip, no text). */}
             {waOn && waChatUrl ? <ActBtn icon="logo-whatsapp" label={t('easy.whatsapp')} onPress={() => void Linking.openURL(waChatUrl).catch(() => undefined)} /> : null}
@@ -187,8 +200,8 @@ export const VoterRow = memo(function VoterRow({ voter: v, open, onToggle, onGro
             <View>
               <View style={[s.field, mobileBad && { borderColor: colors.danger }]}>
                 <AppText variant="body" color={colors.textSecondary}>+91</AppText>
-                <TextInput value={mobile} onChangeText={(x) => setMobile(x.replace(/\D/g, '').slice(0, 10))} onBlur={saveMobile} onSubmitEditing={saveMobile}
-                  keyboardType="number-pad" {...doneProps('number-pad')} returnKeyType="done" placeholder={t('voters.mobilePh')} placeholderTextColor={colors.textTertiary}
+                <TextInput value={mobile} onChangeText={(x) => setMobile(x.replace(/\D/g, '').slice(0, 10))} keyboardType="number-pad" {...doneProps('number-pad')}
+                  onBlur={saveMobile} onSubmitEditing={() => { saveMobile(); Keyboard.dismiss(); }} returnKeyType="done" placeholder={t('voters.mobilePh')} placeholderTextColor={colors.textTertiary}
                   accessibilityLabel={t('voters.mobilePh')} style={s.input} autoFocus />
               </View>
               {mobileBad ? <AppText variant="footnote" color={colors.danger}>{t('voters.mobileInvalid')}</AppText> : null}

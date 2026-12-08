@@ -42,7 +42,7 @@ export interface Voter {
 }
 
 /** Fields a volunteer can change. */
-export type VoterPatch = Partial<Pick<Voter, 'group' | 'residence' | 'needsHelp' | 'mobile' | 'votedAt'>> & {
+export type VoterPatch = Partial<Pick<Voter, 'residence' | 'needsHelp' | 'mobile'>> & {
   group?: GroupCode | null;
   votedAt?: string | null;
   /** spec task-visits V1: this change is a visit for one task (alone = "Met ✓") */

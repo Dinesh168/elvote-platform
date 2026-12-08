@@ -12,7 +12,8 @@ export interface GroupPickerProps {
   value?: GroupCode;
   labels: Record<GroupCode, string>;
   voterName: string;
-  onPick: (g: GroupCode) => void;
+  /** spec task-marking TM3: tapping the selected group again clears it (null). */
+  onPick: (g: GroupCode | null) => void;
   /** Icon and word side by side, 48 px tall (voter card). */
   compact?: boolean;
 }
@@ -35,7 +36,7 @@ export function GroupPicker({ value, labels, voterName, onPick, compact }: Group
             aria-checked={on}
             onPress={() => {
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              onPick(g);
+              onPick(on ? null : g);
             }}
             style={({ pressed }) => [s.btn, compact && s.compact, { borderColor: tone.strong, backgroundColor: on ? tone.strong : tone.tint }, pressed && { opacity: 0.8 }]}
           >

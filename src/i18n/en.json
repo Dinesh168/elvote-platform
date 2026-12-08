@@ -184,7 +184,9 @@
     "markHouseTitle": "House {{house}}: all {{count}} voters",
     "markHouseHint": "Sets the group for everyone in this house. You can undo it.",
     "houseSaved": "House {{house}}: {{count}} voters marked {{group}}",
-    "copyEpicHint": "Press and hold, or tap twice quickly, to copy"
+    "copyEpicHint": "Press and hold, or tap twice quickly, to copy",
+    "cleared": "{{name}}: mark removed",
+    "editPhone": "Edit number"
   },
   "poll": {
     "title": "Polling day",
@@ -2556,7 +2558,8 @@
     "visited": "Visited for {{task}}",
     "saved": "{{name}}: visit saved for {{task}}",
     "toVisit": "To visit",
-    "done": "Done ({{n}})"
+    "done": "Done ({{n}})",
+    "tag": "Visited"
   },
   "pp": {
     "title": "Profile",

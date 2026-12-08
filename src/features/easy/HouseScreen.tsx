@@ -46,9 +46,11 @@ export function HouseScreen() {
   const met = members.filter((v) => v.group).length;
   const back = from || t('easy.housesTitle');
 
-  const onGroup = useCallback((v: Voter, g: GroupCode) => {
+  // spec task-marking TM3: g = null when the selected group is tapped again (mark cleared)
+  const onGroup = useCallback((v: Voter, g: GroupCode | null) => {
     const h: SaveHandle = saveVoter(v, { group: g });
-    setToast({ msg: t('voters.saved', { name: v.name, group: t(`groups.${g}`) }), undo: () => { h.undo(); setToast(null); } });
+    const msg = g ? t('voters.saved', { name: v.name, group: t(`groups.${g}`) }) : t('voters.cleared', { name: v.name });
+    setToast({ msg, undo: () => { h.undo(); setToast(null); } });
   }, [t]);
   const onPatch = useCallback((v: Voter, p: Partial<Voter>) => { saveVoter(v, p); }, []);
   const onToggle = useCallback((id: string) => setOpenId((c) => (c === id ? null : id)), []);
