@@ -12,6 +12,7 @@ import { nextVoter, taskProgress } from '@/features/voters/nextVoter';
 import { usePrefs } from '@/stores/prefs';
 import { dayKey } from '@/features/events/logic';
 import { useLocalVisits, withVisits } from '@/features/tasks/visits';
+import { taskLink } from '@/features/tasks/taskView';
 
 type Filter = 'all' | 'ongoing' | 'completed';
 const fmt = (n: number) => n.toLocaleString('en-IN');
@@ -61,7 +62,7 @@ export default function Tasks() {
                 key={r.task.id}
                 accessibilityRole="button"
                 accessibilityLabel={`${name(r.task.kind, r.task.name)}, ${pct}%, ${t(`admin.status.${r.status}`)}`}
-                onPress={() => router.push({ pathname: '/voters', params: { task: r.task.id, ...(r.next ? { open: r.next.id } : {}) } })}
+                onPress={() => router.push(taskLink(r.task.id, r.next?.id, t('tasks.title')))}
                 style={({ pressed }) => [s.row, i < rows.length - 1 && s.divider, pressed && { backgroundColor: colors.pressed }]}
               >
                 <View style={s.head}>

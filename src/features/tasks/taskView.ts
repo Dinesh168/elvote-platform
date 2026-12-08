@@ -27,3 +27,13 @@ export const taskBase = (voters: Voter[], task: Task | null, keepId: string | nu
 
 /** The kept voter's card says it will leave the list when it no longer fits the task view. */
 export const willLeave = (v: Voter, task: Task | null, tab: VisitTab, groupPicked: boolean) => !inTaskView(v, task, tab, groupPicked);
+
+/**
+ * spec task-marking TM6: a task opens as its own page in the Home stack (Back = Tasks), never inside the Voters tab.
+ */
+export function taskLink(taskId: string, openId: string | undefined, from: string) {
+  return { pathname: '/h-list' as const, params: { task: taskId, ...(openId ? { open: openId } : {}), from } };
+}
+
+/** spec task-marking TM7: only the pushed task page works inside a task; the Voters tab ignores a task link value. */
+export const taskIdFor = (pushed: boolean | undefined, param: string | undefined): string | null => (pushed && param ? param : null);

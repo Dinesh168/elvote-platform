@@ -1,4 +1,4 @@
-# Marking inside tasks, clearing a mark, editing a number  (REQ TM1–TM5) · status: built
+# Marking inside tasks, clearing a mark, editing a number  (REQ TM1–TM7) · status: built
 
 Owner request 2026-12-08: "task Met button is not proper on voter; when I open a task and mark Ours / Target it does
 not reflect, the filter above shows zero only; clicking Ours twice should undo; after a mobile number is entered I
@@ -49,6 +49,19 @@ from Tasks (`/voters?task=…`). App only; no server or database change.
 ### TM5 Met has no fake Undo
 - Before: the Met toast offered Undo that only closed the toast (visits cannot be taken back by design, task-visits V1).
 - Behaviour: the Met toast has no Undo button. A wrong group is fixed with TM3.
+
+### TM6 A task opens on its own page (owner 2026-12-08)
+- Before: Tasks opened the task inside the Voters tab (`/voters?task=…`); the tab stayed inside the task (only a small
+  removable chip showed it), so marks made later on the Voters tab counted as visits for that task. Seen in production:
+  owner marked Our from the Voters tab (first-time filter), and the voter was already Done in the First-time task.
+- Behaviour: Tasks opens the task as its own page in the Home stack (`/h-list?task=…`) with Back to Tasks and the path
+  "Tasks › <task name>". The task cannot be removed from its page (no task chip; Clear all keeps the task).
+- Acceptance: open a task, go Back; open the Voters tab and mark a voter → no visit is sent for any task.
+
+### TM7 The Voters tab is never inside a task
+- Behaviour: the Voters tab ignores a `task` link value (old links included); only the task page sends visits.
+- Acceptance: `/voters?task=X` shows the plain voter list; a mark there carries no task.
+- Visits already recorded on AC 151's First-time task during the owner's testing stay (owner: test data).
 
 ## Data / API changes
 None. The server already accepts `group: null` and a changed `mobile` (backend-v2/src/lib/changes.ts).

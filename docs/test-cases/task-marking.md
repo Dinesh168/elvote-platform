@@ -18,6 +18,9 @@
 | TC-TM-14 | TM4 | Edit number → same number → done | onPatch not called, box closes | ui |
 | TC-TM-15 | TM4 | Person without addPhone ability | no Edit number | ui |
 | TC-TM-16 | TM5 | Met toast | no Undo (VoterListScreen passes no undo for Met) | manual |
+| TC-TM-18 | TM6 | Link for a task with a next voter | `/h-list` with task, open, from = Tasks | unit |
+| TC-TM-19 | TM7 | Voters tab (not pushed) gets task=X | no task used; pushed page gets X | unit |
+| TC-TM-20 | TM6 | Tasks screen uses the task link (not `/voters`) | source has taskLink, no `pathname: '/voters'` | unit |
 | TC-TM-17 | all | Web build, a visits task on 360-wide phone: mark Ours, Met, tap Ours again, edit number | behaviours as spec | manual |
 
 ## Results (2026-12-08)
@@ -26,3 +29,4 @@
 - TC-TM-16: code check — Met toast has no `undo` (VoterListScreen onMet).
 - TC-TM-17: manual, owner on a phone after the OTA.
 - Found while testing: the keypad Done key only closed the keyboard (doneProps replaced the save handler), so a number was saved only when the box lost focus. Fixed: Done saves; a guard stops a double send.
+- TC-TM-18..20 (TM6/TM7, 2026-12-08 second round): written first, failed (no taskLink / taskIdFor; Tasks linked to `/voters`), now pass. Full app suite 425/425; tsc clean.

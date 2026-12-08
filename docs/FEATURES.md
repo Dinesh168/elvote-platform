@@ -313,3 +313,4 @@ block and locations loaded from the owner's sheet.
 - Tapping the selected Our / Target / Opp again clears the mark (Undo puts it back); voter list, house page and tasks.
 - A saved phone number has "Edit number" next to Call (change only; empty / invalid never saved). The keypad Done key now saves the number.
 - The Met toast has no Undo (a visit cannot be taken back).
+- A task opens on its own page from Tasks (Back = Tasks, path "Tasks › <task>"); the Voters tab is never inside a task, so marks made there never count as task visits.

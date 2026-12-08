@@ -3,7 +3,7 @@ import type { Task, Voter } from '@/api/types';
 import en from '@/i18n/en.json';
 import hi from '@/i18n/hi.json';
 import pa from '@/i18n/pa.json';
-import { showTabs, taskBase, taskList, willLeave } from './taskView';
+import { showTabs, taskBase, taskIdFor, taskLink, taskList, willLeave } from './taskView';
 
 const v = (id: string, group?: string) => ({ id, booth: 1, sno: Number(id), name: `V${id}`, age: 30, gender: 'M', group, residence: 'here' } as unknown as Voter);
 const visits = (visited: string[]): Task => ({ id: 't1', name: 'Door to door', booths: [1], criteria: {}, mode: 'visits', visited } as Task);
@@ -54,5 +54,24 @@ describe('strings (TM3, TM4, TM2)', () => {
       expect(l.voters.editPhone).toBeTruthy();
       expect(l.tv.tag).toBeTruthy();
     }
+  });
+});
+
+describe('a task opens on its own page (TM6, TM7)', () => {
+  it('TC-TM-18 the task link opens the Home-stack page with Back to Tasks', () => {
+    expect(taskLink('t1', 'v9', 'Tasks')).toEqual({ pathname: '/h-list', params: { task: 't1', open: 'v9', from: 'Tasks' } });
+    expect(taskLink('t1', undefined, 'Tasks')).toEqual({ pathname: '/h-list', params: { task: 't1', from: 'Tasks' } });
+  });
+  it('TC-TM-19 only the pushed task page uses a task; the Voters tab never does', () => {
+    expect(taskIdFor(false, 'X')).toBeNull();
+    expect(taskIdFor(true, 'X')).toBe('X');
+    expect(taskIdFor(true, undefined)).toBeNull();
+  });
+  it('TC-TM-20 the Tasks screen opens tasks with the task link', () => {
+    const fs = jest.requireActual<typeof import('node:fs')>('node:fs');
+    const path = jest.requireActual<typeof import('node:path')>('node:path');
+    const src = fs.readFileSync(path.join(__dirname, '../../app/(tabs)/(home)/tasks.tsx'), 'utf8');
+    expect(src).toContain('taskLink(');
+    expect(src).not.toContain("pathname: '/voters'");
   });
 });

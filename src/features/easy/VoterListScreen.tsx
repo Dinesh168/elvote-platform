@@ -31,7 +31,7 @@ import { inWhere, useWhereFor, WhereBar } from './WhereBar';
 import { houseBand, HOUSE_BANDS } from './houseKeys';
 import { searchAll } from '@/lib/search';
 import { isVisited, tracksVisits, useLocalVisits, withVisits } from '@/features/tasks/visits';
-import { showTabs, taskBase, taskList, willLeave, type VisitTab } from '@/features/tasks/taskView';
+import { showTabs, taskBase, taskIdFor, taskList, willLeave, type VisitTab } from '@/features/tasks/taskView';
 
 type Item =
   | { kind: 'band'; key: string; label: string; count: number }
@@ -60,7 +60,8 @@ export function VoterListScreen({ pushed, housePath, admin }: { pushed?: boolean
   const [hsort, setHsort] = useState<HouseSort>('sno');
   const [q, setQ] = useState(params.q ?? '');
   const [openId, setOpenId] = useState<string | null>(params.open ?? null);
-  const [taskId, setTaskId] = useState<string | null>(params.task ?? null);
+  // spec task-marking TM6/TM7: only the pushed task page (opened from Tasks) is inside a task; the Voters tab never is.
+  const [taskId] = useState<string | null>(() => taskIdFor(pushed, params.task));
   const [sheet, setSheet] = useState<'filter' | 'sort' | null>(null);
   const [toast, setToast] = useState<{ msg: string; undo?: () => void } | null>(null);
   // spec task-visits V2: the task with this phone's visits joined in; To visit / Done inside a task tracked by visits
@@ -77,7 +78,6 @@ export function VoterListScreen({ pushed, housePath, admin }: { pushed?: boolean
     setMode(params.mode === 'houses' && housesOn ? 'houses' : 'voters');
     setHc((params.hc as HouseColour) || 'all');
     setHm(hmOf(params.hm));
-    setTaskId(params.task ?? null);
     setQ(params.q ?? '');
     if (params.open) setOpenId(params.open);
     /* eslint-enable react-hooks/set-state-in-effect */
@@ -179,7 +179,6 @@ export function VoterListScreen({ pushed, housePath, admin }: { pushed?: boolean
     ? activeKeys(f).filter((k) => k !== 'grp').map((k) => ({ label: filterWord(t, k, String(f[k])), onRemove: () => setF(withoutKey(f, k)) }))
     : [...(f.hs ? [{ label: filterWord(t, 'hs', f.hs), onRemove: () => setF(withoutKey(f, 'hs')) }] : []),
        ...(hm ? [{ label: filterWord(t, 'mobile', hm), onRemove: () => setHm(undefined) }] : [])];
-  if (task) pills.unshift({ label: task.name, onRemove: () => setTaskId(null) });
   const opt = (k: keyof VoterFilters, vals: string[]) => vals.map((val) => ({
     key: val, label: filterWord(t, k, val), count: cnt({ ...f, [k]: val } as VoterFilters), selected: f[k] === val, onPress: () => setF(toggleFilter(f, k, val)),
   }));
@@ -203,13 +202,13 @@ export function VoterListScreen({ pushed, housePath, admin }: { pushed?: boolean
     { title: t('easy.cat.houseColour'), icon: 'home', opts: (['our', 'target', 'opp', 'left'] as HouseColour[]).map((c) => ({ key: c, label: houseWord(t, c), count: hs.filter((h) => h.colour === c).length, selected: hc === c, onPress: () => setHc(hc === c ? 'all' : c) })) },
   ];
   const fCount = mode === 'voters' ? activeKeys(f).length : (hc === 'all' ? 0 : 1) + (f.hs ? 1 : 0) + (hm ? 1 : 0);
-  const title = mode === 'houses' ? houseWord(t, hc) : filterTitle(t, f);
+  const title = task ? task.name : mode === 'houses' ? houseWord(t, hc) : filterTitle(t, f);
   const resultLine = mode === 'houses' ? t('easy.nHouses', { n: houses.length }) : t('easy.nVoters', { n: voters.length });
 
   const header = (
     <View style={s.headerBox}>
       <ChipRow chips={mode === 'voters' ? grpChips : houseChips} />
-      <ActivePills pills={pills} onClear={() => { setF({}); setHc('all'); setTaskId(null); setQ(''); }} />
+      <ActivePills pills={pills} onClear={() => { setF({}); setHc('all'); setQ(''); }} />
       <AppText variant="callout" weight="bold" color={colors.textSecondary}>{resultLine}</AppText>
     </View>
   );
