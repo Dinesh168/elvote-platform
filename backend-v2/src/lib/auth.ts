@@ -149,19 +149,24 @@ export async function firebaseClaims(idToken: string): Promise<FirebaseClaims> {
     claims = await googleVerifier(idToken).catch(() => { throw unauthorized('firebase_invalid'); });
   }
   if (!ALLOWED_PROVIDERS.has(claims.provider)) throw new ApiError(403, 'provider_not_allowed', 'Sign in with Google, Apple or your email.');
-  if (!claims.email || !claims.emailVerified) throw new ApiError(403, 'email_unverified', 'Open the link we emailed you to verify your email, then sign in again.');
+  // spec apple-sign-in B2: Apple has already verified the Apple ID, and Firebase may give no email (or an unverified one)
+  // for it. Apple accounts are found by their Firebase id; Google and email/password still need a verified email.
+  if (claims.provider !== 'apple.com' && (!claims.email || !claims.emailVerified)) {
+    throw new ApiError(403, 'email_unverified', 'Open the link we emailed you to verify your email, then sign in again.');
+  }
   return claims;
 }
 
 /**
  * Sign-in with Google, Apple or email (AC1–AC3; apple-sign-in O2). The account is found by Firebase id; on the first sign-in a verified
  * email that matches an account without a Firebase id (e.g. a super-admin created by command) is linked.
+ * Only a verified email is linked or stored; an Apple sign-in without one gets an account with no email (apple-sign-in B2).
  */
 export async function verifyFirebase(idToken: string, device?: string) {
   const c = await firebaseClaims(idToken);
-  const email = c.email!.trim().toLowerCase();
+  const email = c.email && c.emailVerified ? c.email.trim().toLowerCase() : null;
   let u = await core.query<{ id: string; status: string }>('SELECT id, status FROM users WHERE firebase_uid = $1 AND deleted_at IS NULL', [c.uid]);
-  if (!u.rowCount) {
+  if (!u.rowCount && email) {
     u = await core.query<{ id: string; status: string }>(
       `UPDATE users SET firebase_uid = $1, updated_at = now()
         WHERE lower(email) = $2 AND firebase_uid IS NULL AND deleted_at IS NULL RETURNING id, status`, [c.uid, email]);
@@ -175,7 +180,7 @@ export async function verifyFirebase(idToken: string, device?: string) {
       if (e.code === '23505') throw new ApiError(409, 'email_taken', 'This email is already used by another account. Sign in the way you did before.');
       throw e;
     });
-  } else {
+  } else if (email) {
     await core.query('UPDATE users SET email = $2, updated_at = now() WHERE id = $1 AND email IS DISTINCT FROM $2', [u.rows[0].id, email]).catch(() => undefined);
   }
   return finishSignIn(u.rows[0].id, u.rows[0].status, device);

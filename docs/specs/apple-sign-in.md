@@ -1,4 +1,4 @@
-# Sign in with Apple  (REQ O1–O5, B1) · status: built (2026-12-13; iPhone check pending)
+# Sign in with Apple  (REQ O1–O5, B1, B2) · status: built (2026-12-13; iPhone check pending)
 
 Owner request (2026-12-13): "can we give an option to login with apple id for iphone products" → confirmed: "give iphone id login
 only to ios build application".
@@ -59,9 +59,19 @@ Apple sign-in when the account is deleted (5.1.1(v)).
   (`authMessage`). New strings in en, hi, pa. The button has an accessibility label in the app language. The text inside Apple's
   button is drawn by iOS in the phone's language (Apple does not allow changing it).
 
+### B2 Apple sign-in without an email (fix, 2026-12-13)
+- Found on the first TestFlight build (12): Firebase created the Apple user with **no email** (console identifier "-"), so the
+  server answered `email_unverified` ("Open the link we emailed you…") and the person could not sign in.
+- Behaviour: for `apple.com` only, the email is optional (Apple has already verified the Apple ID; the account is found by the
+  Firebase uid). An Apple email is used — to link an existing account and to store it — only when Firebase marks it verified;
+  otherwise the account is created with no email (like mobile sign-in accounts). Google and email/password are unchanged:
+  they still need a verified email.
+- Acceptance: Given an Apple token without an email, When it is sent to `POST /v1/auth/firebase`, Then 200 and a new account
+  with no email; the same uid later gets the same account. An unverified Apple email is not stored and links nothing.
+
 ### B1 Server accepts Apple
 - Behaviour: `apple.com` joins the allowed Firebase sign-in providers (`google.com`, `password`). The same checks apply: token for
-  our Firebase project, verified email. The refusal message for other providers becomes "Sign in with Google, Apple or your email."
+  our Firebase project, verified email (Apple: see B2). The refusal message for other providers becomes "Sign in with Google, Apple or your email."
 - Acceptance: an `apple.com` token with a verified email returns a session; a `phone` token is still refused with
   `provider_not_allowed`.
 

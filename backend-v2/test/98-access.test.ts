@@ -322,10 +322,43 @@ describe('Sign in with Apple (apple-sign-in B1, O2–O4)', () => {
     expect(me.user.email).toBe('abc123xyz@privaterelay.appleid.com');
   });
 
-  it('TC-AS-B1-4 an unverified Apple email is refused', async () => {
+  it('TC-AS-B1-4 an unverified Apple email is not stored, but the person still signs in (B2)', async () => {
     const r = await fbA(tok('apple.com', 'uid-apple-unv', 'x@icloud.com', false));
-    expect(r.statusCode).toBe(403);
-    expect(r.json().error).toBe('email_unverified');
+    expect(r.statusCode).toBe(200);
+    const me = (await call(r.json().accessToken).get('/v1/me')).json();
+    expect(me.user.email).toBeNull();
+  });
+
+  it('TC-AS-B2-1 an Apple sign-in without any email creates an account; the same uid gets it back', async () => {
+    const r = await fbA(tok('apple.com', 'uid-apple-noemail', ''));
+    expect(r.statusCode).toBe(200);
+    const me = (await call(r.json().accessToken).get('/v1/me')).json();
+    expect(me.user.email).toBeNull();
+    expect(me.user.profileDone).toBe(false);
+    const again = (await call((await fbA(tok('apple.com', 'uid-apple-noemail', ''))).json().accessToken).get('/v1/me')).json();
+    expect(again.user.id).toBe(me.user.id);
+  });
+
+  it('TC-AS-B2-2 an unverified Apple email never takes over an existing account with that email', async () => {
+    const add = await sup.post('/v1/admin/super-admins', { email: 'Kept.Safe@icloud.com', name: 'Kept Safe' });
+    expect(add.statusCode).toBe(200);
+    const r = await fbA(tok('apple.com', 'uid-apple-intruder', 'kept.safe@icloud.com', false));
+    expect(r.statusCode).toBe(200);
+    const me = (await call(r.json().accessToken).get('/v1/me')).json();
+    expect(me.user.id).not.toBe(add.json().userId);
+    expect(me.isSuperAdmin).toBe(false);
+    const u = await core.query('SELECT firebase_uid FROM users WHERE id = $1', [add.json().userId]);
+    expect(u.rows[0].firebase_uid).toBeNull();
+  });
+
+  it('TC-AS-B2-3 Google and email/password still need a verified email', async () => {
+    for (const p of ['google.com', 'password']) {
+      const r = await fbA(tok(p, `uid-unv-${p}`, `unv.${p}@gmail.com`, false));
+      expect(r.statusCode).toBe(403);
+      expect(r.json().error).toBe('email_unverified');
+    }
+    const none = await fbA(tok('google.com', 'uid-google-noemail', ''));
+    expect(none.json().error).toBe('email_unverified');
   });
 
   it('TC-AS-B1-5 other providers are still refused, and the message names Apple', async () => {
