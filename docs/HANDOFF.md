@@ -1,6 +1,6 @@
 # Handoff: where the work stopped (read this first in a new session)
 
-Last updated: 2026-12-08.
+Last updated: 2026-12-13.
 
 > **Open bugs: see `docs/BUG.md`** (9 from the 2026-12-04 code review, 3 important; not fixed yet).
 
@@ -458,3 +458,13 @@ tsc / eslint / jest / vitest → deploy demo → `eas update` + new APK only if 
 - 2026-12-08 ~07:52 IST: owner has no access to amit.mishra@gmail.com; Ward 28 admin email changed to **amit.admin@gmail.com** before any sign-in (backup demo_elvote_core-before-amitemail-20261208-0222.dump; only that users row + 1 audit row user.email). Owner creates + verifies the Firebase login in Cloud Shell, the same way as brinder.admin (firebase-admin getAuth().createUser({email, password, emailVerified:true})); first sign-in links by email.
 - 2026-12-08 ~08:30 IST: spec **task-marking** (TM1–TM5) deployed, commit 378eb4f: marked voter stays in a task until the card closes (Visited tag), task-wide group counts, tap the selected group again to clear it (Undo), Edit number next to Call (change only), keypad Done now saves the number, no fake Undo on Met. App only, no server/DB change. Website 02:57 UTC (backup web-elvote-v2-prod-20261208-0257.tgz), OTA a66a1836-3a1a-464c-96fb-bda04c656050. App 422/422. Owner to check TC-TM-17 on a phone.
 - 2026-12-08 ~09:05 IST: owner saw a voter marked Our on the Voters tab already Done in the First-time task: the Voters tab had stayed inside the task (Tasks opened `/voters?task=`); prod check: all 11 visits on PB AC 151 First-time task carry the task id (owner's test data, kept). Fix **TM6/TM7** (commit 5791f74): a task opens on its own Home-stack page (`/h-list?task=`, Back = Tasks); the Voters tab ignores task links. Website 03:33 UTC (backup web-elvote-v2-prod-20261208-0333.tgz), OTA 3ab6c8d6-4a02-4769-8805-175f8e5884cf. App 425/425.
+- 2026-12-13 ~22:30 IST: spec **apple-sign-in** (O1–O5, B1), commit 5142e91: "Sign in with Apple" in the iPhone app build only
+  (`in.champn.elvotemax`), above Continue with Google; web, Android, Expo Go unchanged. Server accepts `apple.com` Firebase tokens
+  (one-line change in backend-v2/src/lib/auth.ts, no DB change). Delete account: Apple users confirm with Apple; access revoked after.
+  Apple/Firebase set-up done (see spec "Owner setup"): Services ID `in.champn.elvotemax.signin`, key `425MX8LLL4` (owner holds the .p8),
+  Firebase Apple provider enabled. Demo iOS App ID `in.champn.elvote.demo` is NOT used (owner) — left unchanged.
+  Server deployed 16:58 UTC: backups /root/backups/demo_elvote_{core,pb,up,ch,hr}-before-apple-20261213-1658.dump +
+  elvote-v2-demo-api-20261213-1658.tgz; live auth.ts matched git before; md5-checked; pm2 elvote-v2-demo restarted, /health 200;
+  fingerprint 293/293 tables identical (1,873,638 rows; script /root/backups/fp-apple.sh). Tests: server 460/460, app 435/435.
+  **Next (owner):** iPhone build `eas build -p ios` (APP_VARIANT=production, new native module — OTA cannot deliver it), then
+  manual checks TC-AS-M-1..5 in docs/test-cases/apple-sign-in.md.
