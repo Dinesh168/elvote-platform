@@ -136,7 +136,8 @@ export function setFirebaseVerifier(v: Verifier | null) {
   testVerifier = v;
 }
 
-const ALLOWED_PROVIDERS = new Set(['google.com', 'password']);
+// spec apple-sign-in B1: Sign in with Apple (iPhone app) joins Google and verified email.
+const ALLOWED_PROVIDERS = new Set(['google.com', 'apple.com', 'password']);
 
 /** Verifies a Firebase ID token on the server (Google keys, issuer/audience = our project). */
 export async function firebaseClaims(idToken: string): Promise<FirebaseClaims> {
@@ -147,13 +148,13 @@ export async function firebaseClaims(idToken: string): Promise<FirebaseClaims> {
     if (env.AUTH_MODE !== 'firebase' || !env.FIREBASE_PROJECT_ID) throw invalid('firebase_off', 'Firebase sign-in is not enabled.');
     claims = await googleVerifier(idToken).catch(() => { throw unauthorized('firebase_invalid'); });
   }
-  if (!ALLOWED_PROVIDERS.has(claims.provider)) throw new ApiError(403, 'provider_not_allowed', 'Sign in with Google or your email.');
+  if (!ALLOWED_PROVIDERS.has(claims.provider)) throw new ApiError(403, 'provider_not_allowed', 'Sign in with Google, Apple or your email.');
   if (!claims.email || !claims.emailVerified) throw new ApiError(403, 'email_unverified', 'Open the link we emailed you to verify your email, then sign in again.');
   return claims;
 }
 
 /**
- * Sign-in with Google or email (AC1–AC3). The account is found by Firebase id; on the first sign-in a verified
+ * Sign-in with Google, Apple or email (AC1–AC3; apple-sign-in O2). The account is found by Firebase id; on the first sign-in a verified
  * email that matches an account without a Firebase id (e.g. a super-admin created by command) is linked.
  */
 export async function verifyFirebase(idToken: string, device?: string) {

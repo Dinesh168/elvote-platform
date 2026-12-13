@@ -301,6 +301,57 @@ describe('account deletion re-check (AC13)', () => {
   });
 });
 
+/** spec apple-sign-in TC-AS-B1-1..7 (docs/test-cases/apple-sign-in.md). */
+describe('Sign in with Apple (apple-sign-in B1, O2–O4)', () => {
+  // Own client address: the sign-in limit (20 a minute per address) is shared with the tests above.
+  const fbA = (token: string) => app.inject({ method: 'POST', url: '/v1/auth/firebase', payload: { idToken: token }, remoteAddress: '10.20.30.40' });
+
+  it('TC-AS-B1-1/2 an Apple sign-in creates an account, and the same uid gets it back', async () => {
+    const r = await fbA(tok('apple.com', 'uid-apple-1', 'Apple.One@icloud.com'));
+    expect(r.statusCode).toBe(200);
+    const me = (await call(r.json().accessToken).get('/v1/me')).json();
+    expect(me.user.email).toBe('apple.one@icloud.com');
+    const again = (await call((await fbA(tok('apple.com', 'uid-apple-1', 'apple.one@icloud.com'))).json().accessToken).get('/v1/me')).json();
+    expect(again.user.id).toBe(me.user.id);
+  });
+
+  it('TC-AS-B1-3 a Hide My Email relay address is accepted', async () => {
+    const r = await fbA(tok('apple.com', 'uid-apple-relay', 'Abc123XYZ@privaterelay.appleid.com'));
+    expect(r.statusCode).toBe(200);
+    const me = (await call(r.json().accessToken).get('/v1/me')).json();
+    expect(me.user.email).toBe('abc123xyz@privaterelay.appleid.com');
+  });
+
+  it('TC-AS-B1-4 an unverified Apple email is refused', async () => {
+    const r = await fbA(tok('apple.com', 'uid-apple-unv', 'x@icloud.com', false));
+    expect(r.statusCode).toBe(403);
+    expect(r.json().error).toBe('email_unverified');
+  });
+
+  it('TC-AS-B1-5 other providers are still refused, and the message names Apple', async () => {
+    const r = await fbA(tok('phone', 'uid-ph-2', ''));
+    expect(r.statusCode).toBe(403);
+    expect(r.json().error).toBe('provider_not_allowed');
+    expect(r.json().message).toMatch(/Apple/);
+  });
+
+  it('TC-AS-B1-6 an account added by email links on its first Apple sign-in', async () => {
+    const add = await sup.post('/v1/admin/super-admins', { email: 'Apple.Boss@icloud.com', name: 'Apple Boss' });
+    expect(add.statusCode).toBe(200);
+    const me = (await call((await fbA(tok('apple.com', 'uid-apple-boss', 'apple.boss@icloud.com'))).json().accessToken).get('/v1/me')).json();
+    expect(me.user.id).toBe(add.json().userId);
+  });
+
+  it('TC-AS-B1-7 account deletion accepts a fresh Apple sign-in of the same account', async () => {
+    const r = await fbA(tok('apple.com', 'uid-apple-del', 'apple.del@icloud.com'));
+    const u = call(r.json().accessToken);
+    expect((await u.patch('/v1/me/profile', { name: 'Apple Del', mobile: '9811100031', lang: 'en' })).statusCode).toBe(200);
+    const ok = await u.post('/v1/me/delete', { confirm: 'DELETE', idToken: tok('apple.com', 'uid-apple-del', 'apple.del@icloud.com') });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json().dueAt).toBeTruthy();
+  });
+});
+
 /** spec party-states TC-PS-1..6: parties shown per state; national = no states set. */
 describe('parties by state (party-states)', () => {
   const catalog = async (state?: string) =>

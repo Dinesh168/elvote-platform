@@ -38,8 +38,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       googleServicesFile:
         process.env.GOOGLE_SERVICE_INFO_PLIST ?? (prod ? './GoogleService-Info.prod.plist' : './GoogleService-Info.plist'),
       infoPlist: { ...(base.ios?.infoPlist ?? {}), ITSAppUsesNonExemptEncryption: false },
+      // spec apple-sign-in O1: Sign in with Apple capability (App Store 4.8 — required next to Google sign-in).
+      usesAppleSignIn: true,
     },
-    plugins: [...(base.plugins ?? []), ['@react-native-firebase/app', { ios: { disableSPM: true } }], '@react-native-firebase/auth', '@react-native-google-signin/google-signin', './plugins/with-rnfirebase-disable-spm'],
+    plugins: [...(base.plugins ?? []), ['@react-native-firebase/app', { ios: { disableSPM: true } }], '@react-native-firebase/auth', '@react-native-google-signin/google-signin', 'expo-apple-authentication', './plugins/with-rnfirebase-disable-spm'],
     // Expo Go can open an update only when its runtime is the SDK version.
     runtimeVersion: { policy: 'sdkVersion' },
     ...(projectId ? { updates: { url: `https://u.expo.dev/${projectId}` } } : {}),

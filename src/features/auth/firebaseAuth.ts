@@ -10,6 +10,15 @@ export const firebaseOn = () => process.env.EXPO_PUBLIC_AUTH_MODE === 'firebase'
 /** The website always offers Google (the phone version hides it in Expo Go). */
 export const googleAvailable = () => true;
 
+/** Sign in with Apple is only in the iPhone app (spec apple-sign-in ASD1). */
+export const appleAvailable = () => false;
+export async function appleSignIn(): Promise<string> {
+  throw err('auth/operation-not-supported-in-this-environment');
+}
+export async function revokeAppleAccess(): Promise<void> {}
+
+export type SignInMethod = 'google' | 'apple' | 'password';
+
 const cfg = () => ({
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
   authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
@@ -98,7 +107,7 @@ export async function signOutFirebase() {
 }
 
 /** How the person signed in on this device (for account deletion: Google again, or the password). */
-export async function signInMethod(): Promise<'google' | 'password' | null> {
+export async function signInMethod(): Promise<SignInMethod | null> {
   if (!firebaseOn()) return null;
   const { auth } = await fb();
   const p = auth.currentUser?.providerData[0]?.providerId;

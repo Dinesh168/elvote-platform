@@ -8,9 +8,11 @@ import { ApiError } from '@/api/http';
 import { AppText, Button, Field, Icon, LargeTitle } from '@/design/components';
 import { AuthScreen } from '@/features/shell/AuthScreen';
 import { colors, radius, spacing } from '@/design/tokens';
+import { AppleButton } from '@/features/auth/AppleButton';
 import { authMessage, isCancelled } from '@/features/auth/errors';
 import {
-  emailCreate, emailSignIn, firebaseOn, googleAvailable, googleSignIn, redirectToken, resendVerification, resetPassword, verifiedToken,
+  appleAvailable, appleSignIn, emailCreate, emailSignIn, firebaseOn, googleAvailable, googleSignIn, redirectToken, resendVerification,
+  resetPassword, verifiedToken,
 } from '@/features/auth/firebaseAuth';
 import { goLanding } from '@/features/session/session';
 import { isValidMobile } from '@/lib/phone';
@@ -19,6 +21,7 @@ import { useSession } from '@/stores/session';
 
 /**
  * Sign-in (spec accounts-access AC1, AC2): Continue with Google, or email + password, through Firebase.
+ * The iPhone app also offers Sign in with Apple, first (spec apple-sign-in O1).
  * Local development and automated tests use the server's test code instead (AUTH_MODE=dev; refused in production).
  */
 export default function Login() {
@@ -68,6 +71,7 @@ function FirebaseLogin() {
   const go = (m: typeof mode) => { setMode(m); setError(null); setInfo(null); setPassword(''); };
 
   const google = () => run(async () => finish(await googleSignIn(i18n.language), t));
+  const appleIn = () => run(async () => finish(await appleSignIn(), t));
 
   const signIn = () => run(async () => {
     const r = await emailSignIn(email, password);
@@ -112,8 +116,11 @@ function FirebaseLogin() {
   const isForgot = mode === 'forgot';
   return (
     <AuthScreen>
-      <LargeTitle title={isCreate ? t('auth.createTitle') : isForgot ? t('auth.forgotTitle') : t('auth.title')} subtitle={isForgot ? t('auth.forgotSubtitle') : googleAvailable() ? t('auth.subtitleGoogle') : t('auth.subtitleEmail')} />
+      <LargeTitle title={isCreate ? t('auth.createTitle') : isForgot ? t('auth.forgotTitle') : t('auth.title')} subtitle={isForgot ? t('auth.forgotSubtitle') : mode === 'signin' && appleAvailable() ? t('auth.subtitleApple') : googleAvailable() ? t('auth.subtitleGoogle') : t('auth.subtitleEmail')} />
       <View style={s.body}>
+        {mode === 'signin' && appleAvailable() ? (
+          <AppleButton label={t('auth.apple')} disabled={busy} onPress={() => void appleIn()} />
+        ) : null}
         {!isForgot && googleAvailable() ? (
           <>
             <Button block kind="tinted" label={t('auth.google')} icon={<Icon name="logo-google" size={20} color={colors.accent} />} disabled={busy} onPress={() => void google()} />

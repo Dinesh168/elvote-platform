@@ -296,7 +296,9 @@
     "noInternet": "No internet. Check your connection and try again.",
     "signInFailed": "Could not sign in. Please try again.",
     "subtitleGoogle": "Use your Google account or your email.",
+    "subtitleApple": "Use your Apple ID, Google account or email.",
     "google": "Continue with Google",
+    "apple": "Sign in with Apple",
     "or": "or",
     "email": "Email",
     "password": "Password",
@@ -636,6 +638,7 @@
     "reauth": "Please sign in again to confirm it is you.",
     "passwordLabel": "Your password",
     "googleAgain": "To confirm, you will sign in with Google once more.",
+    "appleAgain": "To confirm, you will sign in with Apple once more.",
     "unsentWarn_one": "1 change is not sent yet. It is sent before the account is deleted; without internet you cannot delete yet.",
     "unsentWarn_other": "{{count}} changes are not sent yet. They are sent before the account is deleted; without internet you cannot delete yet."
   },

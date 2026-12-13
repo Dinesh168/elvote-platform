@@ -36,3 +36,18 @@ describe('app.config', () => {
     expect(c.updates?.url).toBe('https://u.expo.dev/demo-project-id');
   });
 });
+
+/** TC-AS-CFG-1 (docs/test-cases/apple-sign-in.md): Sign in with Apple only in the iOS app builds. */
+describe('app.config: Sign in with Apple', () => {
+  const pluginNames = (c: ExpoConfig) => (c.plugins ?? []).map((p) => (Array.isArray(p) ? p[0] : p));
+  it.each(['production', 'demo'])('%s variant turns on the Apple capability and plugin', (v) => {
+    const c = load({ APP_VARIANT: v, EAS_PROJECT_ID: 'p' });
+    expect(c.ios?.usesAppleSignIn).toBe(true);
+    expect(pluginNames(c)).toContain('expo-apple-authentication');
+  });
+  it('without APP_VARIANT nothing changes', () => {
+    const c = load({ APP_VARIANT: undefined });
+    expect(c.ios?.usesAppleSignIn).toBeUndefined();
+    expect(pluginNames(c)).not.toContain('expo-apple-authentication');
+  });
+});

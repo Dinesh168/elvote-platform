@@ -144,7 +144,7 @@ Spec `docs/specs/accounts-access.md`, tests `docs/test-cases/accounts-access.md`
 
 | Who | Where | What |
 |---|---|---|
-| Everyone | Sign in (`/login`) | **Continue with Google** or **email + password** (create account with email verification, forgot password by email), via Firebase project `elvote-max`. Local development keeps the test code 123456 (refused in production) |
+| Everyone | Sign in (`/login`) | **Sign in with Apple** (iPhone app only, spec apple-sign-in), **Continue with Google** or **email + password** (create account with email verification, forgot password by email), via Firebase project `elvote-max`. Local development keeps the test code 123456 (refused in production) |
 | Everyone | Your details (`/profile`) | Name, **mobile (required, not verified)**, app language — once, after the first sign-in |
 | New person | Choose role (`/register`) | Volunteer (team code → booths → waiting) or Admin (request: party, state, whole state or assemblies, position → waiting) |
 | Waiting | `/waiting` | Checks every 30 s and opens the app once approved; withdraw an admin request; reason shown when not approved; "Allow notifications" |
@@ -154,9 +154,9 @@ Spec `docs/specs/accounts-access.md`, tests `docs/test-cases/accounts-access.md`
 | Super-admin | Super-admins, customer → admins | Add people **by email** (Google-verified) on servers |
 | Admin with ≥ 2 assemblies | All my assemblies (`/admin/overview`) | Per assembly: volunteers, waiting requests, % voters met; tap to open |
 | Everyone | Notifications | New volunteer request → that assembly's admins; new admin request → super-admins; approved / not approved / access removed → the person. Phone push (Expo) and **browser push** (Web Push, `public/sw.js`); tapping opens the right page |
-| Everyone | Delete account | Confirm by signing in again (Google or password) instead of an SMS code |
+| Everyone | Delete account | Confirm by signing in again (Google, Apple — then the Apple sign-in is revoked — or password) instead of an SMS code |
 
-API: `POST /v1/auth/firebase` (Google / verified email only), `PATCH /v1/me/profile`, `/v1/me` adds `user.email`, `user.profileDone`, `accessRequest`; `POST/DELETE /v1/access-requests`; `/v1/catalog/states|acs|parties`; `GET /v1/me/overview`; `GET /v1/push/vapid-key`; super-admin `/v1/admin/access-requests(/:id/approve|reject)`, `/v1/admin/users/:id/admin-access(/state/:partyId/:state)`, `/v1/admin/customers/:id/requests(/:mid/approve|reject)`, `PATCH /v1/admin/users/:id/mobile`; `/v1/admin/super-admins` and `/v1/admin/admins` take `email`.
+API: `POST /v1/auth/firebase` (Google / Apple / verified email only), `PATCH /v1/me/profile`, `/v1/me` adds `user.email`, `user.profileDone`, `accessRequest`; `POST/DELETE /v1/access-requests`; `/v1/catalog/states|acs|parties`; `GET /v1/me/overview`; `GET /v1/push/vapid-key`; super-admin `/v1/admin/access-requests(/:id/approve|reject)`, `/v1/admin/users/:id/admin-access(/state/:partyId/:state)`, `/v1/admin/customers/:id/requests(/:mid/approve|reject)`, `PATCH /v1/admin/users/:id/mobile`; `/v1/admin/super-admins` and `/v1/admin/admins` take `email`.
 DB: core `006_accounts_access.sql` (`users.email`, nullable `users.mobile`, `access_requests`, `admin_scopes`, `memberships.source`). Operator: `npm run admin:super -- --email …`.
 
 ## First launch, branding and team banner (2026-11-21)

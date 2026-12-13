@@ -7,11 +7,15 @@ const mockEmailSignIn = jest.fn(async (_e: string, _p: string): Promise<{ token?
 const mockEmailCreate = jest.fn(async () => undefined);
 const mockVerified = jest.fn(async (): Promise<string | null> => null);
 const mockReset = jest.fn(async () => undefined);
+const mockAppleSignIn = jest.fn(async () => 'apple-id-token-0123456789');
 let mockOn = true;
+let mockApple = false;
 jest.mock('./firebaseAuth', () => ({
   firebaseOn: () => mockOn,
   googleAvailable: () => true,
   googleSignIn: () => mockGoogle(),
+  appleAvailable: () => mockApple,
+  appleSignIn: () => mockAppleSignIn(),
   redirectToken: async () => null,
   emailSignIn: (e: string, p: string) => mockEmailSignIn(e, p),
   emailCreate: () => mockEmailCreate(),
@@ -30,6 +34,15 @@ jest.mock('@/api/adminApi', () => ({
 }));
 const mockGoLanding = jest.fn(async () => undefined);
 jest.mock('@/features/session/session', () => ({ goLanding: () => mockGoLanding() }));
+// Apple's native button → a plain button with the same label (spec apple-sign-in O1).
+jest.mock('./AppleButton', () => {
+  const { Pressable, Text } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    AppleButton: ({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) => (
+      <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress}><Text>{label}</Text></Pressable>
+    ),
+  };
+});
 jest.mock('@/features/shell/AuthScreen', () => ({ AuthScreen: ({ children }: { children: React.ReactNode }) => children }));
 jest.mock('@/stores/session', () => ({ useSession: { getState: () => ({ setTokens: jest.fn(async () => undefined) }) } }));
 
@@ -39,6 +52,7 @@ import Login from '@/app/login';
 beforeEach(() => {
   jest.clearAllMocks();
   mockOn = true;
+  mockApple = false;
 });
 
 describe('Firebase sign-in (AC1, AC2)', () => {
@@ -103,6 +117,49 @@ describe('Firebase sign-in (AC1, AC2)', () => {
   });
 });
 
+describe('Sign in with Apple (docs/test-cases/apple-sign-in.md)', () => {
+  it('TC-AS-O1-1 iPhone app: Apple and Google both offered; Sign in with Apple → server session → landing', async () => {
+    mockApple = true;
+    await render(<Login />);
+    expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeTruthy();
+    expect(screen.getByLabelText('Email')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in with Apple' }));
+    await waitFor(() => expect(mockFirebase).toHaveBeenCalledWith('apple-id-token-0123456789'));
+    expect(mockGoLanding).toHaveBeenCalled();
+  });
+
+  it('TC-AS-O1-2 web, Android and Expo Go: no Apple button', async () => {
+    await render(<Login />);
+    expect(screen.queryByRole('button', { name: 'Sign in with Apple' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeTruthy();
+  });
+
+  it('TC-AS-O1-3 create-account view: no Apple button', async () => {
+    mockApple = true;
+    await render(<Login />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Create an account' }));
+    expect(screen.queryByRole('button', { name: 'Sign in with Apple' })).toBeNull();
+  });
+
+  it('TC-AS-O5-1 closing the Apple sheet shows nothing', async () => {
+    mockApple = true;
+    mockAppleSignIn.mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'ERR_REQUEST_CANCELED' }));
+    await render(<Login />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in with Apple' }));
+    await waitFor(() => expect(mockAppleSignIn).toHaveBeenCalled());
+    expect(screen.queryByText(/Could not sign in/)).toBeNull();
+    expect(mockFirebase).not.toHaveBeenCalled();
+  });
+
+  it('TC-AS-O5-2 email already used with Google → plain message', async () => {
+    mockApple = true;
+    mockAppleSignIn.mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'auth/account-exists-with-different-credential' }));
+    await render(<Login />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in with Apple' }));
+    expect(await screen.findByText('This email signs in another way. Try Continue with Google.')).toBeTruthy();
+  });
+});
+
 describe('dev sign-in (local and tests only)', () => {
   it('keeps the mobile + test code flow', async () => {
     mockOn = false;
@@ -128,6 +185,7 @@ describe('error messages (TC-AA-U2)', () => {
   ])('%s → %s', (c, k) => expect(authMessage(Object.assign(new Error(''), { code: c }), t)).toBe(k));
   it('cancel is not an error', () => {
     expect(isCancelled({ code: 'auth/popup-closed-by-user' })).toBe(true);
+    expect(isCancelled({ code: 'ERR_REQUEST_CANCELED' })).toBe(true);
     expect(isCancelled({ code: 'auth/invalid-credential' })).toBe(false);
   });
 });

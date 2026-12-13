@@ -1,9 +1,9 @@
 /** Firebase sign-in errors → plain-language messages (spec accounts-access AC2). Same codes on web and Android. */
 const code = (e: unknown) => String((e as { code?: string } | null)?.code ?? '');
 
-/** The person closed the Google window or picker: not an error, show nothing. */
+/** The person closed the Google window or picker, or Apple's sheet (apple-sign-in O5): not an error, show nothing. */
 export const isCancelled = (e: unknown) =>
-  /popup-closed-by-user|cancelled-popup-request|user-cancelled|SIGN_IN_CANCELLED|^12501$|^-5$/.test(code(e));
+  /popup-closed-by-user|cancelled-popup-request|user-cancelled|SIGN_IN_CANCELLED|^12501$|^-5$|^ERR_REQUEST_CANCELED$|^ERR_CANCELED$/.test(code(e));
 
 export function authMessage(e: unknown, t: (k: string) => string): string {
   switch (code(e)) {

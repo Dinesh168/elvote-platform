@@ -10,7 +10,7 @@ import { AppText, Button, Field, Icon, LargeTitle } from '@/design/components';
 import { colors, radius, spacing } from '@/design/tokens';
 import { clearDeviceCache } from '@/features/data';
 import { authMessage, isCancelled } from '@/features/auth/errors';
-import { firebaseOn, freshToken, signInMethod, signOutFirebase } from '@/features/auth/firebaseAuth';
+import { firebaseOn, freshToken, revokeAppleAccess, signInMethod, signOutFirebase, type SignInMethod } from '@/features/auth/firebaseAuth';
 import { ensureSynced, unsentCount } from '@/features/session/session';
 import { AuthScreen } from '@/features/shell/AuthScreen';
 import { useNotice } from '@/stores/notice';
@@ -21,7 +21,7 @@ type Ac = { stateCode: string; acNo: number; acName: string; partyName: string }
 
 /**
  * AD5: delete my account (volunteer and admin). Type DELETE, then confirm it is you: sign in again with Google or the
- * password (spec accounts-access AC13), or the server's test code locally. Erased after 7 days unless they sign in again.
+ * password (spec accounts-access AC13), Apple accounts with Apple (spec apple-sign-in O4), or the server's test code locally. Erased after 7 days unless they sign in again.
  */
 export default function DeleteAccount() {
   const { t, i18n } = useTranslation();
@@ -33,7 +33,7 @@ export default function DeleteAccount() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fb = firebaseOn();
-  const [method, setMethod] = useState<'google' | 'password' | null>(null);
+  const [method, setMethod] = useState<SignInMethod | null>(null);
   const [password, setPassword] = useState('');
   const unsent = useOutbox((o) => o.items.length + o.problems.length);
   useEffect(() => { if (fb) void signInMethod().then(setMethod); }, [fb]);
@@ -72,6 +72,8 @@ export default function DeleteAccount() {
     if (!(await ensureSynced())) { setBusy(false); return setError(t('sync.unsentBlock', { count: unsentCount() })); }
     try {
       const r = fb ? await authApi.deleteWithToken(await freshToken(method === 'password' ? password : undefined)) : await authApi.deleteAccount(code);
+      // Apple requires the Apple sign-in to be revoked when the account is deleted (O4); best effort, after the server said yes.
+      if (fb && method === 'apple') await revokeAppleAccess().catch(() => undefined);
       if (fb) await signOutFirebase();
       const date = new Date(r.dueAt).toLocaleDateString(localeOf(i18n.language), { day: 'numeric', month: 'long', year: 'numeric' });
       // The server has already signed this account out everywhere; clear this device too.
@@ -112,7 +114,7 @@ export default function DeleteAccount() {
           method === 'password' ? (
             <Field label={t('del.passwordLabel')} value={password} onChangeText={setPassword} secureTextEntry reveal={{ show: t('auth.showPassword'), hide: t('auth.hidePassword') }} autoCapitalize="none" autoComplete="current-password" />
           ) : (
-            <AppText variant="callout" color={colors.textSecondary}>{t('del.googleAgain')}</AppText>
+            <AppText variant="callout" color={colors.textSecondary}>{t(method === 'apple' ? 'del.appleAgain' : 'del.googleAgain')}</AppText>
           )
         ) : !sent ? (
           <Button block kind="tinted" label={t('del.sendCode', { mobile })} disabled={!wordOk || busy} onPress={() => void send()} />

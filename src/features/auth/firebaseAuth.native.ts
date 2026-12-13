@@ -1,13 +1,15 @@
 /**
- * Sign-in on phones (spec accounts-access AC1, AC2, AC13; live-demo D10).
+ * Sign-in on phones (spec accounts-access AC1, AC2, AC13; live-demo D10; apple-sign-in O1–O4).
  * - APK / store builds: native Google account picker (@react-native-google-signin) + native Firebase
  *   (@react-native-firebase/auth) for Google and email + password.
+ * - iPhone app builds also offer Sign in with Apple (expo-apple-authentication → Firebase apple.com credential).
  * - Expo Go (iPhone testing): Expo Go cannot load those native modules, so email + password runs on the Firebase
  *   JS SDK (kept signed in with AsyncStorage) and the Google button is hidden.
  * Loaded only in builds with EXPO_PUBLIC_AUTH_MODE=firebase; local builds never touch these modules.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { Platform } from 'react-native';
 import type { Auth } from 'firebase/auth';
 
 export const firebaseOn = () => process.env.EXPO_PUBLIC_AUTH_MODE === 'firebase';
@@ -16,11 +18,18 @@ const inExpoGo = () => Constants.executionEnvironment === ExecutionEnvironment.S
 /** Google sign-in needs the native module, which Expo Go does not have. */
 export const googleAvailable = () => !inExpoGo();
 
+/** spec apple-sign-in ASD1: only the iPhone app build (Expo Go's Apple token is for Expo's own app id). */
+export const appleAvailable = () => Platform.OS === 'ios' && firebaseOn() && !inExpoGo();
+
+export type SignInMethod = 'google' | 'apple' | 'password';
+
 const err = (code: string) => Object.assign(new Error(code), { code });
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 const fa = () => require('@react-native-firebase/auth') as typeof import('@react-native-firebase/auth');
 const gs = () => require('@react-native-google-signin/google-signin') as typeof import('@react-native-google-signin/google-signin');
+const apple = () => require('expo-apple-authentication') as typeof import('expo-apple-authentication');
+const crypto = () => require('expo-crypto') as typeof import('expo-crypto');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 // ---------- Expo Go: Firebase JS SDK ----------
@@ -73,6 +82,42 @@ export async function googleSignIn(): Promise<string> {
   const m = fa();
   const c = await m.signInWithCredential(m.getAuth(), m.GoogleAuthProvider.credential(await googleIdToken()));
   return c.user.getIdToken();
+}
+
+// ---------- iPhone: Sign in with Apple ----------
+/** The last Apple authorization code, kept in memory only, to revoke access after the account is deleted (O4). */
+let appleCode: string | null = null;
+
+/** Apple's sheet → Firebase credential. A fresh random nonce each time: Apple gets its SHA-256, Firebase the raw value. */
+async function appleCredential() {
+  if (!appleAvailable()) throw err('auth/operation-not-supported-in-this-environment');
+  const A = apple();
+  const C = crypto();
+  const rawNonce = C.randomUUID();
+  const nonce = await C.digestStringAsync(C.CryptoDigestAlgorithm.SHA256, rawNonce);
+  const r = await A.signInAsync({
+    requestedScopes: [A.AppleAuthenticationScope.FULL_NAME, A.AppleAuthenticationScope.EMAIL],
+    nonce,
+  });
+  if (!r.identityToken) throw err('auth/invalid-credential');
+  appleCode = r.authorizationCode;
+  // Apple shares the name only on the first authorization; Firebase stores it as the display name (O3, ASD3).
+  const name = r.fullName && (r.fullName.givenName || r.fullName.familyName) ? r.fullName : undefined;
+  return fa().AppleAuthProvider.credential(r.identityToken, rawNonce, name);
+}
+
+export async function appleSignIn(): Promise<string> {
+  const m = fa();
+  const c = await m.signInWithCredential(m.getAuth(), await appleCredential());
+  return c.user.getIdToken();
+}
+
+/** O4: after the server accepted the deletion, revoke the Apple sign-in (best effort; never blocks the deletion). */
+export async function revokeAppleAccess(): Promise<void> {
+  const code = appleCode;
+  appleCode = null;
+  if (!code || !appleAvailable()) return;
+  await fa().revokeToken(fa().getAuth(), code).catch(() => undefined);
 }
 
 export async function redirectToken(): Promise<string | null> {
@@ -155,10 +200,10 @@ export async function signOutFirebase() {
   await google().GoogleSignin.signOut().catch(() => undefined);
 }
 
-export async function signInMethod(): Promise<'google' | 'password' | null> {
+export async function signInMethod(): Promise<SignInMethod | null> {
   if (!firebaseOn()) return null;
   const p = inExpoGo() ? (await js()).auth.currentUser?.providerData[0]?.providerId : fa().getAuth().currentUser?.providerData[0]?.providerId;
-  return p === 'google.com' ? 'google' : p === 'password' ? 'password' : null;
+  return p === 'google.com' ? 'google' : p === 'apple.com' ? 'apple' : p === 'password' ? 'password' : null;
 }
 
 export async function freshToken(password?: string): Promise<string> {
@@ -176,7 +221,9 @@ export async function freshToken(password?: string): Promise<string> {
     const c = await m.reauthenticateWithCredential(u, m.EmailAuthProvider.credential(u.email, password));
     return c.user.getIdToken(true);
   }
-  const cred = m.GoogleAuthProvider.credential(await googleIdToken());
+  // Apple accounts confirm with Apple again (O4); everyone else with Google.
+  const isApple = u?.providerData[0]?.providerId === 'apple.com';
+  const cred = isApple ? await appleCredential() : m.GoogleAuthProvider.credential(await googleIdToken());
   const c = u ? await m.reauthenticateWithCredential(u, cred) : await m.signInWithCredential(m.getAuth(), cred);
   return c.user.getIdToken(true);
 }
