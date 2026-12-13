@@ -21,7 +21,7 @@ import { useSession } from '@/stores/session';
 
 /**
  * Sign-in (spec accounts-access AC1, AC2): Continue with Google, or email + password, through Firebase.
- * The iPhone app also offers Sign in with Apple, first (spec apple-sign-in O1).
+ * The iPhone app and the website also offer Sign in with Apple, first (spec apple-sign-in O1, O6).
  * Local development and automated tests use the server's test code instead (AUTH_MODE=dev; refused in production).
  */
 export default function Login() {
@@ -71,7 +71,7 @@ function FirebaseLogin() {
   const go = (m: typeof mode) => { setMode(m); setError(null); setInfo(null); setPassword(''); };
 
   const google = () => run(async () => finish(await googleSignIn(i18n.language), t));
-  const appleIn = () => run(async () => finish(await appleSignIn(), t));
+  const appleIn = () => run(async () => finish(await appleSignIn(i18n.language), t));
 
   const signIn = () => run(async () => {
     const r = await emailSignIn(email, password);

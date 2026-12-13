@@ -1,4 +1,4 @@
-# Sign in with Apple  (REQ O1–O5, B1, B2) · status: built (2026-12-13; iPhone check pending)
+# Sign in with Apple  (REQ O1–O6, B1, B2) · status: built (2026-12-13; O6 website check pending)
 
 Owner request (2026-12-13): "can we give an option to login with apple id for iphone products" → confirmed: "give iphone id login
 only to ios build application".
@@ -14,6 +14,7 @@ Apple sign-in when the account is deleted (5.1.1(v)).
 |---|---|
 | ASD1 | **Only in the iOS app build** `in.champn.elvotemax` (owner 2026-12-13: the demo iOS id `in.champn.elvote.demo` is not used; leave it unchanged). Not on the website, not on Android, not in Expo Go (Expo Go's Apple token is for Expo's app id, which our Firebase project does not accept). |
 | ASD2 | **No automatic merge.** If the Apple email already belongs to an account that signs in with Google, the app says "This email signs in another way. Try Continue with Google." (Firebase `account-exists-with-different-credential` / server `email_taken`). |
+| ASD4 | **Website too** (owner 2026-12-13). Same Apple ID → same Firebase id → same account as on the iPhone. **Android: no** (owner: "leave the android") — the Android app keeps Google + email only. Expo Go has no Apple button. |
 | ASD3 | **Name:** the name Apple shares on the first sign-in is passed to Firebase. If Apple shares none, the existing profile step (`/register`, name + mobile) collects it, as for every new account. |
 
 ## Users & entry points
@@ -58,6 +59,15 @@ Apple sign-in when the account is deleted (5.1.1(v)).
 - Behaviour: cancelling Apple's sheet (`ERR_REQUEST_CANCELED`) shows no error. Other failures show the existing plain messages
   (`authMessage`). New strings in en, hi, pa. The button has an accessibility label in the app language. The text inside Apple's
   button is drawn by iOS in the phone's language (Apple does not allow changing it).
+
+### O6 Website: Sign in with Apple
+- Behaviour: the website's sign-in page shows a black **Sign in with Apple** button (Apple logo + text, Apple's style) above
+  Continue with Google. It opens Apple's sign-in in a pop-up (Firebase `OAuthProvider('apple.com')`, scopes email + name);
+  when pop-ups are blocked it goes to Apple and back (redirect), like Google. Then the same server sign-in as the iPhone.
+- Delete account (website, Apple user): "sign in with Apple once more" → Apple pop-up (re-authentication) → server deletion →
+  the Apple sign-in is revoked (`revokeAccessToken`, best effort).
+- Acceptance: Given the website on any browser, When I sign in with the same Apple ID I used on the iPhone, Then I get the same
+  account (same team and role).
 
 ### B2 Apple sign-in without an email (fix, 2026-12-13)
 - Found on the first TestFlight build (12): Firebase created the Apple user with **no email** (console identifier "-"), so the
@@ -110,9 +120,9 @@ Services ID + OAuth code flow fields.
 - Store compliance: Guideline 4.8 (Apple sign-in offered alongside Google) and 5.1.1(v) (revocation on account deletion).
 
 ## Known gaps
+- Android has no Sign in with Apple (ASD4). Someone who also uses Android should use Continue with Google everywhere.
 - The phone tests need a real iPhone build (owner's Apple login). Automated tests cover the logic with mocks.
 - Apple's button text follows the phone's language, not the language chosen in the app.
 
 ## Out of scope
-- Sign in with Apple on the website or Android (needs an Apple Services ID + domain verification).
 - Linking an Apple sign-in to an existing Google account.

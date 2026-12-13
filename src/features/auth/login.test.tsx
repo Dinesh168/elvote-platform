@@ -128,7 +128,7 @@ describe('Sign in with Apple (docs/test-cases/apple-sign-in.md)', () => {
     expect(mockGoLanding).toHaveBeenCalled();
   });
 
-  it('TC-AS-O1-2 web, Android and Expo Go: no Apple button', async () => {
+  it('TC-AS-O1-2 Android app and Expo Go: no Apple button', async () => {
     await render(<Login />);
     expect(screen.queryByRole('button', { name: 'Sign in with Apple' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeTruthy();

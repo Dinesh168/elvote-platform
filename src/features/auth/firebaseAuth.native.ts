@@ -18,7 +18,7 @@ const inExpoGo = () => Constants.executionEnvironment === ExecutionEnvironment.S
 /** Google sign-in needs the native module, which Expo Go does not have. */
 export const googleAvailable = () => !inExpoGo();
 
-/** spec apple-sign-in ASD1: only the iPhone app build (Expo Go's Apple token is for Expo's own app id). */
+/** spec apple-sign-in ASD1/ASD4: the iPhone app build (and the website); not Android, not Expo Go (its Apple token is for Expo's app id). */
 export const appleAvailable = () => Platform.OS === 'ios' && firebaseOn() && !inExpoGo();
 
 export type SignInMethod = 'google' | 'apple' | 'password';
@@ -106,7 +106,7 @@ async function appleCredential() {
   return fa().AppleAuthProvider.credential(r.identityToken, rawNonce, name);
 }
 
-export async function appleSignIn(): Promise<string> {
+export async function appleSignIn(_lang?: string): Promise<string> {
   const m = fa();
   const c = await m.signInWithCredential(m.getAuth(), await appleCredential());
   return c.user.getIdToken();

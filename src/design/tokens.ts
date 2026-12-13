@@ -115,6 +115,12 @@ export const mapColors = {
   shadow: '#000000',
 } as const;
 
+/** spec apple-sign-in O6: Apple's own button colours (Apple HIG: black button, white logo + text). Never themed. */
+export const appleColors = {
+  button: '#000000',
+  text: '#FFFFFF',
+} as const;
+
 /** Quick party-colour choices for the super-admin (any #RRGGBB can also be typed). */
 export const brandSwatches = ['#15803D', '#0E7490', '#1D4ED8', '#7C3AED', '#BE123C', '#C2410C', '#B45309', '#0F172A'] as const;
 

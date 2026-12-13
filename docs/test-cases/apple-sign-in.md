@@ -19,7 +19,7 @@ Status key: api = vitest against test DBs; unit = jest; manual = real iPhone bui
 | TC-AS-B1-6 | O2 | api | Account created by email (no uid); first Apple sign-in with that verified email | Linked to the existing account | ✅ |
 | TC-AS-B1-7 | O4 | api | `POST /v1/me/delete` with a fresh `apple.com` token of the same uid | 200 with `dueAt` | ✅ |
 | TC-AS-O1-1 | O1 | unit | Login, Firebase mode, `appleAvailable()` true → press "Sign in with Apple" | Apple, Google and email all shown; `authApi.firebase` gets the Apple token; landing | ✅ |
-| TC-AS-O1-2 | O1 | unit | `appleAvailable()` false (web, Android, Expo Go) | No Apple button | ✅ |
+| TC-AS-O1-2 | O1 | unit | `appleAvailable()` false (Android app, Expo Go) | No Apple button | ✅ |
 | TC-AS-O1-3 | O1 | unit | Create-account view | No Apple button | ✅ |
 | TC-AS-O5-1 | O5 | unit | Apple sheet cancelled (`ERR_REQUEST_CANCELED`) | No error shown; server not called | ✅ |
 | TC-AS-O5-2 | ASD2 | unit | Firebase `auth/account-exists-with-different-credential` | "This email signs in another way. Try Continue with Google." | ✅ |
@@ -30,5 +30,8 @@ Status key: api = vitest against test DBs; unit = jest; manual = real iPhone bui
 | TC-AS-M-1 | O1 | manual | iPhone build → Sign in with Apple → Face ID | Lands on profile step (new) or home (existing) | ⬜ |
 | TC-AS-M-2 | O3 | manual | First sign-in, choose Hide My Email | Account created; profile step asks name + mobile | ⬜ |
 | TC-AS-M-3 | O4 | manual | Delete account as Apple user | Deletion notice; ElVote gone from Settings → Apple ID → Sign in with Apple | ⬜ |
-| TC-AS-M-4 | O1 | manual | Android APK and website sign-in screens | No Apple button; Google + email unchanged | ⬜ |
+| TC-AS-O6-1 | O6 | unit | Web button (AppleButton default) | Accessible button "Sign in with Apple", calls onPress, disabled while busy | ✅ |
+| TC-AS-O6-2 | O6 | unit | Web `appleSignIn()` | `OAuthProvider('apple.com')` with scopes email + name → popup → ID token; popup blocked → redirect | ✅ |
+| TC-AS-O6-3 | O6 | unit | Web `freshToken()` for an Apple user, then `revokeAppleAccess()` | Re-auth with Apple popup; revokeAccessToken called with the Apple access token | ✅ |
+| TC-AS-M-4 | O6 | manual | Website (Chrome on Windows/Android, Safari): Sign in with Apple with the iPhone's Apple ID | Same account as on the iPhone; Google + email unchanged; Android app: still no Apple button | ⬜ |
 | TC-AS-M-5 | O5 | manual | iPhone, app language Hindi, VoiceOver on, text size 130% | Button read with the Hindi label; layout fits | ⬜ |

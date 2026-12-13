@@ -1,6 +1,6 @@
 /**
- * Sign-in on the website (spec accounts-access AC1, AC2, AC13): Google pop-up (redirect when pop-ups are blocked)
- * and email + password, through the Firebase JS SDK. The app then trades the Firebase ID token for its own session.
+ * Sign-in on the website (spec accounts-access AC1, AC2, AC13; apple-sign-in O6): Apple and Google pop-ups (redirect
+ * when pop-ups are blocked) and email + password, through the Firebase JS SDK. The app then trades the Firebase ID token for its own session.
  * Active only when the build sets EXPO_PUBLIC_AUTH_MODE=firebase. The Firebase web config is public by design.
  */
 import type { Auth, User } from 'firebase/auth';
@@ -10,12 +10,8 @@ export const firebaseOn = () => process.env.EXPO_PUBLIC_AUTH_MODE === 'firebase'
 /** The website always offers Google (the phone version hides it in Expo Go). */
 export const googleAvailable = () => true;
 
-/** Sign in with Apple is only in the iPhone app (spec apple-sign-in ASD1). */
-export const appleAvailable = () => false;
-export async function appleSignIn(): Promise<string> {
-  throw err('auth/operation-not-supported-in-this-environment');
-}
-export async function revokeAppleAccess(): Promise<void> {}
+/** Sign in with Apple on the website (spec apple-sign-in O6, ASD4): same Apple ID → same account as the iPhone app. */
+export const appleAvailable = () => true;
 
 export type SignInMethod = 'google' | 'apple' | 'password';
 
@@ -27,8 +23,16 @@ const cfg = () => ({
   appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
 });
 
+type Loader = () => Promise<[typeof import('firebase/app'), typeof import('firebase/auth')]>;
+// Firebase loads only when sign-in is used (keeps it out of the website's first load).
+let load: Loader = () => Promise.all([import('firebase/app'), import('firebase/auth')]);
+/** Tests only: jest cannot run import(); hand the (mocked) modules in directly. */
+export function setFirebaseLoader(l: Loader) {
+  load = l;
+}
+
 async function fb(): Promise<{ a: typeof import('firebase/auth'); auth: Auth }> {
-  const [{ getApps, initializeApp }, a] = await Promise.all([import('firebase/app'), import('firebase/auth')]);
+  const [{ getApps, initializeApp }, a] = await load();
   const app = getApps()[0] ?? initializeApp(cfg());
   const auth = a.getAuth(app);
   await auth.authStateReady();
@@ -56,7 +60,45 @@ export async function googleSignIn(lang = 'en'): Promise<string> {
   }
 }
 
-/** After a redirect sign-in, the token when the page comes back from Google. */
+/** Apple's sign-in (O6): email + name, in the app's language where Apple has it. */
+function appleProvider(a: typeof import('firebase/auth'), lang: string) {
+  const p = new a.OAuthProvider('apple.com');
+  p.addScope('email');
+  p.addScope('name');
+  p.setCustomParameters({ locale: lang });
+  return p;
+}
+
+/** Apple. Returns the ID token, or never resolves when the page goes to Apple (redirect fallback, like Google). */
+export async function appleSignIn(lang = 'en'): Promise<string> {
+  const { a, auth } = await fb();
+  const p = appleProvider(a, lang);
+  try {
+    const c = await a.signInWithPopup(auth, p);
+    return c.user.getIdToken();
+  } catch (e) {
+    const code = (e as { code?: string }).code;
+    if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+      await a.signInWithRedirect(auth, p);
+      return new Promise<string>(() => undefined);
+    }
+    throw e;
+  }
+}
+
+/** The Apple access token from the last re-sign-in, kept in memory only, to revoke after deletion (O6). */
+let appleAccessToken: string | null = null;
+
+/** After the server accepted the deletion: revoke the Apple sign-in (best effort; never blocks the deletion). */
+export async function revokeAppleAccess(): Promise<void> {
+  const t = appleAccessToken;
+  appleAccessToken = null;
+  if (!t) return;
+  const { a, auth } = await fb();
+  await a.revokeAccessToken(auth, t).catch(() => undefined);
+}
+
+/** After a redirect sign-in, the token when the page comes back from Google or Apple. */
 export async function redirectToken(): Promise<string | null> {
   if (!firebaseOn()) return null;
   const { a, auth } = await fb();
@@ -106,12 +148,12 @@ export async function signOutFirebase() {
   await a.signOut(auth).catch(() => undefined);
 }
 
-/** How the person signed in on this device (for account deletion: Google again, or the password). */
+/** How the person signed in on this device (for account deletion: Google or Apple again, or the password). */
 export async function signInMethod(): Promise<SignInMethod | null> {
   if (!firebaseOn()) return null;
   const { auth } = await fb();
   const p = auth.currentUser?.providerData[0]?.providerId;
-  return p === 'google.com' ? 'google' : p === 'password' ? 'password' : null;
+  return p === 'google.com' ? 'google' : p === 'apple.com' ? 'apple' : p === 'password' ? 'password' : null;
 }
 
 /** AC13: sign in again (fresh token) before deleting the account. */
@@ -121,6 +163,12 @@ export async function freshToken(password?: string): Promise<string> {
   if (password) {
     if (!u?.email) throw err('auth/no-current-user');
     const c = await a.reauthenticateWithCredential(u, a.EmailAuthProvider.credential(u.email, password));
+    return c.user.getIdToken(true);
+  }
+  if (u?.providerData[0]?.providerId === 'apple.com') {
+    // Apple accounts confirm with Apple again; keep its access token to revoke after the deletion (O6).
+    const c = await a.reauthenticateWithPopup(u, appleProvider(a, auth.languageCode ?? 'en'));
+    appleAccessToken = a.OAuthProvider.credentialFromResult(c)?.accessToken ?? null;
     return c.user.getIdToken(true);
   }
   const p = new a.GoogleAuthProvider();
