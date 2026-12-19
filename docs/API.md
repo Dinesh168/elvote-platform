@@ -179,7 +179,7 @@ The server enforces super-admin with `validatePrivateUser(userId)` in `private.j
 - `POST /v1/m/:mid/voters/:id/changes` with only `votedAt` is accepted for any booth of the assembly while the election window is open; other changes stay limited to own booths (403 `booth_forbidden`).
 
 ### Admin views + super-admin team control (spec admin-views)
-- `GET /v1/m/:mid/polling/find?q=` — one box: digits = S.No in every booth, letters+digits = EPIC, text = name; first 50. At most 30 searches a minute per person → 429 `find_rate` (spec security-fixes SF2).
+- `GET /v1/m/:mid/polling/find?q=` — one box: digits = S.No in every booth, letters+digits = EPIC (also old style `UP/75/123/0123456`, `\` read as `/`, spec old-epic B2), text = name; first 50. At most 30 searches a minute per person → 429 `find_rate` (spec security-fixes SF2).
 - `GET /v1/m/:mid/booth-table` adds `area`, `village`. Memberships in `/v1/me` carry `views` (zone/area/village).
 - Super-admin: `GET /v1/admin/customers/:id/members`; `POST /v1/admin/volunteers {mobile|email, name, partyAcId, booths}`; `PUT /v1/admin/customers/:id/members/:mid/booths {booths}`; `DELETE /v1/admin/customers/:id/members/:mid`; `PATCH /v1/admin/booths/:state/:ac/:no/place {area?, village?}`; `PATCH /v1/admin/customers/:id {views}`.
   - spec super-admin-booths (2026-12-07): members items also carry `unsent` (number | null) and `lastSyncAt` (ISO | null) from the volunteer's last sync; `booths` on `POST /v1/admin/volunteers`, `PUT …/members/:mid/booths` and `PATCH /v1/admin/memberships/:id` has no practical limit (sanity cap 1,000; every booth must exist in the assembly → `booth_invalid`). The team admin's approve: 1–50 booths (spec admin-booths AB14, was 20), only a pending request (else 409 `not_pending`, AB13).
@@ -187,7 +187,7 @@ The server enforces super-admin with `validatePrivateUser(userId)` in `private.j
 
 ## Easy redesign (spec easy-redesign, 2026-11-25)
 - `GET /v1/m/:mid/booth-stats?zone=&area=&booth=` (admin) → `{ booths: [{ no, name, area, zoneId, zone, lat, lng, total, met, our, target, opp, moved, withMobile, ourMobile, …, died, notFound, volunteers, metToday, lastMargin }], days: [{ booth, day, contacted }] }` (14 days).
-- `GET /v1/m/:mid/search?epic=` or `?name=&address=&age=` (spec admin-fixes-r1 B1) → `{ items: Voter[] (no phone numbers), more }`, max 50. `name` ≥ 3 letters (422 otherwise); `address` = house number or locality; `age` ±2 years. Admin: whole assembly; volunteer: own booths. The old `?q=` form is unchanged (array, max 100).
+- `GET /v1/m/:mid/search?epic=` or `?name=&address=&age=` (spec admin-fixes-r1 B1) → `{ items: Voter[] (no phone numbers), more }`, max 50. `name` ≥ 3 letters (422 otherwise); `address` = house number or locality; `age` ±2 years. Admin: whole assembly; volunteer: own booths. The old `?q=` form is unchanged (array, max 100); `q` starting like an old-style EPIC (`UP/75…`) searches EPICs (spec old-epic B3). `epic` ignores spaces and reads `\` as `/`.
 - `GET /v1/m/:mid/dashboard` also takes `area=`.
 - `PATCH /v1/admin/customers/:id` takes `featureWho: { <featureKey>: 'all' | 'admin' | 'volunteer' }`; customers return `featureWho`.
 - `PATCH /v1/admin/memberships/:id/access` (super-admin) `{ paused?, deny?: ('mark'|'phones'|'addPhone'|'poll')[] }` → `{ paused, deny }`.

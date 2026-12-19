@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 import ExcelJS from 'exceljs';
 import type pg from 'pg';
 import { core, inParty, statePool } from '../db/pools.js';
+import { isEpic, normEpic } from './epic.js';
 
 export const COLUMNS = ['part_no', 'booth_name', 'locality', 'sno', 'epic', 'name', 'relation', 'relative_name', 'gender', 'age', 'house_no', 'section_no', 'section', 'mobile', 'lat', 'lng',
   'name_local', 'relative_name_local', 'section_local', 'booth_name_local', 'booth_address', 'booth_address_local', 'locality_local'] as const;
@@ -74,11 +75,11 @@ export function checkRow(r: Raw): { data?: Record<string, unknown>; error?: stri
   const opt = (k: keyof Raw) => need(k) || null;
   const part = Number(need('part_no'));
   const sno = Number(need('sno'));
-  const epic = need('epic').toUpperCase();
+  const epic = normEpic(need('epic')); // spec old-epic B1: old state style UP/75/123/0123456 too
   const name = need('name');
   if (!Number.isInteger(part) || part < 1 || part > 9999) return { error: 'part_no must be a number 1–9999' };
   if (!Number.isInteger(sno) || sno < 1) return { error: 'sno must be a positive number' };
-  if (!/^[A-Z]{2,4}\d{5,10}$/.test(epic)) return { error: 'EPIC looks wrong' };
+  if (!isEpic(epic)) return { error: 'EPIC looks wrong' };
   if (name.length < 2) return { error: 'name is missing' };
   const g = need('gender').toUpperCase();
   const gender = g.startsWith('F') ? 'F' : g.startsWith('M') ? 'M' : g ? 'T' : '';

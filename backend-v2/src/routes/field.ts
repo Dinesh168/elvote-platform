@@ -8,6 +8,7 @@ import { ApiError, forbidden, notFound } from '../lib/errors.js';
 import { Mobile, parse, PartNo, Uuid, VoterId } from '../lib/http.js';
 import { currentElectionId } from '../lib/stats.js';
 import { VISIBLE } from '../lib/imports.js';
+import { normEpic, oldEpicStart } from '../lib/epic.js';
 import { DRIVE_NAMES, voterFor, VOTER_SELECT, type VoterRow } from '../lib/voters.js';
 
 const Mid = z.object({ mid: Uuid });
@@ -70,7 +71,7 @@ export async function fieldRoutes(app: FastifyInstance) {
     const q = parse(z.object({
       q: z.string().trim().min(1).max(60).optional(),
       // spec admin-fixes-r1 B1: structured search (EPIC, or name + optional address / age)
-      epic: z.string().trim().toUpperCase().min(4).max(20).optional(),
+      epic: z.string().max(40).transform(normEpic).pipe(z.string().min(4).max(20)).optional(), // spec old-epic B2/B3: spaces, \ → /
       name: z.string().trim().min(3, 'Type at least 3 letters of the name.').max(60).optional(),
       address: z.string().trim().min(1).max(60).optional(),
       age: z.coerce.number().int().min(18).max(125).optional(),
@@ -129,13 +130,15 @@ export async function fieldRoutes(app: FastifyInstance) {
       const scope = `v.ac_no = $3 AND ($4::boolean OR v.part_no = ANY($5::smallint[])) AND v.${VISIBLE}`;
       let cond: string;
       let order = 'v.part_no, v.sno';
-      const named = !/^\d{1,3}$/.test(text) && !/^[A-Za-z]{2,4}\d{3,}/.test(text);
+      const oldEpic = oldEpicStart(normEpic(text)); // spec old-epic B3: UP/75/123… searches EPICs
+      const named = !/^\d{1,3}$/.test(text) && !/^[A-Za-z]{2,4}\d{3,}/.test(text) && !oldEpic;
       if (/^\d{1,3}$/.test(text)) {
         // house number: exact first, then numbers that start with it (spec phones-meetings-search A8)
         params.push(Number(text), text, `${text}%`);
         cond = `(v.age = $6 OR v.house_no = $7 OR v.house_no LIKE $8)`;
         order = `(v.house_no = $7) DESC, v.part_no, v.sno`;
       } else if (/^[A-Za-z]{2,4}\d{3,}/.test(text)) { params.push(text.toUpperCase() + '%'); cond = `v.epic LIKE $6`; }
+      else if (oldEpic) { params.push(normEpic(text) + '%'); cond = `v.epic LIKE $6`; } // only letters, digits and / reach here
       else {
         // L3: English or regional name, or relative's name. A8: name starts with → a word starts with → relative → contains.
         const esc = text.replace(/[%_\\]/g, '\\$&');

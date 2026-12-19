@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { allStateCodes, core, inParty, statePool } from '../db/pools.js';
 import { audit, requireFeature, requireMembership } from '../lib/access.js';
 import { currentElectionId } from '../lib/stats.js';
+import { isOldEpic, normEpic } from '../lib/epic.js';
 import { conflict, invalid, notFound, tooMany } from '../lib/errors.js';
 import { DateStr, parse, PartNo, Uuid } from '../lib/http.js';
 import { alerts, customerOf, ELECTION_COLS, markSeen, pollingView, report, toElection } from '../lib/presence.js';
@@ -55,7 +56,7 @@ export async function pollingRoutes(app: FastifyInstance) {
     const { mid } = parse(Mid, req.params);
     const q = parse(z.object({
       q: z.string().trim().min(1).max(60).optional(),
-      epic: z.string().trim().toUpperCase().min(4).max(20).optional(),
+      epic: z.string().max(40).transform(normEpic).pipe(z.string().min(4).max(20)).optional(), // spec old-epic B2/B3: spaces, \ → /
       part: PartNo.optional(),
       sno: z.coerce.number().int().min(1).max(9999).optional(),
     }).refine((x) => !!x.q || !!x.epic || (x.part != null && x.sno != null), { message: 'Type an EPIC number, a name or a serial number.' }), req.query);
@@ -65,7 +66,8 @@ export async function pollingRoutes(app: FastifyInstance) {
     if (q.q) {
       const x = q.q.trim();
       if (/^\d{1,4}$/.test(x)) { mode = 'sno'; term = Number(x); }
-      else if (/^[A-Za-z]{2,4}\/?\d{4,10}$/.test(x.replace(/\s/g, ''))) { mode = 'epic'; term = x.replace(/\s/g, '').toUpperCase(); }
+      else if (/^[A-Za-z]{2,4}\/?\d{4,10}$/.test(x.replace(/\s/g, ''))) { mode = 'epic'; term = normEpic(x); }
+      else if (isOldEpic(normEpic(x))) { mode = 'epic'; term = normEpic(x); } // spec old-epic B2
       else if (x.length >= 2) { mode = 'name'; term = `%${x.replace(/[%_\\]/g, (ch) => `\\${ch}`)}%`; }
       else throw invalid('find_query', 'Type at least 2 letters of the name.');
     }
