@@ -469,3 +469,33 @@ tsc / eslint / jest / vitest → deploy demo → `eas update` + new APK only if 
   **Next (owner):** iPhone build `eas build -p ios` (APP_VARIANT=production, new native module — OTA cannot deliver it), then
   manual checks TC-AS-M-1..5 in docs/test-cases/apple-sign-in.md.
 - 2026-12-13 ~23:30 IST: **Sign in with Apple, no-email fix + website** (spec apple-sign-in B2, O6, ASD4). TestFlight build 12 showed "verify your email": Firebase created the Apple user with no email, and the server required a verified one. **B2** (commit 88f1d45): Apple sign-ins no longer need an email (the account is found by its Firebase id; an Apple email is linked or stored only when verified); Google and email/password unchanged. Server deployed 18:04 UTC (backups /root/backups/demo_elvote_{core,pb,up,ch,hr}-before-apple-fix-20261213-1757.dump, elvote-v2-demo-api-20261213-1757.tgz); fingerprint 293/293 tables identical (1,873,643 rows); health 200, bad token 401. **O6** (commit 973ced1): website sign-in page shows Sign in with Apple above Google (pop-up, redirect fallback; delete account re-signs in with Apple and revokes). **Android: not done** (owner: "leave the android"). Website deployed 18:12 UTC (backup /root/backups/web-elvote-v2-prod-20261213-1812.tgz, previous site at /var/www/elvote-v2-prod.prev). No OTA, no new app build needed. Tests: server 463/463, app 444/444. **Owner checks:** Sign in with Apple on TestFlight build 12 (TC-AS-M-1..6) and on the website with the same Apple ID → same account (TC-AS-M-4).
+- 2026-12-19 ~05:45 IST: **schema check local vs production + Haryana DB caught up** (owner "yes take backup and do it in production").
+  Compared tables / columns / types / defaults / indexes / constraints / functions / triggers / migrations (read-only on prod).
+  Prod core (19), PB / UP / CH (23) = repo; local `t_elvote_*` test DBs identical to prod. Local dev DBs were behind (core 16, states 21,
+  no elvote_ch): fixed with `npm run db:migrate` (STATES empty = all) → all local dev DBs identical to prod.
+  Prod **demo_elvote_hr** (empty orphan: 1 state_meta row, not in core `states`/`shards`, not in server STATES=PB,UP,CH) was at 6 migrations.
+  Rehearsed on a local restore of its dump (17 files, 0.25 s, 0 errors, as a non-superuser owner), then applied 007–023 on prod as
+  elvote_v2_owner (SET ROLE from postgres), one transaction per file, lock_timeout 5s: 0.39 s, 0 errors; grants as migrate.ts
+  (elvote_v2_api on parent tables, voter_sensitive revoked). Core / server .env / pm2 / app untouched (no restart).
+  Backups: /root/backups/demo_elvote_hr-before-hrmig-20261219-0014.dump, after: demo_elvote_hr-after-hrmig-20261219-0015.dump;
+  script /root/backups/hrmig-20261219-0014.sql. Fingerprint fp-before-hrmig-20261219-0014.txt vs fp-after-hrmig-20261219-0015.txt:
+  core / PB / UP / CH all tables identical; HR only schema_migrations 6→23 + 4 new empty tables. Prod HR schema = PB / UP / CH (0 diffs).
+  /health 200. Haryana is still NOT switched on: to enable it later, add STATE_DB_HR + STATES=...,HR and run migrate (registers the state).
+- 2026-12-19 ~08:15 IST: **UP AC 75 Koil loaded + BJP team; old-style EPICs accepted** (spec docs/specs/old-epic.md B1–B3, O1–O2,
+  TC docs/test-cases/old-epic.md; owner "confirm", "check properly in local then … production", "<20 failed → skip").
+  Server code (NOT committed yet): new `src/lib/epic.ts` (normEpic / isEpic: old style `UP/75/123/0123456`, `\` → `/`,
+  `ABC/1234567` → `ABC1234567`), `lib/imports.ts`, `routes/polling.ts`, `routes/field.ts`; new operator `scripts/setup-team.ts`
+  (assembly details + booth area/block from JSON, createCustomer, candidate, admin, optional volunteer). Server 474/474, tsc clean.
+  Source `Elvote-data/datadump/data/final/up/2027/AC75.xlsx` (roll 2027, published 17-11-2026) converted in the scratchpad
+  (counts only; converted files deleted locally and on the server). Rehearsed on local dev DB first (load 3 m 43 s).
+  Production: backups /root/backups/demo_elvote_{core,up}-before-ac75-20261219-0233.dump + elvote-v2-demo-api-before-ac75-20261219-0233.tgz;
+  5 files copied (md5 checked; live imports.ts / polling.ts only differed by CRLF); pm2 restart elvote-v2-demo 02:34 UTC (health 200 in ~5 s);
+  load-ac.ts 2 m 53 s: 449 booths (all located, area en/hi, 140 with block Lodha / Dhanipur / Jawan), 350,107 voters
+  (23,741 old-style EPICs), 7,471 mobiles, results 2017 + 2022 (898 rows). 4 rows skipped: 3 with no name in the roll,
+  1 EPIC repeated (same EPIC written with `\` and `/`). Team BJP × UP 75 Koil (10 zones, candidate Anil Parashar);
+  admin anil.admin@gmail.com (Anil Parashar); volunteer bjp75+vol@gmail.com (booth 1). District UPALI Aligarh added.
+  Fingerprint fp-before-ac75-20261219-0233.txt vs fp-after-ac75-20261219-0240.txt: PB / CH / HR identical; UP only AC 75 rows;
+  core only team + 2 users + 2 memberships + 1 booth + 1 history + 4 audit. After-dumps demo_elvote_{core,up}-after-ac75-20261219-0240.dump.
+  **Owner next:** create Firebase logins for anil.admin@gmail.com and bjp75+vol@gmail.com in Cloud Shell
+  (getAuth().createUser({ email, password, emailVerified: true })); first sign-in links by email. Then TC-OE-19.
+  Local dev DB now also has UP AC 75 + a local-only BJP party (sample core had none).
